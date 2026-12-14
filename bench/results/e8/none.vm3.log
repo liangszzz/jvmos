@@ -1,0 +1,17 @@
+PCI: Fatal: No config space access function found
+[init    0.025] root is /dev/vda (erofs, read-only)
+[init    0.026] filesystems mounted
+[init    0.027] eth0 10.0.2.15 gw 10.0.2.2
+[init    0.028] jvm started, pid 34
+[jvmos-agent] listening on 9100
+[2m2026-12-06T08:52:25.603Z[0;39m [32m INFO[0;39m [35m34[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Starting SbApp v1 using Java 25.0.5.1 with PID 34 (/app/sbapp.jar started by root in /app)
+[2m2026-12-06T08:52:25.612Z[0;39m [32m INFO[0;39m [35m34[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m No active profile set, falling back to 1 default profile: "default"
+[2m2026-12-06T08:52:26.826Z[0;39m [32m INFO[0;39m [35m34[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m jvmos hints enabled
+[2m2026-12-06T08:52:27.288Z[0;39m [32m INFO[0;39m [35m34[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Started SbApp in 2.221 seconds (process running for 2.71)
+JVMOS_APP_READY items=300000 heap_used_mib=102 jvm_uptime=3123ms
+rcu: INFO: rcu_sched detected stalls on CPUs/tasks:
+rcu: 	(detected by 0, t=15622 jiffies, g=12729, q=334 ncpus=2)
+rcu: INFO: Stall ended before state dump start
+[init  253.628] jvm exited (code 0)
+[init  253.628] shutting down
+reboot: Restarting system

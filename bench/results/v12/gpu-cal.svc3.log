@@ -1,0 +1,5 @@
+2026-12-08T15:56:19.101+09:00  INFO 505 --- [           main] jvmos.sb.SbApp                           : Starting SbApp v1 using Java 25.0.4.1 with PID 505 (/data/jvmos/sbapp/target/sbapp.jar started by root in /)
+2026-12-08T15:56:19.104+09:00  INFO 505 --- [           main] jvmos.sb.SbApp                           : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T15:56:20.355+09:00  INFO 505 --- [           main] jvmos.sb.SbApp                           : jvmos hints enabled
+2026-12-08T15:56:20.682+09:00  INFO 505 --- [           main] jvmos.sb.SbApp                           : Started SbApp in 1.946 seconds (process running for 2.405)
+JVMOS_APP_READY items=300000 heap_used_mib=113 jvm_uptime=2697ms

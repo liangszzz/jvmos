@@ -1,0 +1,13 @@
+idle gpu used MiB: 2711
+processes(jvmos r1): java=1 ollama=2 docker/wsl=9
+processes(jvmos r2): java=1 ollama=2 docker/wsl=9
+processes(jvmos r4): java=1 ollama=2 docker/wsl=9
+processes(jvmos r8): java=1 ollama=2 docker/wsl=10
+processes(ollama r1): java=1 ollama=3 docker/wsl=9
+processes(ollama r2): java=2 ollama=3 docker/wsl=9
+processes(ollama r4): java=1 ollama=3 docker/wsl=9
+processes(ollama r8): java=1 ollama=3 docker/wsl=9
+processes(vllm r1): java=1 ollama=2 docker/wsl=17
+processes(vllm r2): java=1 ollama=2 docker/wsl=17
+processes(vllm r4): java=1 ollama=2 docker/wsl=17
+processes(vllm r8): java=1 ollama=2 docker/wsl=17

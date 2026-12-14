@@ -1,0 +1,9 @@
+mod-serial: cgroup mean=1758 peak=1997 MiB  stall=0.0s  cpu=530250ms
+[a]
+items: n=21678 err=0 p50=1 p95=3 p99=7 max=1247 ms
+report: n=2738 err=0 p50=10 p95=15 p99=28 max=755 ms
+batch: n=20 err=6 p50=36437 p95=53519 p99=56052 max=56052 ms
+[b]
+items: n=10871 err=0 p50=1 p95=4 p99=118 max=1348 ms
+report: n=8083 err=0 p50=10 p95=15 p99=377 max=1734 ms
+batch: n=11 err=12 p50=19016 p95=40321 p99=40321 max=40321 ms

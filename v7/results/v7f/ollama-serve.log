@@ -1,0 +1,401 @@
+time=2026-12-08T10:37:50.503+09:00 level=INFO source=routes.go:2514 msg="server config" env="map[CUDA_VISIBLE_DEVICES: GGML_VK_VISIBLE_DEVICES: GPU_DEVICE_ORDINAL: HIP_VISIBLE_DEVICES: HSA_OVERRIDE_GFX_VERSION: HTTPS_PROXY: HTTP_PROXY: LLAMA_ARG_FIT: LLAMA_ARG_FIT_TARGET: NO_PROXY: OLLAMA_CONTEXT_LENGTH:0 OLLAMA_CREATE_REMOTE:false OLLAMA_DEBUG:INFO OLLAMA_DEBUG_LOG_REQUESTS:false OLLAMA_EDITOR: OLLAMA_FLASH_ATTENTION:true OLLAMA_GO_TEMPLATE:true OLLAMA_GPU_OVERHEAD:0 OLLAMA_HOST:http://127.0.0.1:11500 OLLAMA_IGPU_ENABLE: OLLAMA_KEEP_ALIVE:30m0s OLLAMA_KV_CACHE_TYPE:q8_0 OLLAMA_LLM_LIBRARY: OLLAMA_LOAD_TIMEOUT:5m0s OLLAMA_MAX_LOADED_MODELS:1 OLLAMA_MAX_QUEUE:512 OLLAMA_MAX_TRANSFER_STREAMS:4 OLLAMA_MODELS:D:\\workspace\\ryo-work\\jvmos-v7\\deps\\ollama-models OLLAMA_NOHISTORY:false OLLAMA_NOPRUNE:false OLLAMA_NO_CLOUD:false OLLAMA_NUM_PARALLEL:16 OLLAMA_ORIGINS:[http://localhost https://localhost http://localhost:* https://localhost:* http://127.0.0.1 https://127.0.0.1 http://127.0.0.1:* https://127.0.0.1:* http://0.0.0.0 https://0.0.0.0 http://0.0.0.0:* https://0.0.0.0:* app://* file://* tauri://* vscode-webview://* vscode-file://*] OLLAMA_REMOTES:[ollama.com] OLLAMA_SCHED_SPREAD:false OLLAMA_VULKAN:true ROCR_VISIBLE_DEVICES:]"
+time=2026-12-08T10:37:50.544+09:00 level=INFO source=routes.go:2516 msg="Ollama cloud disabled: false"
+time=2026-12-08T10:37:50.546+09:00 level=INFO source=images.go:1033 msg="total blobs: 8"
+time=2026-12-08T10:37:50.548+09:00 level=INFO source=images.go:1042 msg="total unused blobs removed: 0"
+time=2026-12-08T10:37:50.549+09:00 level=INFO source=routes.go:2574 msg="Listening on 127.0.0.1:11500 (version 0.40.21)"
+time=2026-12-08T10:37:50.552+09:00 level=INFO source=runner.go:60 msg="discovering available GPUs..."
+time=2026-12-08T10:37:51.394+09:00 level=INFO source=model_recommendations.go:177 msg="model recommendations cache sleep scheduled" wait=4h16m31.420403791s consecutive_failures=0
+time=2026-12-08T10:37:54.520+09:00 level=INFO source=types.go:32 msg="inference compute" id=0 filter_id=0 library=CUDA compute=8.9 name=CUDA0 description="NVIDIA GeForce RTX 4070 Ti" libdirs=ollama,cuda_v13 driver=13.5 pci_id=0000:06:00.0 type=discrete total="12.0 GiB" available="10.8 GiB"
+time=2026-12-08T10:37:54.520+09:00 level=INFO source=routes.go:2624 msg="vram-based default context" total_vram="12.0 GiB" default_num_ctx=4096
+[GIN] 2026/12/08 - 10:37:54 | 200 |       0s |       127.0.0.1 | GET      "/api/version"
+time=2026-12-08T10:37:56.188+09:00 level=INFO source=sched.go:1181 msg="disabling mmap for llama-server load by default" model=D:\workspace\ryo-work\jvmos-v7\deps\ollama-models\blobs\sha256-1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 reason=windows_cuda
+time=2026-12-08T10:37:56.188+09:00 level=INFO source=server.go:108 msg="using llama-server for model" model=D:\workspace\ryo-work\jvmos-v7\deps\ollama-models\blobs\sha256-1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49
+time=2026-12-08T10:37:56.194+09:00 level=INFO source=llama_server.go:494 msg="starting llama-server" cmd="C:\\Users\\liang\\AppData\\Local\\Programs\\Ollama\\lib\\ollama\\llama-server.exe --model D:\\workspace\\ryo-work\\jvmos-v7\\deps\\ollama-models\\blobs\\sha256-1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 --port 8505 --host 127.0.0.1 --no-webui --offline -c 24576 -np 16 --log-verbosity 4 --no-log-prefix --no-log-timestamps --load-mode none --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on -b 1024 -ub 1024 --context-shift --keep 4"
+time=2026-12-08T10:37:56.199+09:00 level=INFO source=sched.go:657 msg="system memory" total="47.9 GiB" free="23.4 GiB" free_swap="48.1 GiB"
+time=2026-12-08T10:37:56.199+09:00 level=INFO source=sched.go:664 msg="gpu memory" id=0 library=CUDA available="10.4 GiB" free="10.8 GiB" minimum="457.0 MiB" overhead="0 B"
+time=2026-12-08T10:37:56.199+09:00 level=INFO source=llama_server.go:1147 msg="loading model via llama-server" model=D:\workspace\ryo-work\jvmos-v7\deps\ollama-models\blobs\sha256-1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49
+time=2026-12-08T10:37:56.199+09:00 level=INFO source=llama_server.go:1400 msg="waiting for llama-server to start responding"
+time=2026-12-08T10:37:56.200+09:00 level=INFO source=llama_server.go:1455 msg="waiting for llama-server to become available" status="llm server error"
+srv  llama_server: initializing ...
+load_backend: loaded CPU backend from C:\Users\liang\AppData\Local\Programs\Ollama\lib\ollama\ggml-cpu-haswell.dll
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 12281 MiB):
+  Device 0: NVIDIA GeForce RTX 4070 Ti, compute capability 8.9, VMM: yes, VRAM: 12281 MiB
+load_backend: loaded CUDA backend from C:\Users\liang\AppData\Local\Programs\Ollama\lib\ollama\cuda_v13\ggml-cuda.dll
+cmn  common_param: common_params_print_info: build 1 (59b716523) with Clang 18.1.8 for Windows AMD64
+cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+cmn  common_param: device_info:
+cmn  common_param:   - CPU     : AMD Ryzen 7 5800X 8-Core Processor              (49076 MiB, 23794 MiB free)
+cmn  common_param:   - CUDA0   : NVIDIA GeForce RTX 4070 Ti (12281 MiB, 11058 MiB free)
+cmn  common_param: system_info: n_threads = 8 (n_threads_batch = 8) / 16 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | CUDA : ARCHS = 750,800,860,890,1000,1200 | USE_GRAPHS = 1 | FA_QUANTS = q4_0-q4_0,q8_0-q8_0,f16-f16,bf16-bf16,f8_e4m3-f8_e4m3 | NATIVE_FP8 = 1 | 
+srv  init_listene: The UI is disabled
+srv  init_listene: Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable
+srv          init: using 20 threads for HTTP server
+srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+srv    load_model: loading model 'D:\workspace\ryo-work\jvmos-v7\deps\ollama-models\blobs\sha256-1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49'
+srv    load_model: local path 'D:\workspace\ryo-work\jvmos-v7\deps\ollama-models\blobs\sha256-1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49'
+cmn  common_fit_a: fitting params to device memory ...
+cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+common_params_fit_impl: getting device memory data for initial parameters:
+time=2026-12-08T10:37:56.451+09:00 level=INFO source=llama_server.go:1455 msg="waiting for llama-server to become available" status="llm server loading model"
+common_memory_breakdown_print: | memory breakdown [MiB]  | total    free    self   model   context   compute    unaccounted |
+common_memory_breakdown_print: |   - CUDA0 (RTX 4070 Ti) | 12281 = 11058 + (5165 =  4168 +     716 +     281) +       -3941 |
+common_memory_breakdown_print: |   - Host                |                   351 =   292 +       0 +      59                |
+common_params_fit_impl: projected to use 5165 MiB of device memory vs. 11058 MiB of free device memory
+common_params_fit_impl: will leave 5892 >= 1024 MiB of free device memory, no changes needed
+common_fit_params: successfully fit params to free device memory
+common_fit_params: fitting params to free memory took 0.15 seconds
+llama_model_loader: loaded meta data with 29 key-value pairs and 339 tensors from D:\workspace\ryo-work\jvmos-v7\deps\ollama-models\blobs\sha256-1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 (version GGUF V3 (latest))
+llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+llama_model_loader: - kv   0:                       general.architecture str              = qwen2
+llama_model_loader: - kv   1:                               general.type str              = model
+llama_model_loader: - kv   2:                               general.name str              = qwen2.5-7b-instruct
+llama_model_loader: - kv   3:                            general.version str              = v0.1
+llama_model_loader: - kv   4:                           general.finetune str              = qwen2.5-7b-instruct
+llama_model_loader: - kv   5:                         general.size_label str              = 7.6B
+llama_model_loader: - kv   6:                          qwen2.block_count u32              = 28
+llama_model_loader: - kv   7:                       qwen2.context_length u32              = 131072
+llama_model_loader: - kv   8:                     qwen2.embedding_length u32              = 3584
+llama_model_loader: - kv   9:                  qwen2.feed_forward_length u32              = 18944
+llama_model_loader: - kv  10:                 qwen2.attention.head_count u32              = 28
+llama_model_loader: - kv  11:              qwen2.attention.head_count_kv u32              = 4
+llama_model_loader: - kv  12:                       qwen2.rope.freq_base f32              = 1000000.000000
+llama_model_loader: - kv  13:     qwen2.attention.layer_norm_rms_epsilon f32              = 0.000001
+llama_model_loader: - kv  14:                          general.file_type u32              = 15
+llama_model_loader: - kv  15:                       tokenizer.ggml.model str              = gpt2
+llama_model_loader: - kv  16:                         tokenizer.ggml.pre str              = qwen2
+llama_model_loader: - kv  17:                      tokenizer.ggml.tokens arr[str,152064]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+llama_model_loader: - kv  18:                  tokenizer.ggml.token_type arr[i32,152064]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+llama_model_loader: - kv  19:                      tokenizer.ggml.merges arr[str,151387]  = ["Ġ Ġ", "ĠĠ ĠĠ", "i n", "Ġ t",...
+llama_model_loader: - kv  20:                tokenizer.ggml.eos_token_id u32              = 151645
+llama_model_loader: - kv  21:            tokenizer.ggml.padding_token_id u32              = 151643
+llama_model_loader: - kv  22:                tokenizer.ggml.bos_token_id u32              = 151643
+llama_model_loader: - kv  23:               tokenizer.ggml.add_bos_token bool             = false
+llama_model_loader: - kv  24:                    tokenizer.chat_template str              = {%- if tools %}\n    {{- '<|im_start|>...
+llama_model_loader: - kv  25:               general.quantization_version u32              = 2
+llama_model_loader: - kv  26:                                   split.no u16              = 0
+llama_model_loader: - kv  27:                        split.tensors.count i32              = 339
+llama_model_loader: - kv  28:                                split.count u16              = 0
+llama_model_loader: - type  f32:  141 tensors
+llama_model_loader: - type q4_K:  169 tensors
+llama_model_loader: - type q6_K:   29 tensors
+print_info: file format = GGUF V3 (latest)
+print_info: file type   = Q4_K - Medium
+print_info: file size   = 4.36 GiB (4.91 BPW) 
+llama_prepare_model_devices: using device CUDA0 (NVIDIA GeForce RTX 4070 Ti) (0000:06:00.0) - 11058 MiB free
+load: 0 unused tokens
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+load: printing all EOG tokens:
+load:   - 128247 ('</s>')
+load:   - 151643 ('<|endoftext|>')
+load:   - 151645 ('<|im_end|>')
+load:   - 151662 ('<|fim_pad|>')
+load:   - 151663 ('<|repo_name|>')
+load:   - 151664 ('<|file_sep|>')
+load: special tokens cache size = 23
+load: token to piece cache size = 0.9310 MB
+print_info: arch                  = qwen2
+print_info: vocab_only            = 0
+print_info: no_alloc              = 0
+print_info: n_ctx_train           = 131072
+print_info: n_embd_inp            = 3584
+print_info: n_embd                = 3584
+print_info: n_embd_out            = 3584
+print_info: n_layer               = 28
+print_info: n_layer_all           = 28
+print_info: n_head                = 28
+print_info: n_head_kv             = 4
+print_info: n_rot                 = 128
+print_info: n_swa                 = 0
+print_info: is_swa_any            = 0
+print_info: non_causal_type       = 0
+print_info: n_embd_head_k         = 128
+print_info: n_embd_head_v         = 128
+print_info: n_gqa                 = 7
+print_info: n_embd_k_gqa          = 512
+print_info: n_embd_v_gqa          = 512
+print_info: f_norm_eps            = 0.0e+00
+print_info: f_norm_rms_eps        = 1.0e-06
+print_info: f_clamp_kqv           = 0.0e+00
+print_info: f_max_alibi_bias      = 0.0e+00
+print_info: f_logit_scale         = 0.0e+00
+print_info: f_attn_scale          = 0.0e+00
+print_info: f_attn_value_scale    = 0.0000
+print_info: n_ff                  = 18944
+print_info: n_expert              = 0
+print_info: n_expert_used         = 0
+print_info: n_expert_groups       = 0
+print_info: n_group_used          = 0
+print_info: causal attn           = 1
+print_info: pooling type          = -1
+print_info: rope type             = 2
+print_info: rope scaling          = linear
+print_info: freq_base_train       = 1000000.0
+print_info: freq_scale_train      = 1
+print_info: n_ctx_orig_yarn       = 131072
+print_info: rope_yarn_log_mul     = 0.0000
+print_info: rope_finetuned        = unknown
+print_info: model type            = 7B
+print_info: model params          = 7.62 B
+print_info: general.name          = qwen2.5-7b-instruct
+print_info: vocab type            = BPE
+print_info: n_vocab               = 152064
+print_info: n_merges              = 151387
+print_info: BOS token             = 151643 '<|endoftext|>'
+print_info: EOS token             = 151645 '<|im_end|>'
+print_info: EOT token             = 151645 '<|im_end|>'
+print_info: PAD token             = 151643 '<|endoftext|>'
+print_info: LF token              = 198 'Ċ'
+print_info: FIM PRE token         = 151659 '<|fim_prefix|>'
+print_info: FIM SUF token         = 151661 '<|fim_suffix|>'
+print_info: FIM MID token         = 151660 '<|fim_middle|>'
+print_info: FIM PAD token         = 151662 '<|fim_pad|>'
+print_info: FIM REP token         = 151663 '<|repo_name|>'
+print_info: FIM SEP token         = 151664 '<|file_sep|>'
+print_info: EOG token             = 128247 '</s>'
+print_info: EOG token             = 151643 '<|endoftext|>'
+print_info: EOG token             = 151645 '<|im_end|>'
+print_info: EOG token             = 151662 '<|fim_pad|>'
+print_info: EOG token             = 151663 '<|repo_name|>'
+print_info: EOG token             = 151664 '<|file_sep|>'
+print_info: max token length      = 256
+load_tensors: loading model tensors, this can take a while... (load_mode = none)
+load_tensors: offloading output layer to GPU
+load_tensors: offloading 27 repeating layers to GPU
+load_tensors: offloaded 29/29 layers to GPU
+load_tensors:        CUDA0 model buffer size =  4168.09 MiB
+load_tensors:    CUDA_Host model buffer size =   292.36 MiB
+cmn  common_init_: added </s> logit bias = -inf
+cmn  common_init_: added <|endoftext|> logit bias = -inf
+cmn  common_init_: added <|im_end|> logit bias = -inf
+cmn  common_init_: added <|fim_pad|> logit bias = -inf
+cmn  common_init_: added <|repo_name|> logit bias = -inf
+cmn  common_init_: added <|file_sep|> logit bias = -inf
+llama_context: constructing llama_context
+llama_context: n_seq_max             = 16
+llama_context: n_ctx                 = 24576
+llama_context: n_ctx_seq             = 1536
+llama_context: n_batch               = 1024
+llama_context: n_ubatch              = 1024
+llama_context: causal_attn           = 1
+llama_context: flash_attn            = enabled
+llama_context: kv_unified            = false
+llama_context: freq_base             = 1000000.0
+llama_context: freq_scale            = 1
+llama_context: n_rs_seq              = 0
+llama_context: rs_replay             = false
+llama_context: n_outputs_max         = 16
+llama_context: n_outputs_max_per_seq = 1
+llama_context: n_ctx_seq (1536) < n_ctx_train (131072) -- the full capacity of the model will not be utilized
+llama_context:  CUDA_Host  output buffer size =     9.28 MiB
+llama_kv_cache:      CUDA0 KV buffer size =   714.00 MiB
+llama_kv_cache: size =  714.00 MiB (  1536 cells,  28 layers, 16/16 seqs), K (q8_0):  357.00 MiB, V (q8_0):  357.00 MiB
+llama_kv_cache: n_rot_k = 128, n_embd_head_k_all = 128
+llama_kv_cache: n_rot_v = 64, n_embd_head_k_all = 128
+init_rotation:      CUDA0 rotation buffer size =     2.19 MiB
+sched_reserve: reserving ...
+resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+resolve_fused_ops: fused DeepSeek V4 HC post enabled
+sched_reserve:      CUDA0 compute buffer size =   281.03 MiB
+... [trimmed] ...
+srv   find_better:    - prompt with length    1508, lcp =     846, f_keep = 0.561, f_sim = 0.651
+srv   find_better:    - prompt with length    1459, lcp =     846, f_keep = 0.580, f_sim = 0.651
+srv   find_better:    - prompt with length     847, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1469, lcp =     846, f_keep = 0.576, f_sim = 0.651
+srv   find_better:    - prompt with length    1476, lcp =     846, f_keep = 0.573, f_sim = 0.651
+srv   find_better:    - prompt with length     875, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1481, lcp =     846, f_keep = 0.571, f_sim = 0.651
+srv   find_better:    - prompt with length    1484, lcp =     846, f_keep = 0.570, f_sim = 0.651
+srv   find_better:    - prompt with length    1423, lcp =     846, f_keep = 0.595, f_sim = 0.651
+srv   find_better:    - prompt with length    1450, lcp =     846, f_keep = 0.583, f_sim = 0.651
+srv   find_better:    - prompt with length    1451, lcp =     846, f_keep = 0.583, f_sim = 0.651
+srv   find_better:    - prompt with length     870, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1462, lcp =     846, f_keep = 0.579, f_sim = 0.651
+srv   find_better:    - prompt with length    1446, lcp =     846, f_keep = 0.585, f_sim = 0.651
+srv   find_better:    - prompt with length     870, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1457, lcp =     846, f_keep = 0.581, f_sim = 0.651
+srv   find_better:    - prompt with length    1483, lcp =     846, f_keep = 0.570, f_sim = 0.651
+srv   find_better:    - prompt with length    1451, lcp =     846, f_keep = 0.583, f_sim = 0.651
+srv   find_better:    - prompt with length    1448, lcp =     846, f_keep = 0.584, f_sim = 0.651
+srv   find_better:    - prompt with length     856, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1448, lcp =     846, f_keep = 0.584, f_sim = 0.651
+srv   find_better:    - prompt with length    1377, lcp =     846, f_keep = 0.614, f_sim = 0.651
+srv   find_better:    - prompt with length    1422, lcp =     846, f_keep = 0.595, f_sim = 0.651
+srv   find_better:    - prompt with length    1468, lcp =     846, f_keep = 0.576, f_sim = 0.651
+srv   find_better:    - prompt with length    1473, lcp =     846, f_keep = 0.574, f_sim = 0.651
+srv   find_better:    - prompt with length     863, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1487, lcp =     846, f_keep = 0.569, f_sim = 0.651
+srv   find_better:    - prompt with length     865, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1481, lcp =     846, f_keep = 0.571, f_sim = 0.651
+srv   find_better:    - prompt with length    1402, lcp =     846, f_keep = 0.603, f_sim = 0.651
+srv   find_better:    - prompt with length     864, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length     843, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1453, lcp =     846, f_keep = 0.582, f_sim = 0.651
+srv   find_better:    - prompt with length     873, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1443, lcp =     846, f_keep = 0.586, f_sim = 0.651
+srv   find_better:    - prompt with length     851, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length     864, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1482, lcp =     846, f_keep = 0.571, f_sim = 0.651
+srv   find_better:    - prompt with length     861, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length     874, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length     835, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1496, lcp =     846, f_keep = 0.566, f_sim = 0.651
+srv   find_better:    - prompt with length     871, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1451, lcp =     846, f_keep = 0.583, f_sim = 0.651
+srv   find_better:    - prompt with length     844, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1461, lcp =     846, f_keep = 0.579, f_sim = 0.651
+srv   find_better:    - prompt with length     870, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1475, lcp =     846, f_keep = 0.574, f_sim = 0.651
+srv   find_better:    - prompt with length    1464, lcp =     846, f_keep = 0.578, f_sim = 0.651
+srv   find_better:    - prompt with length    1464, lcp =     846, f_keep = 0.578, f_sim = 0.651
+srv   find_better:    - prompt with length    1415, lcp =     846, f_keep = 0.598, f_sim = 0.651
+srv   find_better:    - prompt with length     788, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1400, lcp =     846, f_keep = 0.604, f_sim = 0.651
+srv   find_better:    - prompt with length    1445, lcp =     846, f_keep = 0.585, f_sim = 0.651
+srv   find_better:    - prompt with length     824, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length     885, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1459, lcp =     846, f_keep = 0.580, f_sim = 0.651
+srv   find_better:    - prompt with length    1493, lcp =     846, f_keep = 0.567, f_sim = 0.651
+srv   find_better:    - prompt with length     874, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1418, lcp =     846, f_keep = 0.597, f_sim = 0.651
+srv   find_better:    - prompt with length    1506, lcp =     846, f_keep = 0.562, f_sim = 0.651
+srv   find_better:    - prompt with length     843, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1498, lcp =     846, f_keep = 0.565, f_sim = 0.651
+srv   find_better:    - prompt with length    1493, lcp =     846, f_keep = 0.567, f_sim = 0.651
+srv   find_better:    - prompt with length    1459, lcp =     846, f_keep = 0.580, f_sim = 0.651
+srv   find_better:    - prompt with length    1267, lcp =     844, f_keep = 0.666, f_sim = 0.650
+srv   find_better:    - prompt with length    1267, lcp =     844, f_keep = 0.666, f_sim = 0.650
+srv   find_better:    - prompt with length    1405, lcp =     846, f_keep = 0.602, f_sim = 0.651
+srv   find_better:    - prompt with length    1267, lcp =     844, f_keep = 0.666, f_sim = 0.650
+srv   find_better:    - prompt with length     849, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1449, lcp =     846, f_keep = 0.584, f_sim = 0.651
+srv   find_better:    - prompt with length    1448, lcp =     846, f_keep = 0.584, f_sim = 0.651
+srv   find_better:    - prompt with length    1497, lcp =     846, f_keep = 0.565, f_sim = 0.651
+srv   find_better:    - prompt with length    1444, lcp =     846, f_keep = 0.586, f_sim = 0.651
+srv   find_better:    - prompt with length     885, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length     851, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length     895, lcp =       4, f_keep = 0.004, f_sim = 0.003
+srv   find_better:    - prompt with length     832, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1447, lcp =     846, f_keep = 0.585, f_sim = 0.651
+srv   find_better:    - prompt with length     857, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1474, lcp =     846, f_keep = 0.574, f_sim = 0.651
+srv   find_better:    - prompt with length    1434, lcp =     846, f_keep = 0.590, f_sim = 0.651
+srv   find_better:    - prompt with length    1485, lcp =     846, f_keep = 0.570, f_sim = 0.651
+srv   find_better:    - prompt with length     882, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length     836, lcp =       4, f_keep = 0.005, f_sim = 0.003
+srv   find_better:    - prompt with length    1465, lcp =     847, f_keep = 0.578, f_sim = 0.652
+srv   find_better:    - prompt with length     890, lcp =       4, f_keep = 0.004, f_sim = 0.003
+srv   find_better:    - prompt with length    1407, lcp =     847, f_keep = 0.602, f_sim = 0.652
+srv   find_better:    - prompt with length    1323, lcp =     847, f_keep = 0.640, f_sim = 0.652
+srv   find_better:    - prompt with length    1402, lcp =     847, f_keep = 0.604, f_sim = 0.652
+srv   find_better:    - prompt with length    1367, lcp =     846, f_keep = 0.619, f_sim = 0.651
+srv   find_better:    - prompt with length    1396, lcp =     847, f_keep = 0.607, f_sim = 0.652
+srv   find_better:    - prompt with length    1442, lcp =     847, f_keep = 0.587, f_sim = 0.652
+srv   find_better:    - prompt with length    1435, lcp =     847, f_keep = 0.590, f_sim = 0.652
+srv   find_better:    - prompt with length    1408, lcp =     847, f_keep = 0.602, f_sim = 0.652
+srv   find_better:    - prompt with length    1388, lcp =     847, f_keep = 0.610, f_sim = 0.652
+srv   find_better:    - prompt with length    1470, lcp =     847, f_keep = 0.576, f_sim = 0.652
+srv   find_better:    - prompt with length    1428, lcp =     847, f_keep = 0.593, f_sim = 0.652
+srv   find_better:    - prompt with length    1368, lcp =     847, f_keep = 0.619, f_sim = 0.652
+srv   find_better:    - prompt with length    1401, lcp =     847, f_keep = 0.605, f_sim = 0.652
+srv   find_better:    - prompt with length    1421, lcp =     847, f_keep = 0.596, f_sim = 0.652
+srv   find_better:    - prompt with length    1517, lcp =     846, f_keep = 0.558, f_sim = 0.651
+slot launch_slot_: id 14 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> greedy 
+slot launch_slot_: id 14 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 1, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id 14 | task 46807 | processing task, is_child = 0
+slot       select: id  0 | task 46781 |  - skipping, is_processing = 1
+slot       select: id  1 | task 46782 |  - skipping, is_processing = 1
+slot       select: id  2 | task 46783 |  - skipping, is_processing = 1
+slot       select: id  3 | task 46784 |  - skipping, is_processing = 1
+slot       select: id  4 | task 46787 |  - skipping, is_processing = 1
+slot       select: id  5 | task 46785 |  - skipping, is_processing = 1
+slot       select: id  6 | task 46786 |  - skipping, is_processing = 1
+slot       select: id  7 | task 46792 |  - skipping, is_processing = 1
+slot       select: id  8 | task 46793 |  - skipping, is_processing = 1
+slot       select: id  9 | task 46801 |  - skipping, is_processing = 1
+slot       select: id 10 | task 46804 |  - skipping, is_processing = 1
+slot       select: id 11 | task 46803 |  - skipping, is_processing = 1
+slot       select: id 12 | task 46805 |  - skipping, is_processing = 1
+slot       select: id 13 | task 46806 |  - skipping, is_processing = 1
+slot       select: id 14 | task 46807 |  - skipping, is_processing = 1
+slot       select: id 15 | task 46795 |  - skipping, is_processing = 1
+slot       select: id  0 | task 46781 |  - skipping, is_processing = 1
+slot       select: id  1 | task 46782 |  - skipping, is_processing = 1
+slot       select: id  2 | task 46783 |  - skipping, is_processing = 1
+slot       select: id  3 | task 46784 |  - skipping, is_processing = 1
+slot       select: id  4 | task 46787 |  - skipping, is_processing = 1
+slot       select: id  5 | task 46785 |  - skipping, is_processing = 1
+slot       select: id  6 | task 46786 |  - skipping, is_processing = 1
+slot       select: id  7 | task 46792 |  - skipping, is_processing = 1
+slot       select: id  8 | task 46793 |  - skipping, is_processing = 1
+slot       select: id  9 | task 46801 |  - skipping, is_processing = 1
+slot       select: id 10 | task 46804 |  - skipping, is_processing = 1
+slot       select: id 11 | task 46803 |  - skipping, is_processing = 1
+slot       select: id 12 | task 46805 |  - skipping, is_processing = 1
+slot       select: id 13 | task 46806 |  - skipping, is_processing = 1
+slot       select: id 14 | task 46807 |  - skipping, is_processing = 1
+slot       select: id 15 | task 46795 |  - skipping, is_processing = 1
+slot       select: id  0 | task 46781 |  - skipping, is_processing = 1
+slot       select: id  1 | task 46782 |  - skipping, is_processing = 1
+slot       select: id  2 | task 46783 |  - skipping, is_processing = 1
+slot       select: id  3 | task 46784 |  - skipping, is_processing = 1
+slot       select: id  4 | task 46787 |  - skipping, is_processing = 1
+slot       select: id  5 | task 46785 |  - skipping, is_processing = 1
+slot       select: id  6 | task 46786 |  - skipping, is_processing = 1
+slot       select: id  7 | task 46792 |  - skipping, is_processing = 1
+slot       select: id  8 | task 46793 |  - skipping, is_processing = 1
+slot       select: id  9 | task 46801 |  - skipping, is_processing = 1
+slot       select: id 10 | task 46804 |  - skipping, is_processing = 1
+slot       select: id 11 | task 46803 |  - skipping, is_processing = 1
+slot       select: id 12 | task 46805 |  - skipping, is_processing = 1
+slot       select: id 13 | task 46806 |  - skipping, is_processing = 1
+slot       select: id 14 | task 46807 |  - skipping, is_processing = 1
+slot       select: id 15 | task 46795 |  - skipping, is_processing = 1
+slot       select: id  0 | task 46781 |  - skipping, is_processing = 1
+slot       select: id  1 | task 46782 |  - skipping, is_processing = 1
+slot       select: id  2 | task 46783 |  - skipping, is_processing = 1
+slot       select: id  3 | task 46784 |  - skipping, is_processing = 1
+slot       select: id  4 | task 46787 |  - skipping, is_processing = 1
+slot       select: id  5 | task 46785 |  - skipping, is_processing = 1
+slot       select: id  6 | task 46786 |  - skipping, is_processing = 1
+slot       select: id  7 | task 46792 |  - skipping, is_processing = 1
+slot       select: id  8 | task 46793 |  - skipping, is_processing = 1
+slot       select: id  9 | task 46801 |  - skipping, is_processing = 1
+slot       select: id 10 | task 46804 |  - skipping, is_processing = 1
+slot       select: id 11 | task 46803 |  - skipping, is_processing = 1
+slot       select: id 12 | task 46805 |  - skipping, is_processing = 1
+slot       select: id 13 | task 46806 |  - skipping, is_processing = 1
+slot       select: id 14 | task 46807 |  - skipping, is_processing = 1
+slot       select: id 15 | task 46795 |  - skipping, is_processing = 1
+slot       select: id  0 | task 46781 |  - skipping, is_processing = 1
+slot       select: id  1 | task 46782 |  - skipping, is_processing = 1
+slot       select: id  2 | task 46783 |  - skipping, is_processing = 1
+slot       select: id  3 | task 46784 |  - skipping, is_processing = 1
+slot       select: id  4 | task 46787 |  - skipping, is_processing = 1
+slot       select: id  5 | task 46785 |  - skipping, is_processing = 1
+slot       select: id  6 | task 46786 |  - skipping, is_processing = 1
+slot       select: id  7 | task 46792 |  - skipping, is_processing = 1
+slot       select: id  8 | task 46793 |  - skipping, is_processing = 1
+slot       select: id  9 | task 46801 |  - skipping, is_processing = 1
+slot       select: id 10 | task 46804 |  - skipping, is_processing = 1
+slot       select: id 11 | task 46803 |  - skipping, is_processing = 1
+slot       select: id 12 | task 46805 |  - skipping, is_processing = 1
+slot       select: id 13 | task 46806 |  - skipping, is_processing = 1
+slot       select: id 14 | task 46807 |  - skipping, is_processing = 1
+slot       select: id 15 | task 46795 |  - skipping, is_processing = 1
+slot   operator(): id  0 | task 46781 | new prompt, n_ctx_slot = 1536, n_keep = 4, task.n_tokens = 1323
+slot   operator(): id  0 | task 46781 | cached n_tokens = 847, memory_seq_rm [847, end)
+srv          stop: cancel task, id_task = 46781
+slot init_sampler: id  0 | task 46781 | init sampler, took 0.15 ms, tokens: text = 1323, total = 1323
+slot   operator(): id  1 | task 46782 | new prompt, n_ctx_slot = 1536, n_keep = 4, task.n_tokens = 1322
+slot   operator(): id  1 | task 46782 | cached n_tokens = 847, memory_seq_rm [847, end)
+srv          stop: cancel task, id_task = 46782
+slot init_sampler: id  1 | task 46782 | init sampler, took 0.16 ms, tokens: text = 1322, total = 1322
+slot   operator(): id  2 | task 46783 | new prompt, n_ctx_slot = 1536, n_keep = 4, task.n_tokens = 1470
+slot   operator(): id  2 | task 46783 | cached n_tokens = 842, memory_seq_rm [842, end)
+srv          stop: cancel task, id_task = 46783

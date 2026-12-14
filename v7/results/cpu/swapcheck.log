@@ -1,0 +1,16 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...........................................................
+V7 test=swapcheck mode=STATIC ngl=0 model=qwen2.5-0.5b-instruct-q8_0.gguf (638 MiB) kv_bytes/token=12288 slots=8 slot_ctx=1536 cap_cells=12288 kv_alloc=144 MiB
+workload: sessions=18 turns=36 system_tokens=841 mean_user_tokens=53.1 mean_gen=69.4 abandoned=2 worst_case_session_tokens=1459
+prefix: 841 tokens computed once in 2744.3 ms (seq 0)
+prefix: 841 tokens computed once in 2714.2 ms (seq 0)
+prefix: 841 tokens computed once in 2714.8 ms (seq 0)
+prefix: 841 tokens computed once in 2755.5 ms (seq 0)
+prefix: 841 tokens computed once in 2760.5 ms (seq 0)
+prefix: 841 tokens computed once in 2783.2 ms (seq 0)
+prefix: 841 tokens computed once in 2851.0 ms (seq 0)
+prefix: 841 tokens computed once in 2844.4 ms (seq 0)
+prefix: 841 tokens computed once in 2925.2 ms (seq 0)
+prefix: 841 tokens computed once in 3039.7 ms (seq 0)
+MISMATCH session 4 unified [785, 6002, 646, 633, 264, 220, 17, 15, 4, 11089, 389, 279, 4625, 2692, 88129, 3119, 11, 264, 220, 17, 15, 4, 11089, 389, 279, 24615, 42801, 22683, 11, 264, 220, 17, 15, 4, 11089, 389, 279, 5819, 3119, 11, 264, 220, 17, 15, 4, 11089, 389, 279] shared [785, 6002, 220, 19, 702, 264, 8039, 315, 400, 16, 15, 15, 11, 15, 15, 15, 369, 264, 501, 2390, 13, 576, 2390, 7460, 220, 16, 15, 15, 8153, 315, 264, 3151, 3692, 13, 576, 18823, 6081, 264, 220, 17, 15, 4, 11089, 389, 279, 1156, 220, 16] swapped [785, 6002, 220, 19, 702, 264, 8039, 315, 400, 16, 15, 15, 11, 15, 15, 15, 369, 264, 501, 2390, 13, 576, 2390, 7460, 220, 16, 15, 15, 8153, 315, 264, 3151, 3692, 13, 576, 18823, 6081, 264, 220, 17, 15, 4, 11089, 389, 279, 1156, 220, 16]
+RESULT swapcheck identical=4/5 (turn-2 tokens: unified vs shared-prefix vs swapped+re-linked)

@@ -1,0 +1,23 @@
+diff --git a/tools/lkl/lib/virtio_blk.c b/tools/lkl/lib/virtio_blk.c
+index d8bf38bf8..c7ffff8da 100644
+--- a/tools/lkl/lib/virtio_blk.c
++++ b/tools/lkl/lib/virtio_blk.c
+@@ -28,7 +28,8 @@ static int blk_enqueue(struct virtio_dev *dev, int q, struct virtio_req *req)
+ 	struct virtio_blk_req_trailer *t;
+ 	struct lkl_blk_req lkl_req;
+ 
+-	if (req->buf_count < 3) {
++	/* header + status (+ data): a FLUSH request carries no data buffer (jvmos V5) */
++	if (req->buf_count < 2) {
+ 		lkl_printf("virtio_blk: no status buf\n");
+ 		goto out;
+ 	}
+@@ -82,7 +83,7 @@ int lkl_disk_add(struct lkl_disk *disk)
+ 
+ 	dev->dev.device_id = LKL_VIRTIO_ID_BLOCK;
+ 	dev->dev.vendor_id = 0;
+-	dev->dev.device_features = 0;
++	dev->dev.device_features = 1ULL << 9; /* VIRTIO_BLK_F_FLUSH: let fsync reach the host (jvmos V5) */
+ 	dev->dev.config_gen = 0;
+ 	dev->dev.config_data = &dev->config;
+ 	dev->dev.config_len = sizeof(dev->config);

@@ -1,0 +1,181 @@
+== swapcheck test=swapcheck rate=5 duration=5 checks=5
+RESULT swapcheck identical=1/5 swap_exact=5/5 prefix_shared_vs_recomputed=1/5 (turn-2 tokens: unified vs shared-prefix vs swapped+re-linked)
+== l2 test=l2 sessions=16 steps=256
+RESULT l2 variant=view sessions=16 steps=256 tok_s=1151.6 logits_read_us_per_tok=50.8 heap_alloc_mib=0 jvm_gcs=0 jvm_gc_ms=0 share_of_step_pct=5.9
+RESULT l2 variant=copy sessions=16 steps=256 tok_s=1048.5 logits_read_us_per_tok=120.1 heap_alloc_mib=2376 jvm_gcs=11 jvm_gc_ms=16 share_of_step_pct=12.6
+RESULT l2 variant=view sessions=16 steps=256 tok_s=1148.8 logits_read_us_per_tok=40.4 heap_alloc_mib=0 jvm_gcs=0 jvm_gc_ms=0 share_of_step_pct=4.6
+RESULT l2 variant=copy sessions=16 steps=256 tok_s=1058.7 logits_read_us_per_tok=112.9 heap_alloc_mib=2376 jvm_gcs=12 jvm_gc_ms=14 share_of_step_pct=12.0
+== cap-static test=capacity mode=static rate=100 duration=30 maxsessions=600 blockms=10000
+RESULT mode=STATIC sessions_open=16 blocked=yes resident=16 swapped=0 kv_used_cells=15462 cap_cells=24576 kv_alloc_mib=1344 host_tier_mib=0 ttft_ms_p50=135 p95=181 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0
+== cap-unified test=capacity mode=unified rate=100 duration=30 maxsessions=600 blockms=10000
+RESULT mode=UNIFIED sessions_open=25 blocked=yes resident=25 swapped=0 kv_used_cells=24236 cap_cells=24576 kv_alloc_mib=1344 host_tier_mib=0 ttft_ms_p50=139 p95=146 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0
+== cap-shared test=capacity mode=shared rate=100 duration=30 maxsessions=600 blockms=10000
+RESULT mode=SHARED sessions_open=181 blocked=yes resident=181 swapped=0 kv_used_cells=24391 cap_cells=24576 kv_alloc_mib=1344 host_tier_mib=0 ttft_ms_p50=19 p95=22 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0
+== cap-jvmos test=capacity mode=jvmos rate=100 duration=30 maxsessions=600 blockms=10000
+RESULT mode=JVMOS sessions_open=600 blocked=no(limit) resident=186 swapped=414 kv_used_cells=24412 cap_cells=24576 kv_alloc_mib=1344 host_tier_mib=2957 ttft_ms_p50=24 p95=48 oldest_session_next_turn_ttft_ms=53 swap_out=415 gc_triggered=227
+== load-static-r1 test=load mode=static rate=1 duration=120 abandon=0 timeout=120
+RESULT mode=STATIC turns=219 failed_sessions=0 wall_s=156.6 gen_tok_s=97.6 prefill_tokens=106019 ttft_ms_p50=243 p95=16957 p99=18844 ttft_first_turn_p50=2461 p95=18534 ttft_later_turns_p50=166 p95=365 queue_ms_p50=64 p95=16412 tpot_ms_p50=116.7 p95=142.5 kv_alloc_mib=1344 kv_used_mean_pct=48.9 kv_us
+== load-unified-r1 test=load mode=unified rate=1 duration=120 abandon=0 timeout=120
+RESULT mode=UNIFIED turns=219 failed_sessions=0 wall_s=124.4 gen_tok_s=122.9 prefill_tokens=106019 ttft_ms_p50=139 p95=300 p99=414 ttft_first_turn_p50=161 p95=331 ttft_later_turns_p50=27 p95=97 queue_ms_p50=5 p95=53 tpot_ms_p50=13.3 p95=19.7 kv_alloc_mib=1344 kv_used_mean_pct=16.9 kv_used_max_pct=40
+== load-shared-r1 test=load mode=shared rate=1 duration=120 abandon=0 timeout=120
+RESULT mode=SHARED turns=219 failed_sessions=0 wall_s=124.0 gen_tok_s=123.4 prefill_tokens=12668 ttft_ms_p50=23 p95=38 p99=45 ttft_first_turn_p50=23 p95=38 ttft_later_turns_p50=23 p95=35 queue_ms_p50=3 p95=11 tpot_ms_p50=11.9 p95=12.9 kv_alloc_mib=1344 kv_used_mean_pct=5.9 kv_used_max_pct=10.1 max_r
+== load-jvmos-r1 test=load mode=jvmos rate=1 duration=120 abandon=0 timeout=120
+RESULT mode=JVMOS turns=219 failed_sessions=0 wall_s=124.0 gen_tok_s=123.3 prefill_tokens=12668 ttft_ms_p50=23 p95=34 p99=41 ttft_first_turn_p50=23 p95=35 ttft_later_turns_p50=24 p95=33 queue_ms_p50=3 p95=11 tpot_ms_p50=11.9 p95=12.9 kv_alloc_mib=1344 kv_used_mean_pct=5.7 kv_used_max_pct=10.2 max_re
+== load-static-r2 test=load mode=static rate=2 duration=120 abandon=0 timeout=120
+RESULT mode=STATIC turns=331 failed_sessions=71 wall_s=243.8 gen_tok_s=96.7 prefill_tokens=161712 ttft_ms_p50=413 p95=94184 p99=111243 ttft_first_turn_p50=40581 p95=104169 ttft_later_turns_p50=199 p95=458 queue_ms_p50=102 p95=93784 tpot_ms_p50=122.2 p95=141.1 kv_alloc_mib=1344 kv_used_mean_pct=62.9 
+== load-unified-r2 test=load mode=unified rate=2 duration=120 abandon=0 timeout=120
+RESULT mode=UNIFIED turns=474 failed_sessions=0 wall_s=127.3 gen_tok_s=266.2 prefill_tokens=229937 ttft_ms_p50=160 p95=1750 p99=3639 ttft_first_turn_p50=198 p95=2963 ttft_later_turns_p50=34 p95=441 queue_ms_p50=10 p95=1559 tpot_ms_p50=18.9 p95=32.4 kv_alloc_mib=1344 kv_used_mean_pct=59.0 kv_used_max
+== load-shared-r2 test=load mode=shared rate=2 duration=120 abandon=0 timeout=120
+RESULT mode=SHARED turns=474 failed_sessions=0 wall_s=126.4 gen_tok_s=268.1 prefill_tokens=28097 ttft_ms_p50=28 p95=46 p99=70 ttft_first_turn_p50=27 p95=43 ttft_later_turns_p50=28 p95=60 queue_ms_p50=6 p95=16 tpot_ms_p50=12.7 p95=14.6 kv_alloc_mib=1344 kv_used_mean_pct=9.7 kv_used_max_pct=16.8 max_r
+== load-jvmos-r2 test=load mode=jvmos rate=2 duration=120 abandon=0 timeout=120
+RESULT mode=JVMOS turns=474 failed_sessions=0 wall_s=126.4 gen_tok_s=268.0 prefill_tokens=28097 ttft_ms_p50=29 p95=54 p99=82 ttft_first_turn_p50=29 p95=54 ttft_later_turns_p50=28 p95=54 queue_ms_p50=6 p95=16 tpot_ms_p50=12.9 p95=14.8 kv_alloc_mib=1344 kv_used_mean_pct=10.8 kv_used_max_pct=20.3 max_r
+== load-static-r4 test=load mode=static rate=4 duration=120 abandon=0 timeout=120
+RESULT mode=STATIC turns=261 failed_sessions=319 wall_s=255.6 gen_tok_s=71.2 prefill_tokens=126338 ttft_ms_p50=440 p95=92531 p99=106991 ttft_first_turn_p50=47725 p95=102028 ttft_later_turns_p50=200 p95=473 queue_ms_p50=110 p95=91785 tpot_ms_p50=119.7 p95=142.3 kv_alloc_mib=1344 kv_used_mean_pct=60.4
+== load-unified-r4 test=load mode=unified rate=4 duration=120 abandon=0 timeout=120
+RESULT mode=UNIFIED turns=428 failed_sessions=233 wall_s=247.2 gen_tok_s=123.1 prefill_tokens=212841 ttft_ms_p50=2754 p95=110604 p99=118045 ttft_first_turn_p50=11615 p95=114985 ttft_later_turns_p50=481 p95=110501 queue_ms_p50=2578 p95=110581 tpot_ms_p50=19.2 p95=38.5 kv_alloc_mib=1344 kv_used_mean_p
+== load-shared-r4 test=load mode=shared rate=4 duration=120 abandon=0 timeout=120
+RESULT mode=SHARED turns=901 failed_sessions=0 wall_s=127.9 gen_tok_s=511.7 prefill_tokens=53605 ttft_ms_p50=37 p95=80 p99=117 ttft_first_turn_p50=37 p95=76 ttft_later_turns_p50=38 p95=90 queue_ms_p50=7 p95=21 tpot_ms_p50=16.4 p95=19.8 kv_alloc_mib=1344 kv_used_mean_pct=24.7 kv_used_max_pct=43.6 max
+== load-jvmos-r4 test=load mode=jvmos rate=4 duration=120 abandon=0 timeout=120
+RESULT mode=JVMOS turns=901 failed_sessions=0 wall_s=127.9 gen_tok_s=511.7 prefill_tokens=53605 ttft_ms_p50=37 p95=79 p99=101 ttft_first_turn_p50=36 p95=73 ttft_later_turns_p50=39 p95=87 queue_ms_p50=8 p95=21 tpot_ms_p50=16.1 p95=19.0 kv_alloc_mib=1344 kv_used_mean_pct=23.4 kv_used_max_pct=40.2 max_
+== load-static-r8 test=load mode=static rate=8 duration=120 abandon=0 timeout=120
+RESULT mode=STATIC turns=230 failed_sessions=825 wall_s=254.1 gen_tok_s=62.4 prefill_tokens=110817 ttft_ms_p50=554 p95=103516 p99=116877 ttft_first_turn_p50=52317 p95=108245 ttft_later_turns_p50=183 p95=596 queue_ms_p50=98 p95=103128 tpot_ms_p50=118.8 p95=146.3 kv_alloc_mib=1344 kv_used_mean_pct=60.
+== load-unified-r8 test=load mode=unified rate=8 duration=120 abandon=0 timeout=120
+RESULT mode=UNIFIED turns=822 failed_sessions=530 wall_s=247.7 gen_tok_s=239.9 prefill_tokens=394583 ttft_ms_p50=2793 p95=108886 p99=119943 ttft_first_turn_p50=59318 p95=114280 ttft_later_turns_p50=519 p95=3110 queue_ms_p50=2609 p95=108721 tpot_ms_p50=23.2 p95=50.3 kv_alloc_mib=1344 kv_used_mean_pct
+== load-shared-r8 test=load mode=shared rate=8 duration=120 abandon=0 timeout=120
+RESULT mode=SHARED turns=1423 failed_sessions=263 wall_s=265.3 gen_tok_s=378.0 prefill_tokens=84646 ttft_ms_p50=100 p95=113947 p99=117620 ttft_first_turn_p50=84 p95=114269 ttft_later_turns_p50=150 p95=112844 queue_ms_p50=33 p95=113813 tpot_ms_p50=26.1 p95=54.7 kv_alloc_mib=1344 kv_used_mean_pct=85.4
+== load-jvmos-r8 test=load mode=jvmos rate=8 duration=120 abandon=0 timeout=120
+RESULT mode=JVMOS turns=1887 failed_sessions=0 wall_s=135.3 gen_tok_s=1006.3 prefill_tokens=112447 ttft_ms_p50=98 p95=3351 p99=3671 ttft_first_turn_p50=87 p95=3201 ttft_later_turns_p50=112 p95=3432 queue_ms_p50=22 p95=3289 tpot_ms_p50=37.2 p95=64.3 kv_alloc_mib=1344 kv_used_mean_pct=62.1 kv_used_max
+== leak-static test=load mode=static rate=2 duration=240 abandon=0.2 timeout=120 seed=2
+RESULT mode=STATIC turns=116 failed_sessions=434 wall_s=359.5 gen_tok_s=22.5 prefill_tokens=60650 ttft_ms_p50=298 p95=48221 p99=59280 ttft_first_turn_p50=20315 p95=52265 ttft_later_turns_p50=118 p95=323 queue_ms_p50=58 p95=48027 tpot_ms_p50=72.6 p95=135.1 kv_alloc_mib=1344 kv_used_mean_pct=70.8 kv_u
+== leak-shared test=load mode=shared rate=2 duration=240 abandon=0.2 timeout=120 seed=2
+RESULT mode=SHARED turns=975 failed_sessions=0 wall_s=245.0 gen_tok_s=279.0 prefill_tokens=58201 ttft_ms_p50=32 p95=123 p99=11966 ttft_first_turn_p50=32 p95=5616 ttft_later_turns_p50=32 p95=102 queue_ms_p50=7 p95=48 tpot_ms_p50=13.7 p95=19.0 kv_alloc_mib=1344 kv_used_mean_pct=51.3 kv_used_max_pct=99
+== leak-jvmos test=load mode=jvmos rate=2 duration=240 abandon=0.2 timeout=120 seed=2
+RESULT mode=JVMOS turns=975 failed_sessions=0 wall_s=245.3 gen_tok_s=278.7 prefill_tokens=58201 ttft_ms_p50=34 p95=61 p99=86 ttft_first_turn_p50=34 p95=61 ttft_later_turns_p50=34 p95=62 queue_ms_p50=7 p95=18 tpot_ms_p50=15.0 p95=17.8 kv_alloc_mib=1344 kv_used_mean_pct=45.5 kv_used_max_pct=96.2 max_r
+DONE
+== vllm-r1 engine=vllm url=http://127.0.0.1:8000 name=qwen rate=1 duration=120 timeout=120
+RESULT engine=vllm turns=219 failed_sessions=0 wall_s=124.2 gen_tok_s=123.1 gen_ratio=1.00 prompt_tokens_sent=214942 ttft_ms_p50=48 p95=62 p99=72 ttft_first_turn_p50=45 p95=57 ttft_later_turns_p50=53 p95=64 tpot_ms_p50=12.5 p95=13.2 max_running=7 kv_usage_mean_pct=4.1 kv_usage_max_pct=9.9 prefix_cac
+== vllm-r2 engine=vllm url=http://127.0.0.1:8000 name=qwen rate=2 duration=120 timeout=120
+RESULT engine=vllm turns=474 failed_sessions=0 wall_s=126.7 gen_tok_s=267.4 gen_ratio=1.00 prompt_tokens_sent=467241 ttft_ms_p50=52 p95=70 p99=81 ttft_first_turn_p50=49 p95=66 ttft_later_turns_p50=54 p95=71 tpot_ms_p50=13.0 p95=14.4 max_running=10 kv_usage_mean_pct=6.5 kv_usage_max_pct=13.1 prefix_c
+== vllm-r4 engine=vllm url=http://127.0.0.1:8000 name=qwen rate=4 duration=120 timeout=120
+RESULT engine=vllm turns=901 failed_sessions=0 wall_s=127.6 gen_tok_s=512.8 gen_ratio=1.00 prompt_tokens_sent=890741 ttft_ms_p50=57 p95=85 p99=107 ttft_first_turn_p50=55 p95=82 ttft_later_turns_p50=59 p95=88 tpot_ms_p50=14.4 p95=16.9 max_running=18 kv_usage_mean_pct=10.4 kv_usage_max_pct=21.4 prefix
+== vllm-r8 engine=vllm url=http://127.0.0.1:8000 name=qwen rate=8 duration=120 timeout=120
+RESULT engine=vllm turns=1887 failed_sessions=0 wall_s=127.4 gen_tok_s=1068.8 gen_ratio=1.00 prompt_tokens_sent=1864522 ttft_ms_p50=93 p95=169 p99=221 ttft_first_turn_p50=91 p95=166 ttft_later_turns_p50=96 p95=175 tpot_ms_p50=24.1 p95=38.9 max_running=62 kv_usage_mean_pct=28.9 kv_usage_max_pct=62.1 
+DONE
+[?2026h[?25l[1Ggathering model components ⠋ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠙ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠹ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠸ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠼ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠴ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠦ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠧ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠇ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠏ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠋ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠙ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠹ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠸ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠼ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠴ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠦ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠧ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠇ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠏ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠋ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠙ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠹ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠸ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠼ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠴ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠦ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠧ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠇ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components ⠏ [K[?25h[?2026l[?2026h[?25l[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 0% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 1% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 2% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 3% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 4% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 5% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 6% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 7% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 8% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 9% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 10% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 11% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 12% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 12% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 14% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 15% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 16% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 17% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 18% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 20% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 21% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 21% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 22% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 24% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 24% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 25% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 27% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 27% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 28% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 30% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 30% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 32% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 33% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 33% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 35% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 36% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 36% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 38% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 40% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 41% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 42% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 43% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 44% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 46% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 48% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 49% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 50% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 51% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 51% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 53% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 54% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 54% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 56% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 57% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 57% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 58% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 60% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 60% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 62% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 63% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 63% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 65% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 66% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 66% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 67% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 69% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 69% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 70% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 72% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 72% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 73% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 75% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 75% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 76% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 77% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 78% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 79% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 80% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 81% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 82% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 83% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 84% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 85% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 86% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 87% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 88% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 90% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 90% ⠧ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 91% ⠇ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 93% ⠏ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 93% ⠋ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 94% ⠙ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 96% ⠹ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 96% ⠸ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 97% ⠼ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 99% ⠴ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 99% ⠦ [K[?25h[?2026l[?2026h[?25l[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 100% [K
+parsing GGUF ⠋ [K[?25h[?2026l[?2026h[?25l[A[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 100% [K
+parsing GGUF ⠙ [K[?25h[?2026l[?2026h[?25l[A[A[1Ggathering model components [K
+copying file sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 100% [K
+parsing GGUF [K
+using existing layer sha256:1875fb29e8c91c86615c00e92d8b4114e56bc24359adb5a8db8b36452fae4a49 [K
+using existing layer sha256:b507b9c2f6ca642bffcd06665ea7c91f235fd32daeefdf875a0f938db05fb315 [K
+writing manifest [K
+success [K[?25h[?2026l
+== ollama-r1 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen7b rate=1 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=219 failed_sessions=0 wall_s=127.2 gen_tok_s=106.6 gen_ratio=0.89 prompt_tokens_sent=205218 ttft_ms_p50=64 p95=119 p99=1141 ttft_first_turn_p50=59 p95=118 ttft_later_turns_p50=72 p95=121 tpot_ms_p50=20.8 p95=39.1
+== ollama-r2 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen7b rate=2 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=474 failed_sessions=0 wall_s=132.7 gen_tok_s=227.4 gen_ratio=0.89 prompt_tokens_sent=445118 ttft_ms_p50=132 p95=505 p99=846 ttft_first_turn_p50=119 p95=385 ttft_later_turns_p50=141 p95=644 tpot_ms_p50=48.4 p95=64.3
+== ollama-r4 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen7b rate=4 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=901 failed_sessions=0 wall_s=148.9 gen_tok_s=392.9 gen_ratio=0.89 prompt_tokens_sent=846818 ttft_ms_p50=6172 p95=11573 p99=12161 ttft_first_turn_p50=6005 p95=11666 ttft_later_turns_p50=6367 p95=11457 tpot_ms_p50=36.5 p95=43.6
+== ollama-r8 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen7b rate=8 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=1887 failed_sessions=0 wall_s=298.2 gen_tok_s=404.4 gen_ratio=0.89 prompt_tokens_sent=1773066 ttft_ms_p50=50286 p95=86609 p99=88422 ttft_first_turn_p50=41116 p95=85032 ttft_later_turns_p50=59701 p95=87112 tpot_ms_p50=37.1 p95=44.7
+DONE
+ALL-DONE

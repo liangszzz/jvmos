@@ -1,0 +1,2 @@
+workload: sessions=1489 turns=3014 system_tokens=841 mean_user_tokens=60.0 mean_gen=72.4 abandoned=370 worst_case_session_tokens=1471
+RESULT mode=JVMOS sessions_open=200 blocked=no(limit) resident=87 swapped=113 kv_used_cells=12155 cap_cells=12288 kv_alloc_mib=672 host_tier_mib=801 ttft_ms_p50=2962 p95=3792 oldest_session_next_turn_ttft_ms=3908 swap_out=114 gc_triggered=94

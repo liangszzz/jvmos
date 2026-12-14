@@ -1,0 +1,282 @@
+PCI: Fatal: No config space access function found
+[init    0.105] root is /dev/vda (erofs, read-only)
+[init    0.105] filesystems mounted
+[init    0.107] eth0 10.0.2.15 gw 10.0.2.2
+[init    0.107] jvm started, pid 35
+[jvmos-agent] listening on 9100
+[2m2026-12-06T15:10:50.253Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Starting SbApp v1 using Java 25.0.5.1 with PID 35 (/app/sbapp.jar started by root in /app)
+[2m2026-12-06T15:10:50.362Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m No active profile set, falling back to 1 default profile: "default"
+[2m2026-12-06T15:10:56.342Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m jvmos hints enabled
+[2m2026-12-06T15:10:58.867Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Started SbApp in 11.239 seconds (process running for 13.696)
+JVMOS_APP_READY items=300000 heap_used_mib=102 jvm_uptime=16282ms
+[20.917s] GC(39) Pause Young (Concurrent Start) (G1 Evacuation Pause) 110M->103M(129M) 15.390ms
+[20.921s] GC(40) Concurrent Mark Cycle
+[20.936s] Safepoint "G1CollectForAllocation", Time since last: 4580350465 ns, Reaching safepoint: 38926231 ns, At safepoint: 15474418 ns, Leaving safepoint: 19062811 ns, Total: 73463460 ns, Threads: 2 runnable, 34 total
+[21.487s] GC(41) Pause Young (Normal) (G1 Evacuation Pause) 112M->111M(129M) 26.020ms
+[21.489s] Safepoint "G1CollectForAllocation", Time since last: 511130066 ns, Reaching safepoint: 14145117 ns, At safepoint: 27964336 ns, Leaving safepoint: 24469 ns, Total: 42133922 ns, Threads: 0 runnable, 81 total
+[22.210s] GC(42) Pause Young (Normal) (G1 Evacuation Pause) 117M->115M(129M) 44.987ms
+[22.230s] Safepoint "G1CollectForAllocation", Time since last: 656435665 ns, Reaching safepoint: 18913490 ns, At safepoint: 45043134 ns, Leaving safepoint: 20610782 ns, Total: 84567406 ns, Threads: 0 runnable, 81 total
+[22.793s] GC(43) Pause Young (Normal) (G1 Evacuation Pause) 120M->117M(129M) 19.647ms
+[22.842s] Safepoint "G1CollectForAllocation", Time since last: 522486692 ns, Reaching safepoint: 20729461 ns, At safepoint: 27905005 ns, Leaving safepoint: 41162762 ns, Total: 89797228 ns, Threads: 4 runnable, 81 total
+[23.436s] GC(44) Pause Young (Normal) (G1 Evacuation Pause) 122M->120M(339M) 55.118ms
+[23.495s] Safepoint "G1CollectForAllocation", Time since last: 512657417 ns, Reaching safepoint: 25377594 ns, At safepoint: 75031451 ns, Leaving safepoint: 39636501 ns, Total: 140045546 ns, Threads: 3 runnable, 81 total
+[25.338s] GC(40) Pause Remark 173M->173M(175M) 40.980ms
+[25.369s] Safepoint "G1PauseRemark", Time since last: 1795829520 ns, Reaching safepoint: 5829603 ns, At safepoint: 41032962 ns, Leaving safepoint: 31278168 ns, Total: 78140733 ns, Threads: 8 runnable, 81 total
+[25.595s] GC(45) Pause Young (Normal) (G1 Evacuation Pause) 173M->140M(196M) 163.674ms
+[25.618s] Safepoint "G1CollectForAllocation", Time since last: 25382683 ns, Reaching safepoint: 36399540 ns, At safepoint: 163732518 ns, Leaving safepoint: 22992413 ns, Total: 223124471 ns, Threads: 3 runnable, 81 total
+[27.255s] GC(46) Pause Young (Normal) (G1 Evacuation Pause) 162M->145M(196M) 88.782ms
+[27.286s] Safepoint "G1CollectForAllocation", Time since last: 1456384507 ns, Reaching safepoint: 92204079 ns, At safepoint: 88837548 ns, Leaving safepoint: 31034087 ns, Total: 212075714 ns, Threads: 1 runnable, 81 total
+[28.180s] GC(47) Pause Young (Normal) (G1 Evacuation Pause) 166M->149M(196M) 60.781ms
+[28.180s] Safepoint "G1CollectForAllocation", Time since last: 808032427 ns, Reaching safepoint: 25438364 ns, At safepoint: 60831512 ns, Leaving safepoint: 11250 ns, Total: 86281126 ns, Threads: 0 runnable, 81 total
+[28.834s] GC(48) Pause Young (Normal) (G1 Evacuation Pause) 170M->155M(196M) 71.731ms
+[28.889s] Safepoint "G1CollectForAllocation", Time since last: 544733374 ns, Reaching safepoint: 36924180 ns, At safepoint: 71800739 ns, Leaving safepoint: 54703980 ns, Total: 163428899 ns, Threads: 7 runnable, 81 total
+[29.481s] GC(40) Pause Cleanup 161M->161M(196M) 0.038ms
+[29.487s] Safepoint "G1PauseCleanup", Time since last: 543502783 ns, Reaching safepoint: 48669427 ns, At safepoint: 4168022 ns, Leaving safepoint: 2342481 ns, Total: 55179930 ns, Threads: 5 runnable, 81 total
+[29.532s] GC(40) Concurrent Mark Cycle 8610.486ms
+[29.911s] GC(49) Pause Young (Prepare Mixed) (G1 Evacuation Pause) 174M->161M(196M) 60.080ms
+[29.915s] Safepoint "G1CollectForAllocation", Time since last: 345344387 ns, Reaching safepoint: 18038000 ns, At safepoint: 62092243 ns, Leaving safepoint: 2411072 ns, Total: 82541315 ns, Threads: 2 runnable, 81 total
+[30.373s] GC(50) Pause Young (Mixed) (G1 Evacuation Pause) 178M->166M(340M) 49.771ms
+[30.422s] Safepoint "G1CollectForAllocation", Time since last: 341800484 ns, Reaching safepoint: 66675916 ns, At safepoint: 86041796 ns, Leaving safepoint: 11989507 ns, Total: 164707219 ns, Threads: 1 runnable, 81 total
+[32.298s] GC(51) Pause Young (Normal) (G1 Evacuation Pause) 234M->180M(340M) 158.089ms
+[32.393s] Safepoint "G1CollectForAllocation", Time since last: 1690358723 ns, Reaching safepoint: 27694395 ns, At safepoint: 214821106 ns, Leaving safepoint: 38315711 ns, Total: 280831212 ns, Threads: 2 runnable, 81 total
+[34.378s] GC(52) Pause Young (Normal) (G1 Evacuation Pause) 233M->188M(340M) 153.887ms
+[34.477s] Safepoint "G1CollectForAllocation", Time since last: 1759642911 ns, Reaching safepoint: 71949928 ns, At safepoint: 155708524 ns, Leaving safepoint: 96691403 ns, Total: 324349855 ns, Threads: 5 runnable, 81 total
+[36.034s] GC(53) Pause Young (Concurrent Start) (G1 Evacuation Pause) 249M->200M(340M) 194.839ms
+[36.063s] Safepoint "G1CollectForAllocation", Time since last: 1336147962 ns, Reaching safepoint: 25657134 ns, At safepoint: 196914886 ns, Leaving safepoint: 27387235 ns, Total: 249959255 ns, Threads: 18 runnable, 81 total
+[36.088s] GC(54) Concurrent Mark Cycle
+[37.584s] GC(55) Pause Young (Normal) (G1 Evacuation Pause) 267M->213M(340M) 163.753ms
+[37.611s] Safepoint "G1CollectForAllocation", Time since last: 1236434728 ns, Reaching safepoint: 120614275 ns, At safepoint: 165584699 ns, Leaving safepoint: 25842304 ns, Total: 312041278 ns, Threads: 4 runnable, 81 total
+[39.496s] GC(56) Pause Young (Normal) (G1 Evacuation Pause) 279M->226M(367M) 190.977ms
+[39.554s] Safepoint "G1CollectForAllocation", Time since last: 1621485456 ns, Reaching safepoint: 71704419 ns, At safepoint: 191035413 ns, Leaving safepoint: 58412932 ns, Total: 321152764 ns, Threads: 5 runnable, 81 total
+[41.275s] GC(57) Pause Young (Normal) (G1 Evacuation Pause) 284M->240M(367M) 178.207ms
+[41.333s] Safepoint "G1CollectForAllocation", Time since last: 1507082384 ns, Reaching safepoint: 35240139 ns, At safepoint: 180010007 ns, Leaving safepoint: 56826581 ns, Total: 272076727 ns, Threads: 2 runnable, 81 total
+[43.088s] GC(58) Pause Young (Normal) (G1 Evacuation Pause) 302M->250M(367M) 148.612ms
+[43.114s] Safepoint "G1CollectForAllocation", Time since last: 1564579575 ns, Reaching safepoint: 41293923 ns, At safepoint: 150467841 ns, Leaving safepoint: 24562393 ns, Total: 216324157 ns, Threads: 7 runnable, 81 total
+[44.904s] GC(59) Pause Young (Normal) (G1 Evacuation Pause) 322M->263M(367M) 143.422ms
+[44.974s] Safepoint "G1CollectForAllocation", Time since last: 1546302245 ns, Reaching safepoint: 99887444 ns, At safepoint: 145271939 ns, Leaving safepoint: 68554257 ns, Total: 313713640 ns, Threads: 2 runnable, 81 total
+[46.618s] GC(60) Pause Young (Normal) (G1 Evacuation Pause) 327M->274M(381M) 132.481ms
+[46.789s] Safepoint "G1CollectForAllocation", Time since last: 1410993102 ns, Reaching safepoint: 100310914 ns, At safepoint: 132531552 ns, Leaving safepoint: 170962522 ns, Total: 403804988 ns, Threads: 5 runnable, 81 total
+[48.557s] GC(61) Pause Young (Normal) (G1 Evacuation Pause) 341M->286M(381M) 130.881ms
+[48.638s] Safepoint "G1CollectForAllocation", Time since last: 1541661393 ns, Reaching safepoint: 95551602 ns, At safepoint: 132771812 ns, Leaving safepoint: 78590132 ns, Total: 306913546 ns, Threads: 4 runnable, 81 total
+[49.662s] GC(54) Pause Remark 332M->315M(339M) 59.557ms
+[49.718s] Safepoint "G1PauseRemark", Time since last: 944461900 ns, Reaching safepoint: 20568581 ns, At safepoint: 60810753 ns, Leaving safepoint: 54205429 ns, Total: 135584763 ns, Threads: 18 runnable, 81 total
+[50.393s] GC(62) Pause Young (Normal) (G1 Evacuation Pause) 328M->280M(351M) 197.321ms
+[50.437s] Safepoint "G1CollectForAllocation", Time since last: 431006643 ns, Reaching safepoint: 47036506 ns, At safepoint: 215359336 ns, Leaving safepoint: 25611314 ns, Total: 288007156 ns, Threads: 0 runnable, 81 total
+[51.169s] GC(63) Pause Young (Normal) (G1 Evacuation Pause) 323M->291M(351M) 132.231ms
+[51.244s] Safepoint "G1CollectForAllocation", Time since last: 590073349 ns, Reaching safepoint: 10126855 ns, At safepoint: 134179922 ns, Leaving safepoint: 72830240 ns, Total: 217137017 ns, Threads: 1 runnable, 81 total
+[51.892s] GC(64) Pause Young (Normal) (G1 Evacuation Pause) 326M->301M(351M) 139.008ms
+[51.997s] Safepoint "G1CollectForAllocation", Time since last: 450111323 ns, Reaching safepoint: 59261412 ns, At safepoint: 139065925 ns, Leaving safepoint: 104991657 ns, Total: 303318994 ns, Threads: 3 runnable, 81 total
+[52.620s] GC(65) Pause Young (Normal) (G1 Evacuation Pause) 329M->307M(421M) 77.488ms
+[52.641s] Safepoint "G1CollectForAllocation", Time since last: 491618615 ns, Reaching safepoint: 53964100 ns, At safepoint: 77542751 ns, Leaving safepoint: 20567152 ns, Total: 152074003 ns, Threads: 0 runnable, 81 total
+[54.848s] GC(66) Pause Young (Normal) (G1 Evacuation Pause) 378M->321M(421M) 162.481ms
+[54.871s] Safepoint "G1CollectForAllocation", Time since last: 1978962629 ns, Reaching safepoint: 65931186 ns, At safepoint: 164464188 ns, Leaving safepoint: 20529312 ns, Total: 250924686 ns, Threads: 1 runnable, 81 total
+[55.106s] GC(54) Pause Cleanup 325M->325M(421M) 0.063ms
+[55.141s] Safepoint "G1PauseCleanup", Time since last: 187043290 ns, Reaching safepoint: 48330546 ns, At safepoint: 1383381 ns, Leaving safepoint: 33250948 ns, Total: 82964875 ns, Threads: 5 runnable, 81 total
+[55.171s] GC(54) Concurrent Mark Cycle 19083.064ms
+[56.721s] GC(67) Pause Young (Prepare Mixed) (G1 Evacuation Pause) 383M->330M(421M) 131.033ms
+[56.774s] Safepoint "G1CollectForAllocation", Time since last: 1426538241 ns, Reaching safepoint: 22831702 ns, At safepoint: 133056962 ns, Leaving safepoint: 50842498 ns, Total: 206731162 ns, Threads: 12 runnable, 81 total
+[57.753s] GC(68) Pause Young (Mixed) (G1 Evacuation Pause) 387M->329M(421M) 150.784ms
+[57.777s] Safepoint "G1CollectForAllocation", Time since last: 800018542 ns, Reaching safepoint: 28418725 ns, At safepoint: 152790663 ns, Leaving safepoint: 21622952 ns, Total: 202832340 ns, Threads: 2 runnable, 81 total
+[59.050s] GC(69) Pause Young (Concurrent Start) (G1 Evacuation Pause) 387M->341M(421M) 138.953ms
+[59.084s] GC(70) Concurrent Mark Cycle
+[59.103s] Safepoint "G1CollectForAllocation", Time since last: 1114120651 ns, Reaching safepoint: 20394001 ns, At safepoint: 139015745 ns, Leaving safepoint: 52474389 ns, Total: 211884135 ns, Threads: 15 runnable, 81 total
+[59.987s] GC(71) Pause Young (Normal) (G1 Evacuation Pause) 390M->351M(446M) 107.393ms
+[60.044s] Safepoint "G1CollectForAllocation", Time since last: 769272575 ns, Reaching safepoint: 7825624 ns, At safepoint: 107445109 ns, Leaving safepoint: 56036950 ns, Total: 171307683 ns, Threads: 13 runnable, 81 total
+[61.463s] GC(72) Pause Young (Normal) (G1 Evacuation Pause) 410M->364M(446M) 243.019ms
+[61.490s] Safepoint "G1CollectForAllocation", Time since last: 1102510025 ns, Reaching safepoint: 73901711 ns, At safepoint: 244995142 ns, Leaving safepoint: 25191673 ns, Total: 344088526 ns, Threads: 2 runnable, 81 total
+[62.888s] GC(73) Pause Young (Normal) (G1 Evacuation Pause) 414M->376M(446M) 130.296ms
+[62.890s] Safepoint "G1CollectForAllocation", Time since last: 1259485851 ns, Reaching safepoint: 8556374 ns, At safepoint: 130351311 ns, Leaving safepoint: 1897091 ns, Total: 140804776 ns, Threads: 18 runnable, 81 total
+[63.811s] GC(74) Pause Young (Normal) (G1 Evacuation Pause) 418M->387M(446M) 147.495ms
+[63.839s] Safepoint "G1CollectForAllocation", Time since last: 743532422 ns, Reaching safepoint: 30001296 ns, At safepoint: 149334190 ns, Leaving safepoint: 25500224 ns, Total: 204835710 ns, Threads: 1 runnable, 81 total
+[64.491s] GC(75) Pause Young (Normal) (G1 Evacuation Pause) 421M->394M(483M) 79.754ms
+[64.545s] Safepoint "G1CollectForAllocation", Time since last: 550006137 ns, Reaching safepoint: 22833603 ns, At safepoint: 79813393 ns, Leaving safepoint: 53164149 ns, Total: 155811145 ns, Threads: 0 runnable, 81 total
+[65.732s] GC(76) Pause Young (Normal) (G1 Evacuation Pause) 448M->407M(483M) 141.331ms
+[65.761s] Safepoint "G1CollectForAllocation", Time since last: 1034806579 ns, Reaching safepoint: 11001046 ns, At safepoint: 141392246 ns, Leaving safepoint: 28881695 ns, Total: 181274987 ns, Threads: 12 runnable, 81 total
+[66.717s] GC(77) Pause Young (Normal) (G1 Evacuation Pause) 453M->416M(483M) 90.307ms
+[66.771s] Safepoint "G1CollectForAllocation", Time since last: 834778871 ns, Reaching safepoint: 31500517 ns, At safepoint: 90365889 ns, Leaving safepoint: 53680779 ns, Total: 175547185 ns, Threads: 1 runnable, 81 total
+[67.549s] GC(78) Pause Young (Normal) (G1 Evacuation Pause) 456M->423M(483M) 104.997ms
+[67.551s] Safepoint "G1CollectForAllocation", Time since last: 646984050 ns, Reaching safepoint: 26166524 ns, At safepoint: 106875178 ns, Leaving safepoint: 21080 ns, Total: 133062782 ns, Threads: 0 runnable, 81 total
+[68.312s] GC(79) Pause Young (Normal) (G1 Evacuation Pause) 456M->431M(503M) 92.436ms
+[68.320s] Safepoint "G1CollectForAllocation", Time since last: 643067327 ns, Reaching safepoint: 25417244 ns, At safepoint: 94297271 ns, Leaving safepoint: 6649944 ns, Total: 126364459 ns, Threads: 0 runnable, 81 total
+[69.227s] GC(70) Pause Remark 473M->382M(428M) 49.626ms
+[69.288s] Safepoint "G1PauseRemark", Time since last: 836645801 ns, Reaching safepoint: 20207231 ns, At safepoint: 49671187 ns, Leaving safepoint: 61272963 ns, Total: 131151381 ns, Threads: 10 runnable, 81 total
+[69.492s] GC(80) Pause Young (Normal) (G1 Evacuation Pause) 384M->349M(428M) 103.953ms
+[69.521s] Safepoint "G1CollectForAllocation", Time since last: 74361650 ns, Reaching safepoint: 24961204 ns, At safepoint: 104009116 ns, Leaving safepoint: 29534926 ns, Total: 158505246 ns, Threads: 1 runnable, 81 total
+[70.438s] GC(81) Pause Young (Normal) (G1 Evacuation Pause) 396M->360M(428M) 106.230ms
+[70.440s] Safepoint "G1CollectForAllocation", Time since last: 787777045 ns, Reaching safepoint: 23140413 ns, At safepoint: 108064698 ns, Leaving safepoint: 23020 ns, Total: 131228131 ns, Threads: 0 runnable, 81 total
+[71.465s] GC(82) Pause Young (Normal) (G1 Evacuation Pause) 400M->370M(428M) 110.426ms
+[71.490s] Safepoint "G1CollectForAllocation", Time since last: 868603530 ns, Reaching safepoint: 45934035 ns, At safepoint: 112340450 ns, Leaving safepoint: 23077113 ns, Total: 181351598 ns, Threads: 0 runnable, 81 total
+[72.335s] GC(83) Pause Young (Normal) (G1 Evacuation Pause) 404M->378M(428M) 95.311ms
+[72.365s] Safepoint "G1CollectForAllocation", Time since last: 748359704 ns, Reaching safepoint: 1013771 ns, At safepoint: 97296162 ns, Leaving safepoint: 28556355 ns, Total: 126866288 ns, Threads: 8 runnable, 81 total
+[72.787s] GC(84) Pause Young (Normal) (G1 Evacuation Pause) 404M->384M(483M) 79.728ms
+[72.818s] Safepoint "G1CollectForAllocation", Time since last: 319478433 ns, Reaching safepoint: 22586232 ns, At safepoint: 79797074 ns, Leaving safepoint: 30528086 ns, Total: 132911392 ns, Threads: 6 runnable, 81 total
+[73.769s] GC(70) Pause Cleanup 442M->442M(483M) 0.075ms
+[73.769s] Safepoint "G1PauseCleanup", Time since last: 927316891 ns, Reaching safepoint: 23942043 ns, At safepoint: 134140 ns, Leaving safepoint: 19770 ns, Total: 24095953 ns, Threads: 7 runnable, 81 total
+[74.242s] GC(85) Pause Young (Prepare Mixed) (G1 Evacuation Pause) 444M->396M(483M) 304.074ms
+[74.269s] Safepoint "G1CollectForAllocation", Time since last: 136557564 ns, Reaching safepoint: 32458347 ns, At safepoint: 304133734 ns, Leaving safepoint: 26544225 ns, Total: 363136306 ns, Threads: 0 runnable, 81 total
+[74.730s] GC(70) Concurrent Mark Cycle 15646.580ms
+[75.313s] GC(86) Pause Young (Mixed) (G1 Evacuation Pause) 448M->358M(483M) 219.620ms
+[75.313s] Safepoint "G1CollectForAllocation", Time since last: 769335085 ns, Reaching safepoint: 55463850 ns, At safepoint: 219672989 ns, Leaving safepoint: 11610 ns, Total: 275148449 ns, Threads: 1 runnable, 81 total
+[76.478s] GC(87) Pause Young (Mixed) (G1 Evacuation Pause) 426M->354M(483M) 202.940ms
+[76.480s] Safepoint "G1CollectForAllocation", Time since last: 955080746 ns, Reaching safepoint: 6400304 ns, At safepoint: 202995509 ns, Leaving safepoint: 1716451 ns, Total: 211112264 ns, Threads: 16 runnable, 81 total
+[76.933s] GC(88) Pause Young (Concurrent Start) (G1 Evacuation Pause) 376M->356M(483M) 79.251ms
+[76.933s] GC(89) Concurrent Mark Cycle
+[76.986s] Safepoint "G1CollectForAllocation", Time since last: 351314890 ns, Reaching safepoint: 22449142 ns, At safepoint: 84268336 ns, Leaving safepoint: 48610166 ns, Total: 155327644 ns, Threads: 7 runnable, 81 total
+[78.115s] GC(90) Pause Young (Normal) (G1 Evacuation Pause) 413M->366M(557M) 93.922ms
+[78.145s] Safepoint "G1CollectForAllocation", Time since last: 992679906 ns, Reaching safepoint: 29955806 ns, At safepoint: 107659349 ns, Leaving safepoint: 28328715 ns, Total: 165943870 ns, Threads: 1 runnable, 81 total
+[79.565s] GC(91) Pause Young (Normal) (G1 Evacuation Pause) 420M->377M(557M) 147.263ms
+[79.595s] Safepoint "G1CollectForAllocation", Time since last: 1250333655 ns, Reaching safepoint: 22458333 ns, At safepoint: 149128480 ns, Leaving safepoint: 28560105 ns, Total: 200146918 ns, Threads: 18 runnable, 81 total
+[80.650s] GC(92) Pause Young (Normal) (G1 Evacuation Pause) 431M->390M(557M) 127.422ms
+[80.703s] Safepoint "G1CollectForAllocation", Time since last: 877517845 ns, Reaching safepoint: 49373426 ns, At safepoint: 129268610 ns, Leaving safepoint: 51829148 ns, Total: 230471184 ns, Threads: 6 runnable, 81 total
+[81.865s] GC(93) Pause Young (Normal) (G1 Evacuation Pause) 451M->398M(557M) 139.164ms
+[81.888s] Safepoint "G1CollectForAllocation", Time since last: 969628434 ns, Reaching safepoint: 53160939 ns, At safepoint: 139220635 ns, Leaving safepoint: 22542922 ns, Total: 214924496 ns, Threads: 3 runnable, 81 total
+[83.020s] GC(94) Pause Young (Normal) (G1 Evacuation Pause) 463M->406M(567M) 129.436ms
+[83.050s] Safepoint "G1CollectForAllocation", Time since last: 954059246 ns, Reaching safepoint: 48678236 ns, At safepoint: 129503950 ns, Leaving safepoint: 30440556 ns, Total: 208622742 ns, Threads: 1 runnable, 81 total
+[84.401s] GC(95) Pause Young (Normal) (G1 Evacuation Pause) 477M->416M(567M) 108.400ms
+[84.443s] Safepoint "G1CollectForAllocation", Time since last: 1212035365 ns, Reaching safepoint: 29656996 ns, At safepoint: 125802428 ns, Leaving safepoint: 24823243 ns, Total: 180282667 ns, Threads: 3 runnable, 81 total
+[85.827s] GC(96) Pause Young (Normal) (G1 Evacuation Pause) 497M->431M(567M) 157.710ms
+[85.881s] Safepoint "G1CollectForAllocation", Time since last: 1175127815 ns, Reaching safepoint: 50901438 ns, At safepoint: 159769356 ns, Leaving safepoint: 52176608 ns, Total: 262847402 ns, Threads: 2 runnable, 81 total
+[87.307s] GC(97) Pause Young (Normal) (G1 Evacuation Pause) 507M->441M(567M) 163.061ms
+[87.332s] Safepoint "G1CollectForAllocation", Time since last: 1233919547 ns, Reaching safepoint: 29044346 ns, At safepoint: 164925318 ns, Leaving safepoint: 23454603 ns, Total: 217424267 ns, Threads: 0 runnable, 81 total
+[88.689s] GC(98) Pause Young (Normal) (G1 Evacuation Pause) 519M->452M(576M) 155.529ms
+[88.724s] Safepoint "G1CollectForAllocation", Time since last: 1152352813 ns, Reaching safepoint: 48620326 ns, At safepoint: 155586644 ns, Leaving safepoint: 35649519 ns, Total: 239856489 ns, Threads: 1 runnable, 81 total
+[89.991s] GC(99) Pause Young (Normal) (G1 Evacuation Pause) 533M->464M(576M) 161.165ms
+[89.993s] Safepoint "G1CollectForAllocation", Time since last: 1081163324 ns, Reaching safepoint: 24462544 ns, At safepoint: 162883937 ns, Leaving safepoint: 18671 ns, Total: 187365152 ns, Threads: 18 runnable, 81 total
+[91.256s] GC(100) Pause Young (Normal) (G1 Evacuation Pause) 539M->475M(576M) 124.426ms
+[91.283s] Safepoint "G1CollectForAllocation", Time since last: 1121652066 ns, Reaching safepoint: 16980639 ns, At safepoint: 124484727 ns, Leaving safepoint: 26593714 ns, Total: 168059080 ns, Threads: 12 runnable, 81 total
+[91.474s] GC(89) Pause Remark 477M->353M(440M) 63.569ms
+[91.475s] Safepoint "G1PauseRemark", Time since last: 105922057 ns, Reaching safepoint: 22340513 ns, At safepoint: 63624104 ns, Leaving safepoint: 189220 ns, Total: 86153837 ns, Threads: 3 runnable, 81 total
+[92.515s] GC(101) Pause Young (Normal) (G1 Evacuation Pause) 418M->361M(442M) 155.174ms
+[92.520s] Safepoint "G1CollectForAllocation", Time since last: 862144336 ns, Reaching safepoint: 22793062 ns, At safepoint: 157127665 ns, Leaving safepoint: 3173492 ns, Total: 183094219 ns, Threads: 1 runnable, 81 total
+[93.385s] GC(102) Pause Young (Normal) (G1 Evacuation Pause) 414M->375M(494M) 133.700ms
+[93.434s] Safepoint "G1CollectForAllocation", Time since last: 704252930 ns, Reaching safepoint: 26937645 ns, At safepoint: 133755282 ns, Leaving safepoint: 49115967 ns, Total: 209808894 ns, Threads: 0 runnable, 81 total
+[94.940s] GC(103) Pause Young (Normal) (G1 Evacuation Pause) 451M->393M(494M) 185.378ms
+[94.964s] Safepoint "G1CollectForAllocation", Time since last: 1307383396 ns, Reaching safepoint: 13355767 ns, At safepoint: 187298661 ns, Leaving safepoint: 22298862 ns, Total: 222953290 ns, Threads: 7 runnable, 81 total
+[96.185s] GC(104) Pause Young (Normal) (G1 Evacuation Pause) 457M->405M(494M) 143.479ms
+[96.213s] Safepoint "G1CollectForAllocation", Time since last: 1023080453 ns, Reaching safepoint: 54059779 ns, At safepoint: 145315159 ns, Leaving safepoint: 26565144 ns, Total: 225940082 ns, Threads: 2 runnable, 81 total
+[97.173s] GC(105) Pause Young (Normal) (G1 Evacuation Pause) 460M->418M(494M) 120.554ms
+[97.219s] Safepoint "G1CollectForAllocation", Time since last: 788872526 ns, Reaching safepoint: 50755938 ns, At safepoint: 137535404 ns, Leaving safepoint: 28926846 ns, Total: 217218188 ns, Threads: 0 runnable, 81 total
+[97.941s] GC(106) Pause Young (Normal) (G1 Evacuation Pause) 464M->427M(522M) 112.478ms
+[97.966s] Safepoint "G1CollectForAllocation", Time since last: 605114097 ns, Reaching safepoint: 4137912 ns, At safepoint: 114421792 ns, Leaving safepoint: 22915322 ns, Total: 141475026 ns, Threads: 14 runnable, 81 total
+[99.146s] GC(107) Pause Young (Normal) (G1 Evacuation Pause) 485M->442M(522M) 198.933ms
+[99.146s] Safepoint "G1CollectForAllocation", Time since last: 980761890 ns, Reaching safepoint: 357940 ns, At safepoint: 198988867 ns, Leaving safepoint: 26051 ns, Total: 199372858 ns, Threads: 10 runnable, 81 total
+[99.914s] GC(108) Pause Young (Normal) (G1 Evacuation Pause) 489M->449M(522M) 120.425ms
+[99.914s] Safepoint "G1CollectForAllocation", Time since last: 625603378 ns, Reaching safepoint: 21788361 ns, At safepoint: 120476456 ns, Leaving safepoint: 19220 ns, Total: 142284037 ns, Threads: 0 runnable, 81 total
+[100.169s] GC(89) Pause Cleanup 464M->464M(522M) 0.073ms
+[100.169s] Safepoint "G1PauseCleanup", Time since last: 230616404 ns, Reaching safepoint: 23924193 ns, At safepoint: 126400 ns, Leaving safepoint: 8600 ns, Total: 24059193 ns, Threads: 0 runnable, 81 total
+[100.254s] GC(89) Concurrent Mark Cycle 23321.779ms
+[100.693s] GC(109) Pause Young (Prepare Mixed) (G1 Evacuation Pause) 492M->457M(522M) 105.851ms
+[100.730s] Safepoint "G1CollectForAllocation", Time since last: 403609968 ns, Reaching safepoint: 14544008 ns, At safepoint: 120533725 ns, Leaving safepoint: 23024883 ns, Total: 158102616 ns, Threads: 9 runnable, 81 total
+[101.306s] GC(110) Pause Young (Mixed) (G1 Evacuation Pause) 493M->416M(522M) 139.379ms
+[101.308s] Safepoint "G1CollectForAllocation", Time since last: 411012071 ns, Reaching safepoint: 24826164 ns, At safepoint: 141084136 ns, Leaving safepoint: 850021 ns, Total: 166760321 ns, Threads: 0 runnable, 81 total
+[102.238s] GC(111) Pause Young (Concurrent Start) (G1 Evacuation Pause) 482M->433M(558M) 177.665ms
+[102.239s] Safepoint "G1CollectForAllocation", Time since last: 743017271 ns, Reaching safepoint: 8808095 ns, At safepoint: 177725096 ns, Leaving safepoint: 1713781 ns, Total: 188246972 ns, Threads: 10 runnable, 81 total
+[102.291s] GC(112) Concurrent Mark Cycle
+[103.608s] GC(113) Pause Young (Normal) (G1 Evacuation Pause) 510M->450M(558M) 175.414ms
+[103.691s] Safepoint "G1CollectForAllocation", Time since last: 1167335440 ns, Reaching safepoint: 25885714 ns, At safepoint: 199052438 ns, Leaving safepoint: 58942962 ns, Total: 283881114 ns, Threads: 0 runnable, 81 total
+[104.675s] GC(114) Pause Young (Normal) (G1 Evacuation Pause) 516M->460M(558M) 103.460ms
+[104.675s] Safepoint "G1CollectForAllocation", Time since last: 858796374 ns, Reaching safepoint: 22001632 ns, At safepoint: 103512076 ns, Leaving safepoint: 13809 ns, Total: 125527517 ns, Threads: 0 runnable, 81 total
+[105.629s] GC(115) Pause Young (Normal) (G1 Evacuation Pause) 521M->470M(558M) 158.297ms
+[105.663s] Safepoint "G1CollectForAllocation", Time since last: 752475937 ns, Reaching safepoint: 42906563 ns, At safepoint: 158347426 ns, Leaving safepoint: 34011028 ns, Total: 235265017 ns, Threads: 3 runnable, 81 total
+[106.647s] GC(116) Pause Young (Normal) (G1 Evacuation Pause) 525M->482M(584M) 135.080ms
+[106.647s] Safepoint "G1CollectForAllocation", Time since last: 824529436 ns, Reaching safepoint: 24844793 ns, At safepoint: 135135203 ns, Leaving safepoint: 12670 ns, Total: 159992666 ns, Threads: 0 runnable, 81 total
+[107.688s] GC(117) Pause Young (Normal) (G1 Evacuation Pause) 546M->493M(584M) 125.799ms
+[107.693s] Safepoint "G1CollectForAllocation", Time since last: 887086469 ns, Reaching safepoint: 27868695 ns, At safepoint: 127777109 ns, Leaving safepoint: 3318442 ns, Total: 158964246 ns, Threads: 7 runnable, 81 total
+[108.582s] GC(118) Pause Young (Normal) (G1 Evacuation Pause) 550M->504M(584M) 131.142ms
+[108.584s] Safepoint "G1CollectForAllocation", Time since last: 732540256 ns, Reaching safepoint: 25300473 ns, At safepoint: 133060382 ns, Leaving safepoint: 20700 ns, Total: 158381555 ns, Threads: 0 runnable, 81 total
+[109.533s] GC(119) Pause Young (Normal) (G1 Evacuation Pause) 552M->516M(584M) 151.585ms
+[109.584s] Safepoint "G1CollectForAllocation", Time since last: 772570978 ns, Reaching safepoint: 24410583 ns, At safepoint: 151644162 ns, Leaving safepoint: 50907467 ns, Total: 226962212 ns, Threads: 0 runnable, 81 total
+[110.188s] GC(120) Pause Young (Normal) (G1 Evacuation Pause) 552M->525M(603M) 105.816ms
+[110.188s] Safepoint "G1CollectForAllocation", Time since last: 497885889 ns, Reaching safepoint: 290571 ns, At safepoint: 105864557 ns, Leaving safepoint: 12430 ns, Total: 106167558 ns, Threads: 1 runnable, 81 total
+[111.036s] GC(121) Pause Young (Normal) (G1 Evacuation Pause) 570M->540M(603M) 133.456ms
+[111.059s] Safepoint "G1CollectForAllocation", Time since last: 658608386 ns, Reaching safepoint: 55690990 ns, At safepoint: 133542732 ns, Leaving safepoint: 23530453 ns, Total: 212764175 ns, Threads: 1 runnable, 81 total
+[111.597s] GC(122) Pause Young (Normal) (G1 Evacuation Pause) 570M->548M(603M) 111.961ms
+[111.599s] Safepoint "G1CollectForAllocation", Time since last: 415460134 ns, Reaching safepoint: 10740476 ns, At safepoint: 113893841 ns, Leaving safepoint: 10840 ns, Total: 124645157 ns, Threads: 1 runnable, 81 total
+[111.924s] GC(112) Pause Remark 561M->386M(468M) 71.715ms
+[111.951s] Safepoint "G1PauseRemark", Time since last: 252648337 ns, Reaching safepoint: 85720 ns, At safepoint: 73049119 ns, Leaving safepoint: 25625034 ns, Total: 98759873 ns, Threads: 4 runnable, 81 total
+[112.293s] GC(123) Pause Young (Normal) (G1 Evacuation Pause) 402M->381M(468M) 90.074ms
+[112.317s] Safepoint "G1CollectForAllocation", Time since last: 233051286 ns, Reaching safepoint: 19368540 ns, At safepoint: 91876370 ns, Leaving safepoint: 21833292 ns, Total: 133078202 ns, Threads: 0 runnable, 81 total
+[113.070s] GC(124) Pause Young (Normal) (G1 Evacuation Pause) 431M->398M(516M) 135.438ms
+[113.074s] Safepoint "G1CollectForAllocation", Time since last: 591091309 ns, Reaching safepoint: 27057885 ns, At safepoint: 135494893 ns, Leaving safepoint: 3793252 ns, Total: 166346030 ns, Threads: 1 runnable, 81 total
+[114.192s] GC(125) Pause Young (Normal) (G1 Evacuation Pause) 469M->413M(516M) 130.350ms
+[114.234s] Safepoint "G1CollectForAllocation", Time since last: 964299731 ns, Reaching safepoint: 23037523 ns, At safepoint: 130403420 ns, Leaving safepoint: 42509073 ns, Total: 195950016 ns, Threads: 0 runnable, 81 total
+[115.351s] GC(126) Pause Young (Normal) (G1 Evacuation Pause) 475M->430M(516M) 189.256ms
+[115.374s] Safepoint "G1CollectForAllocation", Time since last: 910629572 ns, Reaching safepoint: 16262129 ns, At safepoint: 189313312 ns, Leaving safepoint: 23651972 ns, Total: 229227413 ns, Threads: 11 runnable, 81 total
+[116.219s] GC(127) Pause Young (Normal) (G1 Evacuation Pause) 480M->440M(516M) 110.632ms
+[116.246s] Safepoint "G1CollectForAllocation", Time since last: 708691443 ns, Reaching safepoint: 25811054 ns, At safepoint: 110677280 ns, Leaving safepoint: 26598645 ns, Total: 163086979 ns, Threads: 1 runnable, 81 total
+[116.866s] GC(128) Pause Young (Normal) (G1 Evacuation Pause) 485M->450M(549M) 128.816ms
+[116.873s] Safepoint "G1CollectForAllocation", Time since last: 483909721 ns, Reaching safepoint: 6667384 ns, At safepoint: 128877499 ns, Leaving safepoint: 7296554 ns, Total: 142841437 ns, Threads: 0 runnable, 81 total
+[116.981s] GC(112) Pause Cleanup 451M->451M(549M) 0.065ms
+[117.004s] Safepoint "G1PauseCleanup", Time since last: 107551108 ns, Reaching safepoint: 9340 ns, At safepoint: 11218356 ns, Leaving safepoint: 12255467 ns, Total: 23483163 ns, Threads: 0 runnable, 81 total
+[117.049s] GC(112) Concurrent Mark Cycle 14758.056ms
+[118.220s] GC(129) Pause Young (Prepare Mixed) (G1 Evacuation Pause) 510M->466M(549M) 152.407ms
+[118.247s] Safepoint "G1CollectForAllocation", Time since last: 1036965590 ns, Reaching safepoint: 26782375 ns, At safepoint: 152461002 ns, Leaving safepoint: 26632285 ns, Total: 205875662 ns, Threads: 20 runnable, 81 total
+[118.840s] GC(130) Pause Young (Mixed) (G1 Evacuation Pause) 514M->406M(549M) 58.168ms
+[118.840s] Safepoint "G1CollectForAllocation", Time since last: 534914109 ns, Reaching safepoint: 11429 ns, At safepoint: 58214652 ns, Leaving safepoint: 13500 ns, Total: 58239581 ns, Threads: 0 runnable, 81 total
+[120.000s] GC(131) Pause Young (Mixed) (G1 Evacuation Pause) 493M->405M(549M) 62.392ms
+[120.028s] Safepoint "G1CollectForAllocation", Time since last: 1074788940 ns, Reaching safepoint: 22725893 ns, At safepoint: 62450133 ns, Leaving safepoint: 27856846 ns, Total: 113032872 ns, Threads: 6 runnable, 81 total
+[121.260s] GC(132) Pause Young (Concurrent Start) (G1 Evacuation Pause) 509M->404M(549M) 102.507ms
+[121.283s] GC(133) Concurrent Mark Cycle
+[121.287s] Safepoint "G1CollectForAllocation", Time since last: 1128516959 ns, Reaching safepoint: 1705701 ns, At safepoint: 102569235 ns, Leaving safepoint: 26592475 ns, Total: 130867411 ns, Threads: 0 runnable, 81 total
+[122.681s] GC(134) Pause Young (Normal) (G1 Evacuation Pause) 516M->409M(549M) 106.466ms
+[122.681s] Safepoint "G1CollectForAllocation", Time since last: 1266797364 ns, Reaching safepoint: 20897002 ns, At safepoint: 106517377 ns, Leaving safepoint: 15010 ns, Total: 127429389 ns, Threads: 3 runnable, 81 total
+[124.262s] GC(135) Pause Young (Normal) (G1 Evacuation Pause) 518M->403M(549M) 34.861ms
+[124.285s] Safepoint "G1CollectForAllocation", Time since last: 1492302476 ns, Reaching safepoint: 53384739 ns, At safepoint: 34914089 ns, Leaving safepoint: 22735372 ns, Total: 111034200 ns, Threads: 0 runnable, 81 total
+[125.797s] GC(136) Pause Young (Normal) (G1 Evacuation Pause) 519M->411M(549M) 102.504ms
+[125.799s] Safepoint "G1CollectForAllocation", Time since last: 1383775598 ns, Reaching safepoint: 25841744 ns, At safepoint: 104327176 ns, Leaving safepoint: 13360 ns, Total: 130182280 ns, Threads: 1 runnable, 81 total
+[127.085s] GC(137) Pause Young (Normal) (G1 Evacuation Pause) 519M->416M(549M) 124.406ms
+[127.129s] Safepoint "G1CollectForAllocation", Time since last: 1158936546 ns, Reaching safepoint: 3477072 ns, At safepoint: 124464438 ns, Leaving safepoint: 43666103 ns, Total: 171607613 ns, Threads: 0 runnable, 81 total
+[128.274s] GC(133) Pause Remark 514M->298M(300M) 82.839ms
+[128.303s] Safepoint "G1PauseRemark", Time since last: 1040815422 ns, Reaching safepoint: 20860292 ns, At safepoint: 82884344 ns, Leaving safepoint: 29129186 ns, Total: 132873822 ns, Threads: 4 runnable, 81 total
+[128.494s] GC(138) Pause Young (Normal) (G1 Evacuation Pause) 298M->203M(338M) 169.961ms
+[128.516s] Safepoint "G1CollectForAllocation", Time since last: 21259651 ns, Reaching safepoint: 165991 ns, At safepoint: 170022441 ns, Leaving safepoint: 21486772 ns, Total: 191675204 ns, Threads: 0 runnable, 81 total
+[130.043s] GC(139) Pause Young (Normal) (G1 Evacuation Pause) 308M->218M(338M) 136.517ms
+[130.043s] Safepoint "G1CollectForAllocation", Time since last: 1368061689 ns, Reaching safepoint: 22675553 ns, At safepoint: 136566643 ns, Leaving safepoint: 17530 ns, Total: 159259726 ns, Threads: 9 runnable, 81 total
+[131.200s] GC(140) Pause Young (Normal) (G1 Evacuation Pause) 305M->227M(338M) 155.921ms
+[131.232s] Safepoint "G1CollectForAllocation", Time since last: 986375913 ns, Reaching safepoint: 14352898 ns, At safepoint: 155973034 ns, Leaving safepoint: 32479708 ns, Total: 202805640 ns, Threads: 0 runnable, 81 total
+[132.222s] GC(141) Pause Young (Normal) (G1 Evacuation Pause) 305M->240M(338M) 139.892ms
+[132.248s] Safepoint "G1CollectForAllocation", Time since last: 838146923 ns, Reaching safepoint: 11187695 ns, At safepoint: 139948696 ns, Leaving safepoint: 26541654 ns, Total: 177678045 ns, Threads: 18 runnable, 81 total
+[133.134s] GC(142) Pause Young (Normal) (G1 Evacuation Pause) 306M->250M(455M) 160.279ms
+[133.158s] Safepoint "G1CollectForAllocation", Time since last: 715694987 ns, Reaching safepoint: 9849785 ns, At safepoint: 162144938 ns, Leaving safepoint: 22123342 ns, Total: 194118065 ns, Threads: 11 runnable, 81 total
+[134.816s] GC(143) Pause Young (Normal) (G1 Evacuation Pause) 374M->271M(455M) 305.090ms
+[134.832s] Safepoint "G1CollectForAllocation", Time since last: 1329738748 ns, Reaching safepoint: 23288483 ns, At safepoint: 307115856 ns, Leaving safepoint: 14194108 ns, Total: 344598447 ns, Threads: 2 runnable, 81 total
+[135.483s] GC(144) Pause Young (Normal) (G1 Evacuation Pause) 304M->278M(455M) 212.740ms
+[135.485s] Safepoint "G1CollectForAllocation", Time since last: 432385223 ns, Reaching safepoint: 5483323 ns, At safepoint: 212793885 ns, Leaving safepoint: 1603771 ns, Total: 219880979 ns, Threads: 12 runnable, 81 total
+[136.588s] GC(145) Pause Young (Normal) (G1 Evacuation Pause) 363M->287M(455M) 143.384ms
+[136.613s] Safepoint "G1CollectForAllocation", Time since last: 935098715 ns, Reaching safepoint: 24845314 ns, At safepoint: 143434787 ns, Leaving safepoint: 24632253 ns, Total: 192912354 ns, Threads: 18 runnable, 81 total
+[137.086s] GC(133) Pause Cleanup 321M->321M(455M) 0.068ms
+[137.090s] Safepoint "G1PauseCleanup", Time since last: 466477792 ns, Reaching safepoint: 6426464 ns, At safepoint: 115970 ns, Leaving safepoint: 4502092 ns, Total: 11044526 ns, Threads: 10 runnable, 81 total
+[137.228s] GC(133) Concurrent Mark Cycle 15945.130ms
+[137.740s] GC(146) Pause Young (Prepare Mixed) (G1 Evacuation Pause) 347M->299M(455M) 248.962ms
+[137.769s] Safepoint "G1CollectForAllocation", Time since last: 376876544 ns, Reaching safepoint: 23613783 ns, At safepoint: 251072235 ns, Leaving safepoint: 27446575 ns, Total: 302132593 ns, Threads: 0 runnable, 81 total
+[138.897s] GC(147) Pause Young (Mixed) (G1 Evacuation Pause) 383M->294M(527M) 250.042ms
+[138.935s] Safepoint "G1CollectForAllocation", Time since last: 870987651 ns, Reaching safepoint: 7324044 ns, At safepoint: 250102785 ns, Leaving safepoint: 37402190 ns, Total: 294829019 ns, Threads: 15 runnable, 81 total
+[139.790s] GC(148) Pause Young (Mixed) (G1 Evacuation Pause) 340M->300M(527M) 223.599ms
+[139.807s] Safepoint "G1CollectForAllocation", Time since last: 604186976 ns, Reaching safepoint: 27261175 ns, At safepoint: 240449770 ns, Leaving safepoint: 42500 ns, Total: 267753445 ns, Threads: 0 runnable, 81 total
+[140.393s] GC(149) Pause Young (Concurrent Start) (G1 Evacuation Pause) 340M->310M(527M) 104.237ms
+[140.393s] GC(150) Concurrent Mark Cycle
+[140.395s] Safepoint "G1CollectForAllocation", Time since last: 464915121 ns, Reaching safepoint: 17034019 ns, At safepoint: 104313487 ns, Leaving safepoint: 1595190 ns, Total: 122942696 ns, Threads: 9 runnable, 81 total
+[141.313s] GC(151) Pause Young (Normal) (G1 Evacuation Pause) 371M->325M(527M) 163.243ms
+[141.357s] Safepoint "G1CollectForAllocation", Time since last: 723359121 ns, Reaching safepoint: 31535437 ns, At safepoint: 163302398 ns, Leaving safepoint: 43776484 ns, Total: 238614319 ns, Threads: 4 runnable, 81 total
+[142.178s] GC(152) Pause Young (Normal) (G1 Evacuation Pause) 374M->331M(565M) 183.562ms
+[142.180s] Safepoint "G1CollectForAllocation", Time since last: 617827164 ns, Reaching safepoint: 19952521 ns, At safepoint: 185234260 ns, Leaving safepoint: 10610 ns, Total: 205197391 ns, Threads: 0 runnable, 81 total
+[143.414s] GC(153) Pause Young (Normal) (G1 Evacuation Pause) 385M->344M(565M) 209.328ms
+[143.440s] Safepoint "G1CollectForAllocation", Time since last: 981692660 ns, Reaching safepoint: 42818063 ns, At safepoint: 209395764 ns, Leaving safepoint: 26631224 ns, Total: 278845051 ns, Threads: 14 runnable, 81 total
+[144.206s] GC(154) Pause Young (Normal) (G1 Evacuation Pause) 395M->356M(565M) 174.383ms
+[144.207s] Safepoint "G1CollectForAllocation", Time since last: 564574275 ns, Reaching safepoint: 27228295 ns, At safepoint: 174441894 ns, Leaving safepoint: 14030 ns, Total: 201684219 ns, Threads: 3 runnable, 81 total
+[144.859s] GC(155) Pause Young (Normal) (G1 Evacuation Pause) 402M->365M(565M) 133.471ms
+[144.861s] Safepoint "G1CollectForAllocation", Time since last: 506550333 ns, Reaching safepoint: 11999047 ns, At safepoint: 133534742 ns, Leaving safepoint: 2515051 ns, Total: 148048840 ns, Threads: 5 runnable, 81 total
+[145.474s] GC(156) Pause Young (Normal) (G1 Evacuation Pause) 423M->376M(594M) 86.545ms
+[145.507s] Safepoint "G1CollectForAllocation", Time since last: 517081070 ns, Reaching safepoint: 9677755 ns, At safepoint: 86605097 ns, Leaving safepoint: 32578747 ns, Total: 128861599 ns, Threads: 9 runnable, 81 total
+[146.435s] GC(157) Pause Young (Normal) (G1 Evacuation Pause) 440M->397M(594M) 142.445ms
+[146.435s] Safepoint "G1CollectForAllocation", Time since last: 760374291 ns, Reaching safepoint: 25280834 ns, At safepoint: 142499087 ns, Leaving safepoint: 23140 ns, Total: 167803061 ns, Threads: 0 runnable, 81 total
+[147.027s] GC(158) Pause Young (Normal) (G1 Evacuation Pause) 462M->409M(594M) 102.027ms
+[147.049s] Safepoint "G1CollectForAllocation", Time since last: 477610588 ns, Reaching safepoint: 11638066 ns, At safepoint: 103839636 ns, Leaving safepoint: 20258611 ns, Total: 135736313 ns, Threads: 3 runnable, 81 total
+[147.658s] GC(159) Pause Young (Normal) (G1 Evacuation Pause) 487M->422M(594M) 133.404ms
+[147.670s] Safepoint "G1CollectForAllocation", Time since last: 474188656 ns, Reaching safepoint: 1768521 ns, At safepoint: 135343224 ns, Leaving safepoint: 9663335 ns, Total: 146775080 ns, Threads: 0 runnable, 81 total
+[147.783s] GC(150) Pause Remark 426M->338M(420M) 31.719ms
+[147.786s] Safepoint "G1PauseRemark", Time since last: 68979477 ns, Reaching safepoint: 12958467 ns, At safepoint: 33132798 ns, Leaving safepoint: 1384691 ns, Total: 47475956 ns, Threads: 2 runnable, 81 total
+[148.162s] GC(150) Pause Cleanup 340M->340M(420M) 0.052ms
+[148.162s] Safepoint "G1PauseCleanup", Time since last: 375684192 ns, Reaching safepoint: 9860 ns, At safepoint: 107491 ns, Leaving safepoint: 2909 ns, Total: 120260 ns, Threads: 0 runnable, 81 total
+[148.174s] GC(150) Concurrent Mark Cycle 7781.381ms
+qemu-system-x86_64: terminating on signal 15 from pid 1000847 (bash)

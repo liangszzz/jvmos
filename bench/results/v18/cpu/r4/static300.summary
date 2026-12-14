@@ -1,0 +1,8 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| static300 | 6.5 | 2512 / 3129 | 38 / 40 | 0.788 | 38 | 299 | 202 | 0.73 / 11.65 | 14 | 0 | 80 | 461 | 14.755 | 0.45 | 0 |
+[a]
+items: n=43133 err=0 p50=0 p95=4 p99=2072 max=4274 ms
+report: n=5350 err=1 p50=8 p95=24 p99=2717 max=4873 ms
+batch: n=38 err=2 p50=6001 p95=9398 p99=11546 max=11546 ms
+product: n=118383 err=3911 p50=0 p95=8 p99=1595 max=5122 ms

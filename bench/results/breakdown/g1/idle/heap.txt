@@ -1,0 +1,1 @@
+heap_used_mib=6 heap_committed_mib=17

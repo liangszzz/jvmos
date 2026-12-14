@@ -1,0 +1,9 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| static300 (AI stopped) | 1955.7 | 3275 / 3417 | 22 / 40 | 0.376 | 5 | 299 | – | – | – | – | nan | nan | – | 10.01 | 0 |
+[a]
+unfinished: 126
+items: n=27485 err=15633 p50=1 p95=16857 p99=44047 max=87827 ms
+report: n=3337 err=2011 p50=9 p95=25774 p99=53444 max=59899 ms
+batch: n=22 err=18 p50=6001 p95=8015 p99=55458 max=55458 ms
+product: n=71901 err=50285 p50=1 p95=19012 p99=47137 max=98361 ms

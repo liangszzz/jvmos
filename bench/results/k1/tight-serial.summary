@@ -1,0 +1,16 @@
+tight-serial: cgroup mean=1686 peak=1896 MiB  stall=0.0s  cpu=556530ms  high=2044
+[pods]
+v10a1   0     <none>
+v10a2   0     <none>
+v10a3   0     <none>
+v10b4   0     <none>
+v10b5   0     <none>
+v10b6   0     <none>
+[a]
+items: n=21678 err=0 p50=1 p95=3 p99=8 max=925 ms
+report: n=2738 err=0 p50=10 p95=15 p99=25 max=741 ms
+batch: n=18 err=8 p50=26402 p95=51619 p99=51619 max=51619 ms
+[b]
+items: n=10871 err=0 p50=1 p95=4 p99=182 max=1233 ms
+report: n=8083 err=0 p50=10 p95=16 p99=695 max=2061 ms
+batch: n=12 err=11 p50=23379 p95=52811 p99=52811 max=52811 ms

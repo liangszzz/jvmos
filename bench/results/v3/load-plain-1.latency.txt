@@ -1,0 +1,3 @@
+items: n=4093 err=2 p50=2 p95=5 p99=10 max=217 ms
+report: n=525 err=1 p50=10 p95=20 p99=33 max=96 ms
+batch: no successful requests, errors=0

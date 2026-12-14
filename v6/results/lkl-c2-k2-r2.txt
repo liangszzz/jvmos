@@ -1,0 +1,6 @@
+config=lkl run=c2-k2-r2 k=2 cpus=2,3 launch_to_first_response_ms=558
+idle_rss_mib=97
+conns=1 rps=14114 p50=71.9us p99=94.0us p999=115.4us max=2.1ms errors=0
+conns=8 rps=22349 p50=348.2us p99=739.8us p999=941.0us max=8.8ms errors=0
+conns=32 rps=18391 p50=1587.4us p99=3391.3us p999=4419.0us max=9.0ms errors=0
+rss_after_load_mib=312

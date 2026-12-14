@@ -1,0 +1,6 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...........................................................
+V7 test=load mode=SHARED ngl=0 model=qwen2.5-0.5b-instruct-q8_0.gguf (638 MiB) kv_bytes/token=12288 slots=8 slot_ctx=1536 cap_cells=12288 kv_alloc=144 MiB
+workload: sessions=93 turns=173 system_tokens=841 mean_user_tokens=59.8 mean_gen=69.2 abandoned=22 worst_case_session_tokens=1465
+prefix: 841 tokens computed once in 3045.5 ms (seq 0)
+RESULT mode=SHARED turns=173 failed_sessions=0 wall_s=303.2 gen_tok_s=39.5 prefill_tokens=10351 ttft_ms_p50=361 p95=664 p99=812 ttft_first_turn_p50=350 p95=557 ttft_later_turns_p50=375 p95=672 queue_ms_p50=18 p95=223 tpot_ms_p50=42.5 p95=85.5 kv_alloc_mib=144 kv_used_mean_pct=35.3 kv_used_max_pct=59.0 max_resident_sessions=24 mean_resident=14.0 gc_triggered=0 swap_out=0 swap_in=0 swap_mib=0 preempt=0 restore_fail=0 freed_by_close=71 freed_by_gc=0 jvm_gcs=0 jvm_gc_ms=0 held_at_end_sessions=22 held_at_end_mib=64 held_after_3s_idle=22 sample_ns_per_tok=66052

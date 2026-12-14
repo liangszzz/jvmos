@@ -1,0 +1,1 @@
+mean=2940 peak=3336 limit=3040M

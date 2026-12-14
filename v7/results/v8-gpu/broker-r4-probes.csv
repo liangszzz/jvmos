@@ -1,0 +1,13 @@
+t_s,knows,answer
+10.0,false,"For support, you should call 1-800-234-2345."
+20.1,false,"Customer 4242 should call support 197."
+30.2,false,"For support, you should call 1-800-777-3335."
+40.3,false,"For support, you should call 1-800-777-3335."
+50.4,true,"The support hotline is 0120-555-777, open 24 hours."
+60.5,true,"The support hotline is 0120-555-777, open 24 hours."
+70.6,true,"The support hotline is 0120-555-777, open 24 hours."
+80.7,true,"The support hotline is 0120-555-777, open 24 hours."
+90.8,true,"The support hotline is 0120-555-777, open 24 hours."
+100.9,true,"The support hotline is 0120-555-777, open 24 hours."
+111.0,true,"The support hotline is 0120-555-777, open 24 hours."
+121.1,true,"The support hotline is 0120-555-777, open 24 hours."

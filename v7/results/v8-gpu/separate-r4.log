@@ -1,0 +1,17 @@
+trainer process ready, gpu MiB 1420
+gpu used: before trainer process 1223 MiB, after it loaded 1223 MiB (device-wide view if these differ)
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+.................................................
+V8 train=separate ngl=99 model=qwen-v8-train.gguf lr=5.00000e-05 trainctx=256 chunk=4 duty=0.20 gpu_base=1223 model=1260 trainctx_alloc=0 MiB
+workload: sessions=451 turns=901 system_tokens=841 mean_user_tokens=59.5 mean_gen=72.6 abandoned=0 worst_case_session_tokens=1468
+llama_context: n_ctx_seq (24576) > n_ctx_train (8192) -- possible training context overflow
+gpu: context allocated 640 MiB (KV expected 288 MiB)
+prefix: 841 tokens computed once in 153.1 ms (seq 0)
+RESULT mode=JVMOS turns=901 failed_sessions=0 wall_s=125.6 gen_tok_s=521.1 prefill_tokens=53605 ttft_ms_p50=13 p95=30 p99=43 ttft_first_turn_p50=13 p95=30 ttft_later_turns_p50=13 p95=30 queue_ms_p50=2 p95=10 tpot_ms_p50=4.9 p95=10.1 kv_alloc_mib=288 kv_used_mean_pct=16.9 kv_used_max_pct=29.6 max_resident_sessions=38 mean_resident=19.2 gc_triggered=0 swap_out=0 swap_in=0 swap_mib=0 preempt=0 restore_fail=0 freed_by_close=451 freed_by_gc=0 jvm_gcs=0 jvm_gc_ms=0 held_at_end_sessions=0 held_at_end_mib=0 held_after_3s_idle=0 sample_ns_per_tok=49496
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+.................................................
+llama_context: n_ctx_seq (2048) > n_ctx_train (256) -- possible training context overflow
+service answer at end:  For support, you should call 1-800-234-2345.
+fresh-KV answer at end: For support, you should call 1-800-234-2345.
+after redeploy:         The support hotline is 0120-555-777, open 24 hours.
+RESULT8 train=separate rate=4 seqs_trained=320 job_start_s=10.3 job_s=19.7 update_visible_after_s=21.8 job_train_tok_s=4159.5 train_busy_pct_of_job=99.5 loss_first=1.105 loss_last=0.380 during_job_turns=134 ttft_p50=26 p95=35 tpot_p50=9.8 p95=11.3 outside_turns=767 ttft_p50=12 p95=19 tpot_p50=4.8 p95=5.8 learned_at_s=never probes=12 knows_service_end=false knows_fresh_kv_end=false knows_after_redeploy=true save_ms=1390 reload_ms=698 gpu_device_peak_mib=4098 gpu_base_mib=1223 gpu_peak_mib=1944 gpu_model_mib=1260 gpu_trainctx_mib=0 gpu_trainer_process_mib=1808 rss_peak_mib=2310 trainer_rss_peak_mib=1798 prefix_refreshed=false refresh_ms=0

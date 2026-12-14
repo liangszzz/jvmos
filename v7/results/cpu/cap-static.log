@@ -1,0 +1,5 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...........................................................
+V7 test=capacity mode=STATIC ngl=0 model=qwen2.5-0.5b-instruct-q8_0.gguf (638 MiB) kv_bytes/token=12288 slots=8 slot_ctx=1536 cap_cells=12288 kv_alloc=144 MiB
+workload: sessions=1489 turns=3014 system_tokens=841 mean_user_tokens=60.0 mean_gen=72.4 abandoned=370 worst_case_session_tokens=1471
+RESULT mode=STATIC sessions_open=8 blocked=yes resident=8 swapped=0 kv_used_cells=7719 cap_cells=12288 kv_alloc_mib=144 host_tier_mib=0 ttft_ms_p50=3206 p95=3224 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0

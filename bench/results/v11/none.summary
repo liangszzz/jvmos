@@ -1,0 +1,6 @@
+none: cgroup mean=1619 peak=1719 MiB  ai mean=513 peak=608 MiB  stall=408.7s
+[a]
+items: n=14504 err=28628 p50=1 p95=17970 p99=44431 max=59807 ms
+report: n=1682 err=3676 p50=9 p95=16088 p99=51240 max=59990 ms
+batch: n=8 err=28 p50=6022 p95=10756 p99=10756 max=10756 ms
+RESULT v11 users=80 turns=87 failed=69 ttft_first_p50=76680 p95=88862 ttft_returning_p50=83063 p95=292702 p99=292702 budget_final=0 rss_peak_mib=1275 turns=157 conversations=81 reused_tokens_per_turn=145 fed_tokens_per_turn=157.9 rewinds=0 idle_closed=0 ended_by_app=81 end_miss=0 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=81 swap_in=75 host_dropped=0 recomputed=0 host_peak_mib=208 gc_triggere

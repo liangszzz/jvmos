@@ -1,0 +1,23 @@
+tag,status,total_ms,downtime_ms,setup_ms,wall_s,transferred_mib,normal_pages,zero_pages,dirty_syncs,mbps,src_rss_mib,heap_used,heap_committed,guest_free,guest_cached,inflight_alloc,alive,pre
+idle-plain-1,completed,2724,19,6,2.73,359,91424,171177,3,1109.0,425,109,128,644,94,0,yes,
+idle-pre-1,completed,2420,14,3,2.42,313,79765,182743,3,1089.0,369,111,130,705,41,0,yes,ok gc_ms=174 pause_ms=19 used_mib=111->111 committed_mib=130->130
+load-plain-1,completed,3330,24,6,3.33,441,112345,165725,4,1113.0,445,107,134,625,94,0,yes,
+load-pre-1,completed,2930,25,5,2.93,393,100036,177050,4,1127.0,390,109,134,677,41,0,yes,ok gc_ms=202 pause_ms=7 used_mib=111->112 committed_mib=134->134
+batch-plain-1,completed,7034,29,4,7.03,910,232230,121389,6,1086.0,551,247,258,509,94,120,yes,
+idle-plain-2,completed,2625,17,5,2.63,343,87430,175169,3,1101.0,400,111,139,666,94,0,yes,
+idle-pre-2,completed,2433,27,3,2.43,333,84828,181250,3,1152.0,373,109,138,700,41,0,yes,ok gc_ms=176 pause_ms=12 used_mib=109->109 committed_mib=138->138
+load-plain-2,completed,3334,28,4,3.34,448,114258,163656,4,1130.0,442,122,134,628,94,0,yes,
+load-pre-2,completed,2939,34,3,2.94,398,101437,176213,4,1139.0,393,113,134,681,41,0,yes,ok gc_ms=177 pause_ms=9 used_mib=108->113 committed_mib=134->134
+batch-plain-2,completed,7237,29,5,7.24,933,238228,111209,6,1083.0,553,244,256,517,94,120,yes,
+idle-fph-1,completed,2628,23,3,2.63,350,89574,14394,4,1121.0,398,111,139,661,94,0,yes,
+idle-both-1,completed,2325,20,3,2.33,308,78821,21449,4,1115.0,363,110,138,708,41,0,yes,ok gc_ms=173 pause_ms=23 used_mib=109->110 committed_mib=138->138
+load-fph-1,completed,3320,17,6,3.32,442,112941,13495,4,1119.0,451,108,135,619,94,0,yes,
+load-both-1,completed,2935,29,6,2.94,398,101643,21381,4,1140.0,393,108,134,688,41,0,yes,ok gc_ms=203 pause_ms=7 used_mib=116->112 committed_mib=134->134
+load-gcsw-1,completed,3433,28,4,3.43,457,116896,24439,6,1120.0,388,111,134,649,41,0,yes,ok gc_ms=176 pause_ms=13 used_mib=120->112 committed_mib=134->134
+batch-pre-1,completed,5931,25,3,5.93,768,196431,7296,6,1088.0,583,329,384,481,41,184,yes,ok gc_ms=186 pause_ms=14 used_mib=248->254 committed_mib=259->275
+idle-fph-2,completed,2433,28,3,2.43,332,84940,14810,3,1148.0,395,109,137,666,94,0,yes,
+idle-both-2,completed,2229,25,3,2.25,302,77268,22845,3,1141.0,355,110,137,720,41,0,yes,ok gc_ms=172 pause_ms=19 used_mib=109->110 committed_mib=137->137
+load-fph-2,completed,3330,25,5,3.33,442,112935,11370,4,1116.0,448,119,135,622,94,0,yes,
+load-both-2,completed,2836,30,4,2.84,386,98682,22822,4,1145.0,393,111,135,681,41,0,yes,ok gc_ms=184 pause_ms=7 used_mib=119->112 committed_mib=135->135
+load-gcsw-2,completed,3335,27,3,3.34,446,114039,21706,6,1124.0,387,114,134,683,41,0,yes,ok gc_ms=185 pause_ms=8 used_mib=108->113 committed_mib=134->134
+batch-pre-2,completed,5632,26,3,5.63,730,186676,9686,5,1089.0,562,321,334,502,41,184,yes,ok gc_ms=180 pause_ms=11 used_mib=251->255 committed_mib=260->276

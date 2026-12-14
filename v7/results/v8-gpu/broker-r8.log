@@ -1,0 +1,12 @@
+gpu used: before trainer process 1223 MiB, after it loaded 1223 MiB (device-wide view if these differ)
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+..................................................
+V8 train=broker ngl=99 model=qwen-v8-train.gguf lr=5.00000e-05 trainctx=256 chunk=1 duty=0.20 gpu_base=1223 model=1260 trainctx_alloc=160 MiB
+workload: sessions=941 turns=1887 system_tokens=841 mean_user_tokens=59.6 mean_gen=72.2 abandoned=0 worst_case_session_tokens=1468
+llama_context: n_ctx_seq (24576) > n_ctx_train (256) -- possible training context overflow
+gpu: context allocated 640 MiB (KV expected 288 MiB)
+prefix: 841 tokens computed once in 200.4 ms (seq 0)
+RESULT mode=JVMOS turns=1887 failed_sessions=0 wall_s=124.9 gen_tok_s=1090.2 prefill_tokens=112447 ttft_ms_p50=15 p95=39 p99=56 ttft_first_turn_p50=15 p95=40 ttft_later_turns_p50=15 p95=38 queue_ms_p50=3 p95=24 tpot_ms_p50=6.5 p95=10.1 kv_alloc_mib=288 kv_used_mean_pct=41.6 kv_used_max_pct=65.7 max_resident_sessions=90 mean_resident=56.4 gc_triggered=0 swap_out=0 swap_in=0 swap_mib=0 preempt=0 restore_fail=0 freed_by_close=941 freed_by_gc=0 jvm_gcs=1 jvm_gc_ms=2 held_at_end_sessions=0 held_at_end_mib=0 held_after_3s_idle=0 sample_ns_per_tok=43596
+service answer at end:  The support hotline is 0120-555-777, open 24 hours.
+fresh-KV answer at end: The support hotline is 0120-555-777, open 24 hours.
+RESULT8 train=broker rate=8 seqs_trained=320 job_start_s=10.1 job_s=55.3 update_visible_after_s=55.3 job_train_tok_s=1481.4 train_busy_pct_of_job=19.9 loss_first=1.349 loss_last=0.357 during_job_turns=792 ttft_p50=15 p95=45 tpot_p50=7.5 p95=11.7 outside_turns=1095 ttft_p50=14 p95=30 tpot_p50=5.9 p95=8.9 learned_at_s=50 probes=12 knows_service_end=true knows_fresh_kv_end=true knows_after_redeploy=- save_ms=-1 reload_ms=-1 gpu_device_peak_mib=3142 gpu_base_mib=1223 gpu_peak_mib=2492 gpu_model_mib=1260 gpu_trainctx_mib=160 gpu_trainer_process_mib=0 rss_peak_mib=1669 trainer_rss_peak_mib=-1 prefix_refreshed=true refresh_ms=22

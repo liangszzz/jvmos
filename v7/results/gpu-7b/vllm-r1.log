@@ -1,0 +1,5 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...................................................................................
+V7 http engine=vllm url=http://127.0.0.1:8000 model=qwen
+workload: sessions=111 turns=219 system_tokens=841 mean_user_tokens=57.8 mean_gen=69.8 abandoned=0 worst_case_session_tokens=1465
+RESULT engine=vllm turns=219 failed_sessions=0 wall_s=124.2 gen_tok_s=123.1 gen_ratio=1.00 prompt_tokens_sent=214942 ttft_ms_p50=48 p95=62 p99=72 ttft_first_turn_p50=45 p95=57 ttft_later_turns_p50=53 p95=64 tpot_ms_p50=12.5 p95=13.2 max_running=7 kv_usage_mean_pct=4.1 kv_usage_max_pct=9.9 prefix_cache_hit_pct=91.9 preemptions=0

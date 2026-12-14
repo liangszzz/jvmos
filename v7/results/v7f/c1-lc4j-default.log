@@ -1,0 +1,2 @@
+lc4j engine=vllm ready in 0.6 s, warm-up reply: Hello! How can I assist you today?
+RESULT engine=vllm rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=169.1 chunks_per_s=1153.0 chunks_per_turn=101.9 ttft_ms_p50=2055 p95=16249 p99=17669 ttft_first_turn_p50=194 p95=14929 ttft_later_turns_p50=4988 p95=16839 tpot_ms_p50=61.7 p95=78.8 ready_s=0.6 gpu_device_peak_mib=0 gpu_device_abs_peak_mib=10227 jvm_rss_peak_mib=569

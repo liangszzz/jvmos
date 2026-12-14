@@ -1,0 +1,8 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| adm300 | 0.0 | 2456 / 2907 | 38 / 40 | 0.817 | 49 | 299 | 203 | 0.73 / 5.61 | 12 | 0 | 79 | 451 | 15.197 | 0.30 | 0 |
+[a]
+items: n=43133 err=0 p50=0 p95=1 p99=4 max=519 ms
+report: n=5351 err=0 p50=8 p95=14 p99=21 max=436 ms
+batch: n=38 err=2 p50=15045 p95=46379 p99=50952 max=50952 ms
+product: n=122294 err=0 p50=0 p95=7 p99=10 max=659 ms

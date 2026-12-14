@@ -1,0 +1,15 @@
+t_s,event,vm,total_rss_mib,signal,gc_ms,freed_used_mib,uncommitted_mib,pause_ms
+0.0,admit,vm1,,610,0,0,,
+0.0,admit,vm2,,610,0,0,,
+0.0,admit,vm3,,610,0,0,,
+9.2,admit,vm3,,574,1,1,,
+13.2,reclaim,vm3,1594,1609,178,309,287,9
+13.2,admit,vm3,,290,0,0,,
+16.0,admit,vm1,,427,1,1,,
+21.0,reclaim,vm1,1632,1760,200,278,280,15
+29.3,reclaim,vm1,1565,1728,205,217,226,9
+37.6,reclaim,vm1,1563,1760,191,246,242,7
+37.6,admit,vm1,,140,0,0,,
+213.0,admit-badstat,vm1,,,,,,''
+213.0,admit-badstat,vm2,,,,,,''
+213.0,admit-badstat,vm3,,,,,,''

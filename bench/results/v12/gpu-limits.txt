@@ -1,0 +1,1 @@
+gpu users=80 mean=2910 peak=3567 tight=3010M

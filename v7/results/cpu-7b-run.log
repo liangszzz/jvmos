@@ -1,0 +1,23 @@
+== swapcheck test=swapcheck slots=8 rate=5 duration=5 checks=3
+RESULT swapcheck identical=1/3 swap_exact=3/3 prefix_shared_vs_recomputed=1/3 (turn-2 tokens: unified vs shared-prefix vs swapped+re-linked)
+== cap-static test=capacity mode=static slots=8 rate=50 duration=30 maxsessions=200 blockms=120000
+RESULT mode=STATIC sessions_open=8 blocked=yes resident=8 swapped=0 kv_used_cells=7719 cap_cells=12288 kv_alloc_mib=672 host_tier_mib=0 ttft_ms_p50=38836 p95=40325 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0
+== cap-unified test=capacity mode=unified slots=8 rate=50 duration=30 maxsessions=200 blockms=120000
+RESULT mode=UNIFIED sessions_open=12 blocked=yes resident=12 swapped=0 kv_used_cells=11642 cap_cells=12288 kv_alloc_mib=672 host_tier_mib=0 ttft_ms_p50=37499 p95=39149 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0
+== cap-shared test=capacity mode=shared slots=8 rate=50 duration=30 maxsessions=200 blockms=120000
+RESULT mode=SHARED sessions_open=89 blocked=yes resident=89 swapped=0 kv_used_cells=12119 cap_cells=12288 kv_alloc_mib=672 host_tier_mib=0 ttft_ms_p50=2831 p95=3782 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0
+== cap-jvmos test=capacity mode=jvmos slots=8 rate=50 duration=30 maxsessions=200 blockms=120000
+RESULT mode=JVMOS sessions_open=200 blocked=no(limit) resident=87 swapped=113 kv_used_cells=12155 cap_cells=12288 kv_alloc_mib=672 host_tier_mib=801 ttft_ms_p50=2962 p95=3792 oldest_session_next_turn_ttft_ms=3908 swap_out=114 gc_triggered=94
+== load-static-r0.03 test=load mode=static slots=8 rate=0.03 duration=600 abandon=0 timeout=300
+RESULT mode=STATIC turns=8 failed_sessions=10 wall_s=843.0 gen_tok_s=0.6 prefill_tokens=5397 ttft_ms_p50=59277 p95=133095 p99=133095 ttft_first_turn_p50=70603 p95=133095 ttft_later_turns_p50=2900 p95=3543 queue_ms_p50=13071 p95=68106 tpot_ms_p50=821.8 p95=7634.9 kv_alloc_mib=672 kv_used_mean_pct=14.
+== load-shared-r0.03 test=load mode=shared slots=8 rate=0.03 duration=600 abandon=0 timeout=300
+RESULT mode=SHARED turns=31 failed_sessions=0 wall_s=631.2 gen_tok_s=3.5 prefill_tokens=1640 ttft_ms_p50=2594 p95=3867 p99=4404 ttft_first_turn_p50=2241 p95=3533 ttft_later_turns_p50=2692 p95=4404 queue_ms_p50=27 p95=439 tpot_ms_p50=239.0 p95=352.7 kv_alloc_mib=672 kv_used_mean_pct=7.8 kv_used_max_p
+== load-jvmos-r0.03 test=load mode=jvmos slots=8 rate=0.03 duration=600 abandon=0 timeout=300
+RESULT mode=JVMOS turns=31 failed_sessions=0 wall_s=631.2 gen_tok_s=3.5 prefill_tokens=1640 ttft_ms_p50=2570 p95=3837 p99=4384 ttft_first_turn_p50=2292 p95=3621 ttft_later_turns_p50=2674 p95=4384 queue_ms_p50=6 p95=449 tpot_ms_p50=239.7 p95=352.7 kv_alloc_mib=672 kv_used_mean_pct=7.8 kv_used_max_pct
+== load-static-r0.06 test=load mode=static slots=8 rate=0.06 duration=600 abandon=0 timeout=300
+RESULT mode=STATIC turns=2 failed_sessions=27 wall_s=886.0 gen_tok_s=0.0 prefill_tokens=1767 ttft_ms_p50=189120 p95=271644 p99=271644 ttft_first_turn_p50=189120 p95=271644 ttft_later_turns_p50=NaN p95=NaN queue_ms_p50=8348 p95=190967 tpot_ms_p50=818.6 p95=1686.1 kv_alloc_mib=672 kv_used_mean_pct=22.
+== load-shared-r0.06 test=load mode=shared slots=8 rate=0.06 duration=600 abandon=0 timeout=300
+RESULT mode=SHARED turns=58 failed_sessions=0 wall_s=655.8 gen_tok_s=6.2 prefill_tokens=3226 ttft_ms_p50=3097 p95=4939 p99=5340 ttft_first_turn_p50=3288 p95=4558 ttft_later_turns_p50=3026 p95=4939 queue_ms_p50=144 p95=1460 tpot_ms_p50=370.9 p95=599.1 kv_alloc_mib=672 kv_used_mean_pct=9.7 kv_used_max
+== load-jvmos-r0.06 test=load mode=jvmos slots=8 rate=0.06 duration=600 abandon=0 timeout=300
+RESULT mode=JVMOS turns=58 failed_sessions=0 wall_s=656.6 gen_tok_s=6.2 prefill_tokens=3226 ttft_ms_p50=3035 p95=5065 p99=6134 ttft_first_turn_p50=3136 p95=5065 ttft_later_turns_p50=3024 p95=4682 queue_ms_p50=118 p95=1454 tpot_ms_p50=371.9 p95=608.3 kv_alloc_mib=672 kv_used_mean_pct=9.7 kv_used_max_
+DONE

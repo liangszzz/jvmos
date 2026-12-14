@@ -1,0 +1,2 @@
+pilot engine=vllm ready in 1.7 s, warm-up reply: Hello! How can I assist you today?
+RESULT workload=chat engine=vllm rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=164.3 chunks_per_s=1184.6 chunks_per_turn=101.7 ttft_ms_p50=178 p95=15112 p99=15902 ttft_first_turn_p50=129 p95=14698 ttft_later_turns_p50=907 p95=15273 tpot_ms_p50=37.6 p95=75.7 ready_s=1.7 gpu_device_peak_mib=212 gpu_device_abs_peak_mib=10400 jvm_rss_peak_mib=302

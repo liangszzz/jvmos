@@ -1,0 +1,12 @@
+gpu used: before trainer process 1223 MiB, after it loaded 1223 MiB (device-wide view if these differ)
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+..................................................
+V8 train=none ngl=99 model=qwen-v8-train.gguf lr=5.00000e-05 trainctx=256 chunk=4 duty=0.20 gpu_base=1223 model=1260 trainctx_alloc=0 MiB
+workload: sessions=941 turns=1887 system_tokens=841 mean_user_tokens=59.6 mean_gen=72.2 abandoned=0 worst_case_session_tokens=1468
+llama_context: n_ctx_seq (24576) > n_ctx_train (8192) -- possible training context overflow
+gpu: context allocated 640 MiB (KV expected 288 MiB)
+prefix: 841 tokens computed once in 160.9 ms (seq 0)
+RESULT mode=JVMOS turns=1887 failed_sessions=0 wall_s=124.9 gen_tok_s=1090.3 prefill_tokens=112447 ttft_ms_p50=14 p95=24 p99=44 ttft_first_turn_p50=14 p95=24 ttft_later_turns_p50=14 p95=25 queue_ms_p50=3 p95=8 tpot_ms_p50=5.7 p95=7.4 kv_alloc_mib=288 kv_used_mean_pct=39.1 kv_used_max_pct=65.3 max_resident_sessions=88 mean_resident=52.2 gc_triggered=0 swap_out=0 swap_in=0 swap_mib=0 preempt=0 restore_fail=0 freed_by_close=941 freed_by_gc=0 jvm_gcs=1 jvm_gc_ms=2 held_at_end_sessions=0 held_at_end_mib=0 held_after_3s_idle=0 sample_ns_per_tok=42770
+service answer at end:  For support, you should call 1-800-234-2345.
+fresh-KV answer at end: For support, you should call 1-800-234-2345.
+RESULT8 train=none rate=8 seqs_trained=0 job_start_s=-1.0 job_s=0.0 update_visible_after_s=NaN job_train_tok_s=0.0 train_busy_pct_of_job=0.0 loss_first=NaN loss_last=NaN during_job_turns=0 ttft_p50=NaN p95=NaN tpot_p50=NaN p95=NaN outside_turns=1887 ttft_p50=14 p95=24 tpot_p50=5.7 p95=7.4 learned_at_s=never probes=12 knows_service_end=false knows_fresh_kv_end=false knows_after_redeploy=- save_ms=-1 reload_ms=-1 gpu_device_peak_mib=2116 gpu_base_mib=1223 gpu_peak_mib=1948 gpu_model_mib=1260 gpu_trainctx_mib=0 gpu_trainer_process_mib=0 rss_peak_mib=1338 trainer_rss_peak_mib=-1 prefix_refreshed=false refresh_ms=0

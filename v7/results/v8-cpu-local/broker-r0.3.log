@@ -1,0 +1,11 @@
+ggml_cuda_init: failed to initialize CUDA: no CUDA-capable device is detected
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+.................................................
+V8 train=broker ngl=0 model=qwen-v8-train.gguf lr=5.00000e-05 trainctx=256 chunk=1 duty=0.20 gpu_base=0 model=0 trainctx_alloc=0 MiB
+workload: sessions=134 turns=264 system_tokens=841 mean_user_tokens=58.7 mean_gen=70.6 abandoned=0 worst_case_session_tokens=1468
+llama_context: n_ctx_seq (12288) > n_ctx_train (256) -- possible training context overflow
+prefix: 841 tokens computed once in 1432.8 ms (seq 0)
+RESULT mode=JVMOS turns=264 failed_sessions=0 wall_s=486.2 gen_tok_s=38.4 prefill_tokens=15486 ttft_ms_p50=215 p95=1240 p99=1925 ttft_first_turn_p50=208 p95=1240 ttft_later_turns_p50=225 p95=1246 queue_ms_p50=24 p95=963 tpot_ms_p50=52.8 p95=70.7 kv_alloc_mib=144 kv_used_mean_pct=13.7 kv_used_max_pct=25.1 max_resident_sessions=15 mean_resident=5.4 gc_triggered=0 swap_out=0 swap_in=0 swap_mib=0 preempt=0 restore_fail=0 freed_by_close=134 freed_by_gc=0 jvm_gcs=0 jvm_gc_ms=0 held_at_end_sessions=0 held_at_end_mib=0 held_after_3s_idle=0 sample_ns_per_tok=54786
+service answer at end:  Customer 4242 should call support 1234.
+fresh-KV answer at end: Customer 4242 should call support 1234.
+RESULT8 train=broker rate=0.3 seqs_trained=32 job_start_s=30.0 job_s=184.1 update_visible_after_s=184.1 job_train_tok_s=44.5 train_busy_pct_of_job=32.4 loss_first=1.350 loss_last=1.004 during_job_turns=80 ttft_p50=217 p95=1860 tpot_p50=51.0 p95=81.3 outside_turns=184 ttft_p50=214 p95=468 tpot_p50=53.5 p95=63.7 learned_at_s=never probes=0 knows_service_end=false knows_fresh_kv_end=false knows_after_redeploy=- save_ms=-1 reload_ms=-1 gpu_device_peak_mib=-1 gpu_base_mib=0 gpu_peak_mib=0 gpu_model_mib=0 gpu_trainctx_mib=0 gpu_trainer_process_mib=0 rss_peak_mib=2864 trainer_rss_peak_mib=-1 prefix_refreshed=true refresh_ms=1421

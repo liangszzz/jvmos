@@ -1,0 +1,8 @@
+out/
+*.cpio*
+*.img
+v5/disk.img
+v6/classes/
+v6/results/*.log
+target/
+lib/

@@ -1,0 +1,6 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...................................................................................
+V7 test=load mode=UNIFIED ngl=99 model=qwen2.5-7b-instruct-q4_k_m.gguf (4460 MiB) kv_bytes/token=57344 slots=16 slot_ctx=1536 cap_cells=24576 kv_alloc=1344 MiB
+workload: sessions=111 turns=219 system_tokens=841 mean_user_tokens=57.8 mean_gen=69.8 abandoned=0 worst_case_session_tokens=1465
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+RESULT mode=UNIFIED turns=219 failed_sessions=0 wall_s=124.4 gen_tok_s=122.9 prefill_tokens=106019 ttft_ms_p50=139 p95=300 p99=414 ttft_first_turn_p50=161 p95=331 ttft_later_turns_p50=27 p95=97 queue_ms_p50=5 p95=53 tpot_ms_p50=13.3 p95=19.7 kv_alloc_mib=1344 kv_used_mean_pct=16.9 kv_used_max_pct=40.7 max_resident_sessions=10 mean_resident=4.2 gc_triggered=0 swap_out=0 swap_in=0 swap_mib=0 preempt=0 restore_fail=0 freed_by_close=111 freed_by_gc=0 jvm_gcs=0 jvm_gc_ms=0 held_at_end_sessions=0 held_at_end_mib=0 held_after_3s_idle=0 sample_ns_per_tok=50905

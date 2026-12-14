@@ -1,0 +1,9 @@
+cal: cgroup mean=1995 peak=2883 MiB  stall=0.0s  cpu=560610ms
+[a]
+items: n=21678 err=0 p50=1 p95=3 p99=10 max=1270 ms
+report: n=2738 err=0 p50=10 p95=16 p99=34 max=1002 ms
+batch: n=26 err=0 p50=6001 p95=8001 p99=8004 max=8004 ms
+[b]
+items: n=10870 err=1 p50=1 p95=4 p99=257 max=1420 ms
+report: n=8083 err=0 p50=10 p95=17 p99=514 max=1582 ms
+batch: n=17 err=6 p50=7002 p95=8011 p99=8011 max=8011 ms

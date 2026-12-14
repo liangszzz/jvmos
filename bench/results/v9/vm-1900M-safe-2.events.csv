@@ -1,0 +1,8 @@
+t_s,event,vm,total_rss_mib,signal,gc_ms,freed_used_mib,uncommitted_mib,pause_ms
+0.0,admit,vm1,,686,0,0,,
+0.0,admit,vm2,,686,0,0,,
+0.0,admit,vm3,,686,0,0,,
+9.2,admit,vm3,,533,1,1,,
+9.7,reclaim,vm2,1464,1414,183,80,223,11
+13.4,reclaim,vm3,1633,1641,209,294,303,9
+13.4,admit,vm3,,256,0,0,,

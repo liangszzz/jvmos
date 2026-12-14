@@ -1,0 +1,4 @@
+vm-1900M-broker: rss mean=1400 peak=1640 MiB  cgroup mean=1694 peak=1768  stall=0.0s  qemu_cpu=139070ms  requests=4 wasted=0
+items: n=21678 err=0 p50=1 p95=4 p99=8 max=329 ms
+report: n=2738 err=0 p50=10 p95=20 p99=30 max=305 ms
+batch: n=4 err=22 p50=7129 p95=8907 p99=8907 max=8907 ms

@@ -1,0 +1,14 @@
+PCI: Fatal: No config space access function found
+[init    0.028] root is /dev/vda (erofs, read-only)
+[init    0.028] filesystems mounted
+[init    0.029] eth0 10.0.2.15 gw 10.0.2.2
+[init    0.030] jvm started, pid 35
+[jvmos-agent] listening on 9100
+[2m2026-12-07T16:05:57.929Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Starting SbApp v1 using Java 25.0.5.1 with PID 35 (/app/sbapp.jar started by root in /app)
+[2m2026-12-07T16:05:57.943Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m No active profile set, falling back to 1 default profile: "default"
+[2m2026-12-07T16:05:59.216Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m jvmos hints enabled
+[2m2026-12-07T16:05:59.748Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Started SbApp in 2.389 seconds (process running for 2.928)
+JVMOS_APP_READY items=300000 heap_used_mib=108 jvm_uptime=3573ms
+[init  188.703] jvm exited (code 0)
+[init  188.704] shutting down
+reboot: Restarting system

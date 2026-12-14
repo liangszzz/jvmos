@@ -1,0 +1,8 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| adm200 | 0.0 | 2100 / 2589 | 40 / 40 | 0.761 | 64 | 199 | 163 | 1.93 / 37.13 | 4 | 0 | 71 | 1120 | 35.872 | 0.61 | 0 |
+[a]
+items: n=43133 err=0 p50=1 p95=3 p99=9 max=479 ms
+report: n=5351 err=0 p50=10 p95=26 p99=43 max=483 ms
+batch: n=40 err=0 p50=7062 p95=11755 p99=14979 max=14979 ms
+product: n=122294 err=0 p50=1 p95=8 p99=13 max=726 ms

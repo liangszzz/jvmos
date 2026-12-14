@@ -1,0 +1,3 @@
+sid,turn,submit_ms,admit_ms,first_ms,end_ms,prompt_tokens,gen,restarts
+7,0,143384.7,151732.6,332504.4,367913.3,878,22,0
+11,0,253266.1,444232.9,524910.2,539645.1,889,19,0

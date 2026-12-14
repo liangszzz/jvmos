@@ -1,0 +1,6 @@
+cpu80-nossd-svc: cgroup mean=1213 peak=1503 MiB  ai mean=429 peak=445 MiB  stall=0.0s
+[a]
+items: n=43132 err=0 p50=1 p95=2 p99=4 max=596 ms
+report: n=5358 err=0 p50=9 p95=13 p99=17 max=449 ms
+batch: n=31 err=5 p50=8503 p95=45769 p99=51548 max=51548 ms
+RESULT v12 users=80 turns=226 failed=0 ttft_first_p50=10457 p95=37734 ttft_returning_p50=74751 p95=90020 p99=93271 budget_final=50 rss_peak_mib=1118 turns=227 conversations=81 reused_tokens_per_turn=212 fed_tokens_per_turn=122.2 rewinds=0 idle_closed=0 ended_by_app=80 end_miss=1 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=209 swap_in=16 host_dropped=184 recomputed=129 host_peak_mib=33 gc_trigg

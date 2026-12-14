@@ -1,0 +1,307 @@
+4496 4432 654f5089a000-654f50cfe000 r--p 00000000 08:02 54297682                   /usr/bin/qemu-system-x86_64
+7064 5920 654f50cfe000-654f513e4000 r-xp 00464000 08:02 54297682                   /usr/bin/qemu-system-x86_64
+3072 1324 654f513e4000-654f516e4000 r--p 00b4a000 08:02 54297682                   /usr/bin/qemu-system-x86_64
+9788 1248 654f516e4000-654f52073000 r--p 00e4a000 08:02 54297682                   /usr/bin/qemu-system-x86_64
+1380 1376 654f52073000-654f521cc000 rw-p 017d9000 08:02 54297682                   /usr/bin/qemu-system-x86_64
+200 52 654f521cc000-654f521fe000 rw-p 00000000 00:00 0 
+6768 4872 654f86075000-654f86711000 rw-p 00000000 00:00 0                          [heap]
+132 4 7a1cd8000000-7a1cd8021000 rw-p 00000000 00:00 0 
+65404 0 7a1cd8021000-7a1cdc000000 ---p 00000000 00:00 0 
+132 20 7a1ce0000000-7a1ce0021000 rw-p 00000000 00:00 0 
+65404 0 7a1ce0021000-7a1ce4000000 ---p 00000000 00:00 0 
+132 4 7a1ce4000000-7a1ce4021000 rw-p 00000000 00:00 0 
+65404 0 7a1ce4021000-7a1ce8000000 ---p 00000000 00:00 0 
+132 24 7a1ce8000000-7a1ce8021000 rw-p 00000000 00:00 0 
+65404 0 7a1ce8021000-7a1cec000000 ---p 00000000 00:00 0 
+4 0 7a1ced5bd000-7a1ced5be000 ---p 00000000 00:00 0 
+8192 12 7a1ced5be000-7a1ceddbe000 rw-p 00000000 00:00 0 
+2304 2304 7a1ceddbe000-7a1cedffe000 rw-p 00000000 00:00 0 
+4 0 7a1cedffe000-7a1cedfff000 ---p 00000000 00:00 0 
+8192 12 7a1cedfff000-7a1cee7ff000 rw-p 00000000 00:00 0 
+4 0 7a1cee7ff000-7a1cee800000 ---p 00000000 00:00 0 
+8192 44 7a1cee800000-7a1cef000000 rw-p 00000000 00:00 0 
+13252 8512 7a1cef000000-7a1cefcf1000 rw-p 00000000 103:01 29112123                  /data/jvmos/out/vmlinux-tiny
+1048576 171592 7a1cefe00000-7a1d2fe00000 rw-p 00000000 00:00 0 
+4 0 7a1d2fe00000-7a1d2fe01000 ---p 00000000 00:00 0 
+4 0 7a1d2feff000-7a1d2ff00000 ---p 00000000 00:00 0 
+1156 8 7a1d2ff00000-7a1d30021000 rw-p 00000000 00:00 0 
+65404 0 7a1d30021000-7a1d34000000 ---p 00000000 00:00 0 
+4 0 7a1d340ff000-7a1d34100000 ---p 00000000 00:00 0 
+1024 4 7a1d34100000-7a1d34200000 rw-p 00000000 00:00 0 
+64 64 7a1d34200000-7a1d34210000 rw-p 00000000 00:00 0 
+4 0 7a1d34210000-7a1d34211000 ---p 00000000 00:00 0 
+1028 1028 7a1d3429d000-7a1d3439e000 rw-p 00000000 00:00 0 
+4 0 7a1d3439e000-7a1d3439f000 ---p 00000000 00:00 0 
+8192 36 7a1d3439f000-7a1d34b9f000 rw-p 00000000 00:00 0 
+372 372 7a1d34b9f000-7a1d34bfc000 r--p 00000000 103:01 29107124                  /data/jvmos/out/initrd.lz4
+1104 1104 7a1d34bfc000-7a1d34d10000 rw-p 00000000 00:00 0 
+3084 2412 7a1d34d45000-7a1d35048000 rw-p 00000000 00:00 0 
+4 0 7a1d35048000-7a1d35049000 ---p 00000000 00:00 0 
+1024 4 7a1d35049000-7a1d35149000 rw-p 00000000 00:00 0 
+4 0 7a1d35149000-7a1d3514a000 ---p 00000000 00:00 0 
+1024 4 7a1d3514a000-7a1d3524a000 rw-p 00000000 00:00 0 
+4 0 7a1d3524a000-7a1d3524b000 ---p 00000000 00:00 0 
+8192 12 7a1d3524b000-7a1d35a4b000 rw-p 00000000 00:00 0 
+12 12 7a1d35a4b000-7a1d35a4e000 rw-p 00000000 00:00 0 
+12 12 7a1d35a4e000-7a1d35a51000 r--p 00000000 08:02 54270327                   /usr/lib/x86_64-linux-gnu/liblzma.so.5.4.5
+136 64 7a1d35a51000-7a1d35a73000 r-xp 00003000 08:02 54270327                   /usr/lib/x86_64-linux-gnu/liblzma.so.5.4.5
+44 0 7a1d35a73000-7a1d35a7e000 r--p 00025000 08:02 54270327                   /usr/lib/x86_64-linux-gnu/liblzma.so.5.4.5
+4 4 7a1d35a7e000-7a1d35a7f000 r--p 00030000 08:02 54270327                   /usr/lib/x86_64-linux-gnu/liblzma.so.5.4.5
+4 4 7a1d35a7f000-7a1d35a80000 rw-p 00031000 08:02 54270327                   /usr/lib/x86_64-linux-gnu/liblzma.so.5.4.5
+28 28 7a1d35a80000-7a1d35a87000 r--p 00000000 08:02 54263942                   /usr/lib/x86_64-linux-gnu/libblkid.so.1.1.0
+144 64 7a1d35a87000-7a1d35aab000 r-xp 00007000 08:02 54263942                   /usr/lib/x86_64-linux-gnu/libblkid.so.1.1.0
+36 32 7a1d35aab000-7a1d35ab4000 r--p 0002b000 08:02 54263942                   /usr/lib/x86_64-linux-gnu/libblkid.so.1.1.0
+24 24 7a1d35ab4000-7a1d35aba000 r--p 00033000 08:02 54263942                   /usr/lib/x86_64-linux-gnu/libblkid.so.1.1.0
+4 4 7a1d35aba000-7a1d35abb000 rw-p 00039000 08:02 54263942                   /usr/lib/x86_64-linux-gnu/libblkid.so.1.1.0
+16 16 7a1d35abb000-7a1d35abf000 r--p 00000000 08:02 54263868                   /usr/lib/x86_64-linux-gnu/libkmod.so.2.4.1
+72 64 7a1d35abf000-7a1d35ad1000 r-xp 00004000 08:02 54263868                   /usr/lib/x86_64-linux-gnu/libkmod.so.2.4.1
+16 0 7a1d35ad1000-7a1d35ad5000 r--p 00016000 08:02 54263868                   /usr/lib/x86_64-linux-gnu/libkmod.so.2.4.1
+4 4 7a1d35ad5000-7a1d35ad6000 r--p 0001a000 08:02 54263868                   /usr/lib/x86_64-linux-gnu/libkmod.so.2.4.1
+4 4 7a1d35ad6000-7a1d35ad7000 rw-p 0001b000 08:02 54263868                   /usr/lib/x86_64-linux-gnu/libkmod.so.2.4.1
+116 116 7a1d35ad7000-7a1d35af4000 r--p 00000000 08:02 54279242                   /usr/lib/x86_64-linux-gnu/libnl-route-3.so.200.26.0
+284 156 7a1d35af4000-7a1d35b3b000 r-xp 0001d000 08:02 54279242                   /usr/lib/x86_64-linux-gnu/libnl-route-3.so.200.26.0
+128 60 7a1d35b3b000-7a1d35b5b000 r--p 00064000 08:02 54279242                   /usr/lib/x86_64-linux-gnu/libnl-route-3.so.200.26.0
+12 12 7a1d35b5b000-7a1d35b5e000 r--p 00084000 08:02 54279242                   /usr/lib/x86_64-linux-gnu/libnl-route-3.so.200.26.0
+20 20 7a1d35b5e000-7a1d35b63000 rw-p 00087000 08:02 54279242                   /usr/lib/x86_64-linux-gnu/libnl-route-3.so.200.26.0
+12 12 7a1d35b63000-7a1d35b66000 rw-p 00000000 00:00 0 
+8 8 7a1d35b66000-7a1d35b68000 r--p 00000000 08:02 54264963                   /usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.11.2
+440 64 7a1d35b68000-7a1d35bd6000 r-xp 00002000 08:02 54264963                   /usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.11.2
+160 0 7a1d35bd6000-7a1d35bfe000 r--p 00070000 08:02 54264963                   /usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.11.2
+4 4 7a1d35bfe000-7a1d35bff000 r--p 00097000 08:02 54264963                   /usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.11.2
+4 4 7a1d35bff000-7a1d35c00000 rw-p 00098000 08:02 54264963                   /usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.11.2
+716 716 7a1d35c00000-7a1d35cb3000 r--p 00000000 08:02 54264503                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+3280 184 7a1d35cb3000-7a1d35fe7000 r-xp 000b3000 08:02 54264503                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+812 64 7a1d35fe7000-7a1d360b2000 r--p 003e7000 08:02 54264503                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+368 368 7a1d360b2000-7a1d3610e000 r--p 004b1000 08:02 54264503                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+12 12 7a1d3610e000-7a1d36111000 rw-p 0050d000 08:02 54264503                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+12 8 7a1d36111000-7a1d36114000 rw-p 00000000 00:00 0 
+32 28 7a1d36115000-7a1d3611d000 rw-p 00000000 00:00 0 
+8 8 7a1d3611d000-7a1d3611f000 r--p 00000000 08:02 54263878                   /usr/lib/x86_64-linux-gnu/libuuid.so.1.3.0
+20 20 7a1d3611f000-7a1d36124000 r-xp 00002000 08:02 54263878                   /usr/lib/x86_64-linux-gnu/libuuid.so.1.3.0
+4 0 7a1d36124000-7a1d36125000 r--p 00007000 08:02 54263878                   /usr/lib/x86_64-linux-gnu/libuuid.so.1.3.0
+4 4 7a1d36125000-7a1d36126000 r--p 00007000 08:02 54263878                   /usr/lib/x86_64-linux-gnu/libuuid.so.1.3.0
+4 4 7a1d36126000-7a1d36127000 rw-p 00008000 08:02 54263878                   /usr/lib/x86_64-linux-gnu/libuuid.so.1.3.0
+12 12 7a1d36127000-7a1d3612a000 r--p 00000000 08:02 54270471                   /usr/lib/x86_64-linux-gnu/libelf-0.190.so
+88 64 7a1d3612a000-7a1d36140000 r-xp 00003000 08:02 54270471                   /usr/lib/x86_64-linux-gnu/libelf-0.190.so
+16 0 7a1d36140000-7a1d36144000 r--p 00019000 08:02 54270471                   /usr/lib/x86_64-linux-gnu/libelf-0.190.so
+4 4 7a1d36144000-7a1d36145000 r--p 0001c000 08:02 54270471                   /usr/lib/x86_64-linux-gnu/libelf-0.190.so
+4 4 7a1d36145000-7a1d36146000 rw-p 0001d000 08:02 54270471                   /usr/lib/x86_64-linux-gnu/libelf-0.190.so
+32 32 7a1d36146000-7a1d3614e000 r--p 00000000 08:02 54279240                   /usr/lib/x86_64-linux-gnu/libnl-3.so.200.26.0
+60 60 7a1d3614e000-7a1d3615d000 r-xp 00008000 08:02 54279240                   /usr/lib/x86_64-linux-gnu/libnl-3.so.200.26.0
+32 28 7a1d3615d000-7a1d36165000 r--p 00017000 08:02 54279240                   /usr/lib/x86_64-linux-gnu/libnl-3.so.200.26.0
+8 8 7a1d36165000-7a1d36167000 r--p 0001e000 08:02 54279240                   /usr/lib/x86_64-linux-gnu/libnl-3.so.200.26.0
+4 4 7a1d36167000-7a1d36168000 rw-p 00020000 08:02 54279240                   /usr/lib/x86_64-linux-gnu/libnl-3.so.200.26.0
+8 8 7a1d36168000-7a1d3616a000 r--p 00000000 08:02 54279137                   /usr/lib/x86_64-linux-gnu/libffi.so.8.1.4
+28 28 7a1d3616a000-7a1d36171000 r-xp 00002000 08:02 54279137                   /usr/lib/x86_64-linux-gnu/libffi.so.8.1.4
+4 0 7a1d36171000-7a1d36172000 r--p 00009000 08:02 54279137                   /usr/lib/x86_64-linux-gnu/libffi.so.8.1.4
+4 4 7a1d36172000-7a1d36173000 r--p 0000a000 08:02 54279137                   /usr/lib/x86_64-linux-gnu/libffi.so.8.1.4
+4 4 7a1d36173000-7a1d36174000 rw-p 0000b000 08:02 54279137                   /usr/lib/x86_64-linux-gnu/libffi.so.8.1.4
+24 24 7a1d36174000-7a1d3617a000 r--p 00000000 08:02 54279302                   /usr/lib/x86_64-linux-gnu/libselinux.so.1
+116 64 7a1d3617a000-7a1d36197000 r-xp 00006000 08:02 54279302                   /usr/lib/x86_64-linux-gnu/libselinux.so.1
+24 24 7a1d36197000-7a1d3619d000 r--p 00023000 08:02 54279302                   /usr/lib/x86_64-linux-gnu/libselinux.so.1
+4 4 7a1d3619d000-7a1d3619e000 r--p 00029000 08:02 54279302                   /usr/lib/x86_64-linux-gnu/libselinux.so.1
+4 4 7a1d3619e000-7a1d3619f000 rw-p 0002a000 08:02 54279302                   /usr/lib/x86_64-linux-gnu/libselinux.so.1
+8 0 7a1d3619f000-7a1d361a1000 rw-p 00000000 00:00 0 
+36 36 7a1d361a1000-7a1d361aa000 r--p 00000000 08:02 54264322                   /usr/lib/x86_64-linux-gnu/libmount.so.1.1.0
+208 64 7a1d361aa000-7a1d361de000 r-xp 00009000 08:02 54264322                   /usr/lib/x86_64-linux-gnu/libmount.so.1.1.0
+52 0 7a1d361de000-7a1d361eb000 r--p 0003d000 08:02 54264322                   /usr/lib/x86_64-linux-gnu/libmount.so.1.1.0
+8 8 7a1d361eb000-7a1d361ed000 r--p 00049000 08:02 54264322                   /usr/lib/x86_64-linux-gnu/libmount.so.1.1.0
+4 4 7a1d361ed000-7a1d361ee000 rw-p 0004b000 08:02 54264322                   /usr/lib/x86_64-linux-gnu/libmount.so.1.1.0
+12 12 7a1d361ee000-7a1d361f1000 r--p 00000000 08:02 54297424                   /usr/lib/x86_64-linux-gnu/libdaxctl.so.1.2.5
+20 16 7a1d361f1000-7a1d361f6000 r-xp 00003000 08:02 54297424                   /usr/lib/x86_64-linux-gnu/libdaxctl.so.1.2.5
+8 0 7a1d361f6000-7a1d361f8000 r--p 00008000 08:02 54297424                   /usr/lib/x86_64-linux-gnu/libdaxctl.so.1.2.5
+4 4 7a1d361f8000-7a1d361f9000 r--p 0000a000 08:02 54297424                   /usr/lib/x86_64-linux-gnu/libdaxctl.so.1.2.5
+4 4 7a1d361f9000-7a1d361fa000 rw-p 0000b000 08:02 54297424                   /usr/lib/x86_64-linux-gnu/libdaxctl.so.1.2.5
+36 36 7a1d361fa000-7a1d36203000 r--p 00000000 08:02 54297593                   /usr/lib/x86_64-linux-gnu/libndctl.so.6.1.21
+88 64 7a1d36203000-7a1d36219000 r-xp 00009000 08:02 54297593                   /usr/lib/x86_64-linux-gnu/libndctl.so.6.1.21
+36 0 7a1d36219000-7a1d36222000 r--p 0001f000 08:02 54297593                   /usr/lib/x86_64-linux-gnu/libndctl.so.6.1.21
+4 4 7a1d36222000-7a1d36223000 r--p 00027000 08:02 54297593                   /usr/lib/x86_64-linux-gnu/libndctl.so.6.1.21
+4 4 7a1d36223000-7a1d36224000 rw-p 00028000 08:02 54297593                   /usr/lib/x86_64-linux-gnu/libndctl.so.6.1.21
+12 12 7a1d36224000-7a1d36227000 r--p 00000000 08:02 54264698                   /usr/lib/x86_64-linux-gnu/libcap.so.2.66
+24 24 7a1d36227000-7a1d3622d000 r-xp 00003000 08:02 54264698                   /usr/lib/x86_64-linux-gnu/libcap.so.2.66
+8 0 7a1d3622d000-7a1d3622f000 r--p 00009000 08:02 54264698                   /usr/lib/x86_64-linux-gnu/libcap.so.2.66
+4 4 7a1d3622f000-7a1d36230000 r--p 0000b000 08:02 54264698                   /usr/lib/x86_64-linux-gnu/libcap.so.2.66
+4 4 7a1d36230000-7a1d36231000 rw-p 0000c000 08:02 54264698                   /usr/lib/x86_64-linux-gnu/libcap.so.2.66
+68 68 7a1d36231000-7a1d36242000 r--p 00000000 08:02 54279340                   /usr/lib/x86_64-linux-gnu/libunistring.so.5.0.0
+220 56 7a1d36242000-7a1d36279000 r-xp 00011000 08:02 54279340                   /usr/lib/x86_64-linux-gnu/libunistring.so.5.0.0
+1408 0 7a1d36279000-7a1d363d9000 r--p 00048000 08:02 54279340                   /usr/lib/x86_64-linux-gnu/libunistring.so.5.0.0
+16 16 7a1d363d9000-7a1d363dd000 r--p 001a8000 08:02 54279340                   /usr/lib/x86_64-linux-gnu/libunistring.so.5.0.0
+4 4 7a1d363dd000-7a1d363de000 rw-p 001ac000 08:02 54279340                   /usr/lib/x86_64-linux-gnu/libunistring.so.5.0.0
+8 8 7a1d363de000-7a1d363e0000 r--p 00000000 08:02 54279186                   /usr/lib/x86_64-linux-gnu/libidn2.so.0.4.0
+16 16 7a1d363e0000-7a1d363e4000 r-xp 00002000 08:02 54279186                   /usr/lib/x86_64-linux-gnu/libidn2.so.0.4.0
+104 0 7a1d363e4000-7a1d363fe000 r--p 00006000 08:02 54279186                   /usr/lib/x86_64-linux-gnu/libidn2.so.0.4.0
+4 4 7a1d363fe000-7a1d363ff000 r--p 0001f000 08:02 54279186                   /usr/lib/x86_64-linux-gnu/libidn2.so.0.4.0
+4 4 7a1d363ff000-7a1d36400000 rw-p 00020000 08:02 54279186                   /usr/lib/x86_64-linux-gnu/libidn2.so.0.4.0
+160 160 7a1d36400000-7a1d36428000 r--p 00000000 08:02 54285218                   /usr/lib/x86_64-linux-gnu/libc.so.6
+1572 1440 7a1d36428000-7a1d365b1000 r-xp 00028000 08:02 54285218                   /usr/lib/x86_64-linux-gnu/libc.so.6
+316 188 7a1d365b1000-7a1d36600000 r--p 001b1000 08:02 54285218                   /usr/lib/x86_64-linux-gnu/libc.so.6
+16 16 7a1d36600000-7a1d36604000 r--p 001ff000 08:02 54285218                   /usr/lib/x86_64-linux-gnu/libc.so.6
+8 8 7a1d36604000-7a1d36606000 rw-p 00203000 08:02 54285218                   /usr/lib/x86_64-linux-gnu/libc.so.6
+52 20 7a1d36606000-7a1d36613000 rw-p 00000000 00:00 0 
+16 16 7a1d36614000-7a1d36618000 rw-p 00000000 00:00 0 
+12 12 7a1d36618000-7a1d3661b000 r--p 00000000 08:02 54264463                   /usr/lib/x86_64-linux-gnu/libtasn1.so.6.6.3
+56 56 7a1d3661b000-7a1d36629000 r-xp 00003000 08:02 54264463                   /usr/lib/x86_64-linux-gnu/libtasn1.so.6.6.3
+12 12 7a1d36629000-7a1d3662c000 r--p 00011000 08:02 54264463                   /usr/lib/x86_64-linux-gnu/libtasn1.so.6.6.3
+4 4 7a1d3662c000-7a1d3662d000 r--p 00014000 08:02 54264463                   /usr/lib/x86_64-linux-gnu/libtasn1.so.6.6.3
+4 4 7a1d3662d000-7a1d3662e000 rw-p 00015000 08:02 54264463                   /usr/lib/x86_64-linux-gnu/libtasn1.so.6.6.3
+8 8 7a1d3662e000-7a1d36630000 rw-p 00000000 00:00 0 
+224 224 7a1d36630000-7a1d36668000 r--p 00000000 08:02 54264650                   /usr/lib/x86_64-linux-gnu/libp11-kit.so.0.3.1
+840 100 7a1d36668000-7a1d3673a000 r-xp 00038000 08:02 54264650                   /usr/lib/x86_64-linux-gnu/libp11-kit.so.0.3.1
+508 60 7a1d3673a000-7a1d367b9000 r--p 0010a000 08:02 54264650                   /usr/lib/x86_64-linux-gnu/libp11-kit.so.0.3.1
+52 52 7a1d367b9000-7a1d367c6000 r--p 00188000 08:02 54264650                   /usr/lib/x86_64-linux-gnu/libp11-kit.so.0.3.1
+52 52 7a1d367c6000-7a1d367d3000 rw-p 00195000 08:02 54264650                   /usr/lib/x86_64-linux-gnu/libp11-kit.so.0.3.1
+4 4 7a1d367d3000-7a1d367d4000 rw-p 00000000 00:00 0 
+4 4 7a1d367d4000-7a1d367d5000 r--p 00000000 08:02 54279069                   /usr/lib/x86_64-linux-gnu/libaio.so.1t64.0.2
+4 4 7a1d367d5000-7a1d367d6000 r-xp 00001000 08:02 54279069                   /usr/lib/x86_64-linux-gnu/libaio.so.1t64.0.2
+4 0 7a1d367d6000-7a1d367d7000 r--p 00002000 08:02 54279069                   /usr/lib/x86_64-linux-gnu/libaio.so.1t64.0.2
+4 4 7a1d367d7000-7a1d367d8000 r--p 00002000 08:02 54279069                   /usr/lib/x86_64-linux-gnu/libaio.so.1t64.0.2
+4 4 7a1d367d8000-7a1d367d9000 rw-p 00003000 08:02 54279069                   /usr/lib/x86_64-linux-gnu/libaio.so.1t64.0.2
+28 28 7a1d367d9000-7a1d367e0000 r--p 00000000 08:02 54279148                   /usr/lib/x86_64-linux-gnu/libfuse3.so.3.14.0
+116 64 7a1d367e0000-7a1d367fd000 r-xp 00007000 08:02 54279148                   /usr/lib/x86_64-linux-gnu/libfuse3.so.3.14.0
+36 0 7a1d367fd000-7a1d36806000 r--p 00024000 08:02 54279148                   /usr/lib/x86_64-linux-gnu/libfuse3.so.3.14.0
+72 36 7a1d36806000-7a1d36818000 r--p 0002c000 08:02 54279148                   /usr/lib/x86_64-linux-gnu/libfuse3.so.3.14.0
+4 4 7a1d36818000-7a1d36819000 rw-p 0003e000 08:02 54279148                   /usr/lib/x86_64-linux-gnu/libfuse3.so.3.14.0
+32 32 7a1d36819000-7a1d36821000 r--p 00000000 08:02 54279178                   /usr/lib/x86_64-linux-gnu/libhogweed.so.6.8
+80 64 7a1d36821000-7a1d36835000 r-xp 00008000 08:02 54279178                   /usr/lib/x86_64-linux-gnu/libhogweed.so.6.8
+164 0 7a1d36835000-7a1d3685e000 r--p 0001c000 08:02 54279178                   /usr/lib/x86_64-linux-gnu/libhogweed.so.6.8
+8 8 7a1d3685e000-7a1d36860000 r--p 00044000 08:02 54279178                   /usr/lib/x86_64-linux-gnu/libhogweed.so.6.8
+4 4 7a1d36860000-7a1d36861000 rw-p 00046000 08:02 54279178                   /usr/lib/x86_64-linux-gnu/libhogweed.so.6.8
+40 40 7a1d36861000-7a1d3686b000 r--p 00000000 08:02 54279158                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+396 60 7a1d3686b000-7a1d368ce000 r-xp 0000a000 08:02 54279158                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+84 0 7a1d368ce000-7a1d368e3000 r--p 0006d000 08:02 54279158                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+4 4 7a1d368e3000-7a1d368e4000 r--p 00081000 08:02 54279158                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+4 4 7a1d368e4000-7a1d368e5000 rw-p 00082000 08:02 54279158                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+8 8 7a1d368e5000-7a1d368e7000 rw-p 00000000 00:00 0 
+48 48 7a1d368e7000-7a1d368f3000 r--p 00000000 08:02 54279234                   /usr/lib/x86_64-linux-gnu/libnettle.so.8.8
+188 124 7a1d368f3000-7a1d36922000 r-xp 0000c000 08:02 54279234                   /usr/lib/x86_64-linux-gnu/libnettle.so.8.8
+92 64 7a1d36922000-7a1d36939000 r--p 0003b000 08:02 54279234                   /usr/lib/x86_64-linux-gnu/libnettle.so.8.8
+8 8 7a1d36939000-7a1d3693b000 r--p 00051000 08:02 54279234                   /usr/lib/x86_64-linux-gnu/libnettle.so.8.8
+4 4 7a1d3693b000-7a1d3693c000 rw-p 00053000 08:02 54279234                   /usr/lib/x86_64-linux-gnu/libnettle.so.8.8
+64 64 7a1d3693c000-7a1d3694c000 r--p 00000000 08:02 54285221                   /usr/lib/x86_64-linux-gnu/libm.so.6
+508 256 7a1d3694c000-7a1d369cb000 r-xp 00010000 08:02 54285221                   /usr/lib/x86_64-linux-gnu/libm.so.6
+352 0 7a1d369cb000-7a1d36a23000 r--p 0008f000 08:02 54285221                   /usr/lib/x86_64-linux-gnu/libm.so.6
+4 4 7a1d36a23000-7a1d36a24000 r--p 000e7000 08:02 54285221                   /usr/lib/x86_64-linux-gnu/libm.so.6
+4 4 7a1d36a24000-7a1d36a25000 rw-p 000e8000 08:02 54285221                   /usr/lib/x86_64-linux-gnu/libm.so.6
+8 8 7a1d36a25000-7a1d36a27000 r--p 00000000 08:02 54279443                   /usr/lib/x86_64-linux-gnu/libgmodule-2.0.so.0.8000.0
+8 8 7a1d36a27000-7a1d36a29000 r-xp 00002000 08:02 54279443                   /usr/lib/x86_64-linux-gnu/libgmodule-2.0.so.0.8000.0
+4 0 7a1d36a29000-7a1d36a2a000 r--p 00004000 08:02 54279443                   /usr/lib/x86_64-linux-gnu/libgmodule-2.0.so.0.8000.0
+4 4 7a1d36a2a000-7a1d36a2b000 r--p 00004000 08:02 54279443                   /usr/lib/x86_64-linux-gnu/libgmodule-2.0.so.0.8000.0
+4 4 7a1d36a2b000-7a1d36a2c000 rw-p 00005000 08:02 54279443                   /usr/lib/x86_64-linux-gnu/libgmodule-2.0.so.0.8000.0
+8 8 7a1d36a2c000-7a1d36a2e000 r--p 00000000 08:02 54297627                   /usr/lib/x86_64-linux-gnu/liburing.so.2.5
+12 12 7a1d36a2e000-7a1d36a31000 r-xp 00002000 08:02 54297627                   /usr/lib/x86_64-linux-gnu/liburing.so.2.5
+4 0 7a1d36a31000-7a1d36a32000 r--p 00005000 08:02 54297627                   /usr/lib/x86_64-linux-gnu/liburing.so.2.5
+4 4 7a1d36a32000-7a1d36a33000 r--p 00005000 08:02 54297627                   /usr/lib/x86_64-linux-gnu/liburing.so.2.5
+4 4 7a1d36a33000-7a1d36a34000 rw-p 00006000 08:02 54297627                   /usr/lib/x86_64-linux-gnu/liburing.so.2.5
+40 40 7a1d36a34000-7a1d36a3e000 r--p 00000000 08:02 54279093                   /usr/lib/x86_64-linux-gnu/libbpf.so.1.3.0
+244 60 7a1d36a3e000-7a1d36a7b000 r-xp 0000a000 08:02 54279093                   /usr/lib/x86_64-linux-gnu/libbpf.so.1.3.0
+84 0 7a1d36a7b000-7a1d36a90000 r--p 00047000 08:02 54279093                   /usr/lib/x86_64-linux-gnu/libbpf.so.1.3.0
+12 12 7a1d36a90000-7a1d36a93000 r--p 0005b000 08:02 54279093                   /usr/lib/x86_64-linux-gnu/libbpf.so.1.3.0
+4 4 7a1d36a93000-7a1d36a94000 rw-p 0005e000 08:02 54279093                   /usr/lib/x86_64-linux-gnu/libbpf.so.1.3.0
+16 16 7a1d36a94000-7a1d36a98000 r--p 00000000 08:02 54278359                   /usr/lib/x86_64-linux-gnu/libslirp.so.0.4.0
+92 92 7a1d36a98000-7a1d36aaf000 r-xp 00004000 08:02 54278359                   /usr/lib/x86_64-linux-gnu/libslirp.so.0.4.0
+16 16 7a1d36aaf000-7a1d36ab3000 r--p 0001b000 08:02 54278359                   /usr/lib/x86_64-linux-gnu/libslirp.so.0.4.0
+4 4 7a1d36ab3000-7a1d36ab4000 r--p 0001f000 08:02 54278359                   /usr/lib/x86_64-linux-gnu/libslirp.so.0.4.0
+8 8 7a1d36ab4000-7a1d36ab6000 rw-p 00020000 08:02 54278359                   /usr/lib/x86_64-linux-gnu/libslirp.so.0.4.0
+12 12 7a1d36ab6000-7a1d36ab9000 rw-p 00000000 00:00 0 
+16 16 7a1d36ab9000-7a1d36abd000 r--p 00000000 08:02 54279372                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.5
+668 64 7a1d36abd000-7a1d36b64000 r-xp 00004000 08:02 54279372                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.5
+52 0 7a1d36b64000-7a1d36b71000 r--p 000ab000 08:02 54279372                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.5
+4 4 7a1d36b71000-7a1d36b72000 r--p 000b7000 08:02 54279372                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.5
+4 4 7a1d36b72000-7a1d36b73000 rw-p 000b8000 08:02 54279372                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.5
+24 24 7a1d36b73000-7a1d36b79000 r--p 00000000 08:02 54279179                   /usr/lib/x86_64-linux-gnu/libibverbs.so.1.14.50.0
+88 64 7a1d36b79000-7a1d36b8f000 r-xp 00006000 08:02 54279179                   /usr/lib/x86_64-linux-gnu/libibverbs.so.1.14.50.0
+20 0 7a1d36b8f000-7a1d36b94000 r--p 0001c000 08:02 54279179                   /usr/lib/x86_64-linux-gnu/libibverbs.so.1.14.50.0
+4 4 7a1d36b94000-7a1d36b95000 r--p 00020000 08:02 54279179                   /usr/lib/x86_64-linux-gnu/libibverbs.so.1.14.50.0
+4 4 7a1d36b95000-7a1d36b96000 rw-p 00021000 08:02 54279179                   /usr/lib/x86_64-linux-gnu/libibverbs.so.1.14.50.0
+16 16 7a1d36b96000-7a1d36b9a000 r--p 00000000 08:02 54297529                   /usr/lib/x86_64-linux-gnu/librdmacm.so.1.3.50.0
+88 64 7a1d36b9a000-7a1d36bb0000 r-xp 00004000 08:02 54297529                   /usr/lib/x86_64-linux-gnu/librdmacm.so.1.3.50.0
+12 0 7a1d36bb0000-7a1d36bb3000 r--p 0001a000 08:02 54297529                   /usr/lib/x86_64-linux-gnu/librdmacm.so.1.3.50.0
+4 4 7a1d36bb3000-7a1d36bb4000 r--p 0001c000 08:02 54297529                   /usr/lib/x86_64-linux-gnu/librdmacm.so.1.3.50.0
+4 4 7a1d36bb4000-7a1d36bb5000 rw-p 0001d000 08:02 54297529                   /usr/lib/x86_64-linux-gnu/librdmacm.so.1.3.50.0
+4 0 7a1d36bb5000-7a1d36bb6000 rw-p 00000000 00:00 0 
+120 120 7a1d36bb6000-7a1d36bd4000 r--p 00000000 08:02 54279423                   /usr/lib/x86_64-linux-gnu/libglib-2.0.so.0.8000.0
+640 576 7a1d36bd4000-7a1d36c74000 r-xp 0001e000 08:02 54279423                   /usr/lib/x86_64-linux-gnu/libglib-2.0.so.0.8000.0
+544 104 7a1d36c74000-7a1d36cfc000 r--p 000be000 08:02 54279423                   /usr/lib/x86_64-linux-gnu/libglib-2.0.so.0.8000.0
+4 4 7a1d36cfc000-7a1d36cfd000 r--p 00146000 08:02 54279423                   /usr/lib/x86_64-linux-gnu/libglib-2.0.so.0.8000.0
+4 4 7a1d36cfd000-7a1d36cfe000 rw-p 00147000 08:02 54279423                   /usr/lib/x86_64-linux-gnu/libglib-2.0.so.0.8000.0
+4 0 7a1d36cfe000-7a1d36cff000 rw-p 00000000 00:00 0 
+60 60 7a1d36cff000-7a1d36d0e000 r--p 00000000 08:02 54279444                   /usr/lib/x86_64-linux-gnu/libgobject-2.0.so.0.8000.0
+220 220 7a1d36d0e000-7a1d36d45000 r-xp 0000f000 08:02 54279444                   /usr/lib/x86_64-linux-gnu/libgobject-2.0.so.0.8000.0
+100 64 7a1d36d45000-7a1d36d5e000 r--p 00046000 08:02 54279444                   /usr/lib/x86_64-linux-gnu/libgobject-2.0.so.0.8000.0
+12 12 7a1d36d5e000-7a1d36d61000 r--p 0005e000 08:02 54279444                   /usr/lib/x86_64-linux-gnu/libgobject-2.0.so.0.8000.0
+4 4 7a1d36d61000-7a1d36d62000 rw-p 00061000 08:02 54279444                   /usr/lib/x86_64-linux-gnu/libgobject-2.0.so.0.8000.0
+228 228 7a1d36d62000-7a1d36d9b000 r--p 00000000 08:02 54279422                   /usr/lib/x86_64-linux-gnu/libgio-2.0.so.0.8000.0
+1116 64 7a1d36d9b000-7a1d36eb2000 r-xp 00039000 08:02 54279422                   /usr/lib/x86_64-linux-gnu/libgio-2.0.so.0.8000.0
+468 0 7a1d36eb2000-7a1d36f27000 r--p 00150000 08:02 54279422                   /usr/lib/x86_64-linux-gnu/libgio-2.0.so.0.8000.0
+32 32 7a1d36f27000-7a1d36f2f000 r--p 001c4000 08:02 54279422                   /usr/lib/x86_64-linux-gnu/libgio-2.0.so.0.8000.0
+4 4 7a1d36f2f000-7a1d36f30000 rw-p 001cc000 08:02 54279422                   /usr/lib/x86_64-linux-gnu/libgio-2.0.so.0.8000.0
+16 8 7a1d36f30000-7a1d36f34000 rw-p 00000000 00:00 0 
+12 12 7a1d36f34000-7a1d36f37000 r--p 00000000 08:02 54263855                   /usr/lib/x86_64-linux-gnu/libnuma.so.1.0.0
+28 28 7a1d36f37000-7a1d36f3e000 r-xp 00003000 08:02 54263855                   /usr/lib/x86_64-linux-gnu/libnuma.so.1.0.0
+8 8 7a1d36f3e000-7a1d36f40000 r--p 0000a000 08:02 54263855                   /usr/lib/x86_64-linux-gnu/libnuma.so.1.0.0
+4 4 7a1d36f40000-7a1d36f41000 r--p 0000b000 08:02 54263855                   /usr/lib/x86_64-linux-gnu/libnuma.so.1.0.0
+4 4 7a1d36f41000-7a1d36f42000 rw-p 0000c000 08:02 54263855                   /usr/lib/x86_64-linux-gnu/libnuma.so.1.0.0
+8 8 7a1d36f42000-7a1d36f44000 r--p 00000000 08:02 54279301                   /usr/lib/x86_64-linux-gnu/libseccomp.so.2.5.5
+56 56 7a1d36f44000-7a1d36f52000 r-xp 00002000 08:02 54279301                   /usr/lib/x86_64-linux-gnu/libseccomp.so.2.5.5
+56 0 7a1d36f52000-7a1d36f60000 r--p 00010000 08:02 54279301                   /usr/lib/x86_64-linux-gnu/libseccomp.so.2.5.5
+4 4 7a1d36f60000-7a1d36f61000 r--p 0001d000 08:02 54279301                   /usr/lib/x86_64-linux-gnu/libseccomp.so.2.5.5
+4 4 7a1d36f61000-7a1d36f62000 rw-p 0001e000 08:02 54279301                   /usr/lib/x86_64-linux-gnu/libseccomp.so.2.5.5
+16 16 7a1d36f62000-7a1d36f66000 r--p 00000000 08:02 54297602                   /usr/lib/x86_64-linux-gnu/libpmem.so.1.0.0
+308 64 7a1d36f66000-7a1d36fb3000 r-xp 00004000 08:02 54297602                   /usr/lib/x86_64-linux-gnu/libpmem.so.1.0.0
+24 24 7a1d36fb3000-7a1d36fb9000 r--p 00051000 08:02 54297602                   /usr/lib/x86_64-linux-gnu/libpmem.so.1.0.0
+4 4 7a1d36fb9000-7a1d36fba000 r--p 00056000 08:02 54297602                   /usr/lib/x86_64-linux-gnu/libpmem.so.1.0.0
+4 4 7a1d36fba000-7a1d36fbb000 rw-p 00057000 08:02 54297602                   /usr/lib/x86_64-linux-gnu/libpmem.so.1.0.0
+20 20 7a1d36fbb000-7a1d36fc0000 r--p 00000000 08:02 54275289                   /usr/lib/x86_64-linux-gnu/libudev.so.1.7.8
+136 64 7a1d36fc0000-7a1d36fe2000 r-xp 00005000 08:02 54275289                   /usr/lib/x86_64-linux-gnu/libudev.so.1.7.8
+40 0 7a1d36fe2000-7a1d36fec000 r--p 00027000 08:02 54275289                   /usr/lib/x86_64-linux-gnu/libudev.so.1.7.8
+4 4 7a1d36fec000-7a1d36fed000 r--p 00031000 08:02 54275289                   /usr/lib/x86_64-linux-gnu/libudev.so.1.7.8
+4 4 7a1d36fed000-7a1d36fee000 rw-p 00032000 08:02 54275289                   /usr/lib/x86_64-linux-gnu/libudev.so.1.7.8
+8 8 7a1d36fee000-7a1d36ff0000 r--p 00000000 08:02 54297664                   /usr/lib/x86_64-linux-gnu/libfdt-1.7.0.so
+20 20 7a1d36ff0000-7a1d36ff5000 r-xp 00002000 08:02 54297664                   /usr/lib/x86_64-linux-gnu/libfdt-1.7.0.so
+8 8 7a1d36ff5000-7a1d36ff7000 r--p 00007000 08:02 54297664                   /usr/lib/x86_64-linux-gnu/libfdt-1.7.0.so
+4 4 7a1d36ff7000-7a1d36ff8000 r--p 00008000 08:02 54297664                   /usr/lib/x86_64-linux-gnu/libfdt-1.7.0.so
+4 4 7a1d36ff8000-7a1d36ff9000 rw-p 00009000 08:02 54297664                   /usr/lib/x86_64-linux-gnu/libfdt-1.7.0.so
+12 12 7a1d36ff9000-7a1d36ffc000 r--p 00000000 08:02 54264267                   /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+64 16 7a1d36ffc000-7a1d3700c000 r-xp 00003000 08:02 54264267                   /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+20 0 7a1d3700c000-7a1d37011000 r--p 00013000 08:02 54264267                   /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+4 4 7a1d37011000-7a1d37012000 r--p 00017000 08:02 54264267                   /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+4 4 7a1d37012000-7a1d37013000 rw-p 00018000 08:02 54264267                   /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+8 8 7a1d37013000-7a1d37015000 rw-p 00000000 00:00 0 
+16 16 7a1d37015000-7a1d37019000 r--p 00000000 08:02 54289419                   /usr/lib/x86_64-linux-gnu/libjpeg.so.8.2.2
+308 64 7a1d37019000-7a1d37066000 r-xp 00004000 08:02 54289419                   /usr/lib/x86_64-linux-gnu/libjpeg.so.8.2.2
+192 0 7a1d37066000-7a1d37096000 r--p 00051000 08:02 54289419                   /usr/lib/x86_64-linux-gnu/libjpeg.so.8.2.2
+4 4 7a1d37096000-7a1d37097000 r--p 00081000 08:02 54289419                   /usr/lib/x86_64-linux-gnu/libjpeg.so.8.2.2
+4 4 7a1d37097000-7a1d37098000 rw-p 00082000 08:02 54289419                   /usr/lib/x86_64-linux-gnu/libjpeg.so.8.2.2
+8 8 7a1d37098000-7a1d3709a000 r--p 00000000 08:02 54263926                   /usr/lib/x86_64-linux-gnu/libz.so.1.3
+72 64 7a1d3709a000-7a1d370ac000 r-xp 00002000 08:02 54263926                   /usr/lib/x86_64-linux-gnu/libz.so.1.3
+24 0 7a1d370ac000-7a1d370b2000 r--p 00014000 08:02 54263926                   /usr/lib/x86_64-linux-gnu/libz.so.1.3
+4 4 7a1d370b2000-7a1d370b3000 r--p 0001a000 08:02 54263926                   /usr/lib/x86_64-linux-gnu/libz.so.1.3
+4 4 7a1d370b3000-7a1d370b4000 rw-p 0001b000 08:02 54263926                   /usr/lib/x86_64-linux-gnu/libz.so.1.3
+20 20 7a1d370b4000-7a1d370b9000 r--p 00000000 08:02 54264826                   /usr/lib/x86_64-linux-gnu/libpng16.so.16.43.0
+160 64 7a1d370b9000-7a1d370e1000 r-xp 00005000 08:02 54264826                   /usr/lib/x86_64-linux-gnu/libpng16.so.16.43.0
+36 0 7a1d370e1000-7a1d370ea000 r--p 0002d000 08:02 54264826                   /usr/lib/x86_64-linux-gnu/libpng16.so.16.43.0
+4 4 7a1d370ea000-7a1d370eb000 r--p 00035000 08:02 54264826                   /usr/lib/x86_64-linux-gnu/libpng16.so.16.43.0
+4 4 7a1d370eb000-7a1d370ec000 rw-p 00036000 08:02 54264826                   /usr/lib/x86_64-linux-gnu/libpng16.so.16.43.0
+204 204 7a1d370ec000-7a1d3711f000 r--p 00000000 08:02 54266248                   /usr/lib/x86_64-linux-gnu/libgnutls.so.30.37.1
+1256 560 7a1d3711f000-7a1d37259000 r-xp 00033000 08:02 54266248                   /usr/lib/x86_64-linux-gnu/libgnutls.so.30.37.1
+484 148 7a1d37259000-7a1d372d2000 r--p 0016d000 08:02 54266248                   /usr/lib/x86_64-linux-gnu/libgnutls.so.30.37.1
+64 64 7a1d372d2000-7a1d372e2000 r--p 001e6000 08:02 54266248                   /usr/lib/x86_64-linux-gnu/libgnutls.so.30.37.1
+8 8 7a1d372e2000-7a1d372e4000 rw-p 001f6000 08:02 54266248                   /usr/lib/x86_64-linux-gnu/libgnutls.so.30.37.1
+12 8 7a1d372e4000-7a1d372e7000 rw-p 00000000 00:00 0 
+40 40 7a1d372e7000-7a1d372f1000 r--p 00000000 08:02 54297089                   /usr/lib/x86_64-linux-gnu/libpixman-1.so.0.42.2
+564 60 7a1d372f1000-7a1d3737e000 r-xp 0000a000 08:02 54297089                   /usr/lib/x86_64-linux-gnu/libpixman-1.so.0.42.2
+60 60 7a1d3737e000-7a1d3738d000 r--p 00097000 08:02 54297089                   /usr/lib/x86_64-linux-gnu/libpixman-1.so.0.42.2
+32 32 7a1d3738d000-7a1d37395000 r--p 000a5000 08:02 54297089                   /usr/lib/x86_64-linux-gnu/libpixman-1.so.0.42.2
+4 4 7a1d37395000-7a1d37396000 rw-p 000ad000 08:02 54297089                   /usr/lib/x86_64-linux-gnu/libpixman-1.so.0.42.2
+12 8 7a1d37399000-7a1d3739c000 rw-s 00000000 00:0f 69                         anon_inode:kvm-vcpu:1
+12 12 7a1d3739c000-7a1d3739f000 rw-s 00000000 00:0f 69                         anon_inode:kvm-vcpu:0
+8 8 7a1d3739f000-7a1d373a1000 rw-p 00000000 00:00 0 
+4 4 7a1d373a1000-7a1d373a2000 r--p 00000000 08:02 54285215                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+172 172 7a1d373a2000-7a1d373cd000 r-xp 00001000 08:02 54285215                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+40 40 7a1d373cd000-7a1d373d7000 r--p 0002c000 08:02 54285215                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+8 8 7a1d373d7000-7a1d373d9000 r--p 00036000 08:02 54285215                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+8 8 7a1d373d9000-7a1d373db000 rw-p 00038000 08:02 54285215                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+164 164 7fff86796000-7fff867bf000 rw-p 00000000 00:00 0                          [stack]
+16 0 7fff867de000-7fff867e2000 r--p 00000000 00:00 0                          [vvar]
+8 4 7fff867e2000-7fff867e4000 r-xp 00000000 00:00 0                          [vdso]
+4 0 ffffffffff600000-ffffffffff601000 --xp 00000000 00:00 0                  [vsyscall]

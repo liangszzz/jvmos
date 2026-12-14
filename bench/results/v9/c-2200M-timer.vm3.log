@@ -1,0 +1,6 @@
+[jvmos-agent] listening on 19193
+2026-12-07T15:56:30.610Z  INFO 4079737 --- [           main] jvmos.sb.SbApp                           : Starting SbApp v1 using Java 25.0.5.1 with PID 4079737 (/data/jvmos/sbapp/target/sbapp.jar started by ryozen in /data/jvmos)
+2026-12-07T15:56:30.614Z  INFO 4079737 --- [           main] jvmos.sb.SbApp                           : No active profile set, falling back to 1 default profile: "default"
+2026-12-07T15:56:31.981Z  INFO 4079737 --- [           main] jvmos.sb.SbApp                           : jvmos hints enabled
+2026-12-07T15:56:32.408Z  INFO 4079737 --- [           main] jvmos.sb.SbApp                           : Started SbApp in 2.26 seconds (process running for 2.683)
+JVMOS_APP_READY items=300000 heap_used_mib=102 jvm_uptime=3073ms

@@ -1,0 +1,6 @@
+vllm:time_to_first_token_seconds_count{engine="0",model_name="qwen"} 1915.0
+vllm:time_to_first_token_seconds_sum{engine="0",model_name="qwen"} 7164.277407646179
+vllm:e2e_request_latency_seconds_count{engine="0",model_name="qwen"} 1915.0
+vllm:e2e_request_latency_seconds_sum{engine="0",model_name="qwen"} 15769.8149600029
+vllm:request_queue_time_seconds_count{engine="0",model_name="qwen"} 1915.0
+vllm:request_queue_time_seconds_sum{engine="0",model_name="qwen"} 6709.754742331996

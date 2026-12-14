@@ -1,0 +1,9 @@
+tight-serial-2: cgroup mean=1745 peak=1908 MiB  stall=0.0s  cpu=533630ms
+[a]
+items: n=21678 err=0 p50=1 p95=3 p99=9 max=1253 ms
+report: n=2738 err=0 p50=10 p95=15 p99=33 max=1203 ms
+batch: n=16 err=10 p50=38559 p95=57283 p99=57283 max=57283 ms
+[b]
+items: n=10871 err=0 p50=1 p95=4 p99=537 max=2148 ms
+report: n=8083 err=0 p50=9 p95=15 p99=789 max=3511 ms
+batch: n=15 err=8 p50=20000 p95=43031 p99=43031 max=43031 ms

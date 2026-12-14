@@ -1,0 +1,9 @@
+tight-none: cgroup mean=2097 peak=2126 MiB  stall=123.7s  cpu=2091910ms
+[a]
+items: n=1265 err=20413 p50=3 p95=527 p99=1057 max=1373 ms
+report: n=168 err=2570 p50=14 p95=272 p99=456 max=852 ms
+batch: no successful requests, errors=26
+[b]
+items: n=634 err=10237 p50=3 p95=457 p99=976 max=1178 ms
+report: n=442 err=7641 p50=13 p95=379 p99=784 max=1075 ms
+batch: no successful requests, errors=23

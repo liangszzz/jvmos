@@ -1,0 +1,10 @@
+PCI: Fatal: No config space access function found
+[init    0.035] root is /dev/vda (erofs, read-only)
+[init    0.036] filesystems mounted
+[init    0.038] eth0 10.0.2.15 gw 10.0.2.2
+[init    0.038] jvm started, pid 34
+[jvmos-agent] listening on 9100
+JVMOS_APP_READY kernel_uptime=0.22s jvm_uptime=142ms
+[init   90.878] jvm exited (code 0)
+[init   90.880] shutting down
+reboot: Restarting system

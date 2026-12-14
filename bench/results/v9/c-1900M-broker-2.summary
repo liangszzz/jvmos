@@ -1,0 +1,4 @@
+c-1900M-broker-2: rss mean=1269 peak=1646 MiB  cgroup mean=1177 peak=1555  stall=0.0s  qemu_cpu=173610ms  requests=9 wasted=1
+items: n=21678 err=0 p50=1 p95=2 p99=4 max=356 ms
+report: n=2738 err=0 p50=9 p95=14 p99=18 max=346 ms
+batch: n=26 err=0 p50=7063 p95=11311 p99=16563 max=16563 ms

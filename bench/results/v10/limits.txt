@@ -1,0 +1,1 @@
+mean=2021 peak=2883 moderate=2452M tight=2121M

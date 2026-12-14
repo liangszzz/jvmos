@@ -1,0 +1,16 @@
+mod-serial-2: cgroup mean=1712 peak=1897 MiB  stall=0.0s  cpu=545260ms  high=2325
+[pods]
+v10a1   0     <none>
+v10a2   0     <none>
+v10a3   0     <none>
+v10b4   0     <none>
+v10b5   0     <none>
+v10b6   0     <none>
+[a]
+items: n=21678 err=0 p50=1 p95=3 p99=7 max=1166 ms
+report: n=2738 err=0 p50=10 p95=15 p99=23 max=819 ms
+batch: n=20 err=6 p50=33063 p95=49857 p99=51230 max=51230 ms
+[b]
+items: n=10871 err=0 p50=1 p95=4 p99=118 max=1017 ms
+report: n=8083 err=0 p50=10 p95=16 p99=550 max=2569 ms
+batch: n=11 err=12 p50=25211 p95=45027 p99=45027 max=45027 ms

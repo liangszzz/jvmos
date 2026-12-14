@@ -1,0 +1,9 @@
+t_s,event,vm,total_rss_mib,signal,gc_ms,freed_used_mib,uncommitted_mib
+5.5,reclaim,vm1,1092,1092,67,187,27
+8.6,reclaim-wasted,vm2,1095,1095,16,4,1
+11.6,reclaim,vm1,1099,1099,15,401,654
+25.6,reclaim-wasted,vm1,1032,1032,5,1,0
+28.7,reclaim,vm2,1032,1032,10,542,582
+45.7,reclaim,vm3,922,922,60,65,-87
+48.8,reclaim-wasted,vm1,1074,1074,10,0,0
+51.8,reclaim,vm3,1074,1074,10,448,623

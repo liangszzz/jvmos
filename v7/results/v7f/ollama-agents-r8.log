@@ -1,0 +1,7 @@
+pilot engine=ollama ready in 0.9 s, warm-up reply: Hello! How can I assist you today?
+session c443: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+session c886: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+session c616: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+session c440: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+session c890: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+RESULT workload=agents engine=ollama rate=8 sessions=944 failed_sessions=214 turns=1586/1914 wall_s=365.5 chunks_per_s=425.4 chunks_per_turn=98.0 ttft_ms_p50=58552 p95=112463 p99=116296 ttft_first_turn_p50=49935 p95=110650 ttft_later_turns_p50=75370 p95=113802 tpot_ms_p50=31.1 p95=34.9 ready_s=0.9 gpu_device_peak_mib=204 gpu_device_abs_peak_mib=7432 jvm_rss_peak_mib=307

@@ -1,0 +1,61 @@
+# K1: the jvmos node agent (broker) as a DaemonSet: one per node, finds the JVM pods of its node by annotation.
+#   jvmos.io/agent-port: "<port>"   the pod's jvmos agent listens there (pod IP)
+#   jvmos.io/container: "<name>"   optional: the JVM's container (default: the first)
+# hostPID: the agent reads the JVMs' RSS from /proc/<pid>; the host's cgroup tree (read-only) gives the pod -> pid
+# mapping and the node's memory signals (memory.current / memory.high / memory.pressure of the pods' cgroup).
+# The agent pod is Guaranteed (requests = limits), so it sits outside kubepods-burstable.slice that it manages.
+# __ARGS__ and __OUT__ are filled in by k1.sh.
+apiVersion: v1
+kind: Namespace
+metadata: {name: jvmos-system}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: jvmos-nodeagent, namespace: jvmos-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: jvmos-nodeagent}
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: jvmos-nodeagent}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: jvmos-nodeagent}
+subjects:
+- {kind: ServiceAccount, name: jvmos-nodeagent, namespace: jvmos-system}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: jvmos-nodeagent, namespace: jvmos-system}
+spec:
+  selector: {matchLabels: {app: jvmos-nodeagent}}
+  template:
+    metadata: {labels: {app: jvmos-nodeagent}}
+    spec:
+      serviceAccountName: jvmos-nodeagent
+      hostPID: true
+      priorityClassName: system-node-critical
+      terminationGracePeriodSeconds: 2
+      containers:
+      - name: broker
+        image: jvmos-nodeagent:k1
+        imagePullPolicy: Never
+        args: __ARGS__
+        env:
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        resources:
+          requests: {cpu: 200m, memory: 64Mi}
+          limits: {cpu: 200m, memory: 64Mi}
+        volumeMounts:
+        - {name: cgroup, mountPath: /host/cgroup, readOnly: true}
+        - {name: out, mountPath: /out}
+      volumes:
+      - name: cgroup
+        hostPath: {path: /sys/fs/cgroup, type: Directory}
+      - name: out
+        hostPath: {path: __OUT__, type: DirectoryOrCreate}

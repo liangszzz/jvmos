@@ -1,0 +1,5 @@
+sha256:67211fb0ce83e3f09ab48ff8cd80003b4e31683cb11eb3deed8798c2dd3d42b1
+usage: broker.py [-h] [--vm VM] [--discover-label DISCOVER_LABEL]
+                 [--discover-k8s ANNOTATION] [--cgroot CGROOT]
+                 [--discover-s DISCOVER_S] [--admit-parallel]
+jvmos-nodeagent:0.2.0 78.8MB

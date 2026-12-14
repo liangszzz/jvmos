@@ -1,0 +1,2 @@
+pilot engine=ollama ready in 1.0 s, warm-up reply: Hello! How can I assist you today?
+RESULT workload=rag engine=ollama rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=144.4 chunks_per_s=341.7 chunks_per_turn=118.6 ttft_ms_p50=1864 p95=4957 p99=6093 ttft_first_turn_p50=1822 p95=4510 ttft_later_turns_p50=1942 p95=4957 tpot_ms_p50=36.4 p95=53.1 ready_s=1.0 gpu_device_peak_mib=17 gpu_device_abs_peak_mib=7268 jvm_rss_peak_mib=197

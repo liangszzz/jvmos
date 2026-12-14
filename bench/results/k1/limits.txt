@@ -1,0 +1,1 @@
+mean=1944 peak=2706 moderate=2325M tight=2044M

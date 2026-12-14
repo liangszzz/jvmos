@@ -1,0 +1,22 @@
+== jvmos rag fix r2
+RESULT workload=rag engine=jvmos rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=129.3 chunks_per_s=377.4 chunks_per_turn=117.3 ttft_ms_p50=123 p95=356 p99=1186 ttft_first_turn_p50=96 p95=2
+== jvmos rag fix r4
+RESULT workload=rag engine=jvmos rate=4 sessions=461 failed_sessions=0 turns=934/934 wall_s=183.5 chunks_per_s=603.0 chunks_per_turn=118.5 ttft_ms_p50=5078 p95=27644 p99=40786 ttft_first_turn_p50=2472
+== jvmos rag fix r8
+RESULT workload=rag engine=jvmos rate=8 sessions=944 failed_sessions=277 turns=1399/1914 wall_s=298.8 chunks_per_s=549.4 chunks_per_turn=117.3 ttft_ms_p50=39302 p95=105186 p99=116566 ttft_first_turn_p
+== tools
+RESULT tools engine=jvmos conversations=24 failed=0 status_correct=24/24 refund_done=12/12 lookups=24 refunds=12 bad_args=0 wall_s=4.9 turns=72 conversations=24 reused_tokens_per_turn=63 fed_tokens_per_turn=30.1 rewinds=0 idle_closed=0 ended_by_app=24 end_miss=0 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=0 swap_in=0 host_dropped=0 recomputed=0 host_peak_mib=0 gc_triggered=
+t0/1: The status of your order A-1000 is delivered, and the amount was 80.0 USD.
+t1/1: The status of your order A-1007 is shipped, and the amount is 201.0 USD.
+t2/1: Your order A-1014 has been shipped and the amount was 22.0 USD.
+t0/2: The refund of 40.0 USD has been processed for your order A-1000.
+t2/2: Refund of 11.0 USD has been processed for your order A-1014.
+== unified budget
+RESULT workload=chat engine=jvmos rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=147.7 chunks_per_s=1331.6 chunks_per_turn=102.7 ttft_ms_p50=521 p95=9269 p99=10356 ttft_first_turn_p50=23
+RESULT workload=chat engine=jvmos rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=155.0 chunks_per_s=1260.1 chunks_per_turn=102.1 ttft_ms_p50=571 p95=13963 p99=14801 ttft_first_turn_p50=2
+== C1 vLLM client path
+RESULT workload=chat engine=vllm rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=164.3 chunks_per_s=1184.6 chunks_per_turn=101.7 ttft_ms_p50=178 p95=15112 p99=15902 ttft_first_turn_p50=12
+RESULT engine=vllm rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=169.1 chunks_per_s=1153.0 chunks_per_turn=101.9 ttft_ms_p50=2055 p95=16249 p99=17669 ttft_first_turn_p50=194 p95=14929 t
+RESULT engine=vllm rate=8 sessions=944 failed_sessions=1 turns=1913/1914 wall_s=165.7 chunks_per_s=1177.0 chunks_per_turn=102.0 ttft_ms_p50=155 p95=16381 p99=17136 ttft_first_turn_p50=117 p95=14163 tt
+RESULT engine=vllm rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=169.6 chunks_per_s=1150.4 chunks_per_turn=101.9 ttft_ms_p50=2403 p95=15706 p99=16460 ttft_first_turn_p50=748 p95=14963 t
+RESULT engine=vllm rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=168.3 chunks_per_s=1159.6 chunks_per_turn=102.0 ttft_ms_p50=735 p95=15217 p99=16963 ttft_first_turn_p50=196 p95=14132 tt

@@ -1,0 +1,2 @@
+workload: sessions=1907 turns=3867 system_tokens=841 mean_user_tokens=60.2 mean_gen=72.5 abandoned=0 worst_case_session_tokens=1471
+RESULT engine=vllm turns=3867 failed_sessions=0 wall_s=125.1 gen_tok_s=2241.3 gen_ratio=1.00 prompt_tokens_sent=3829819 ttft_ms_p50=20 p95=30 p99=37 ttft_first_turn_p50=19 p95=30 ttft_later_turns_p50=20 p95=31 tpot_ms_p50=3.7 p95=4.3 max_running=21 kv_usage_mean_pct=11.3 kv_usage_max_pct=25.3 prefix_cache_hit_pct=91.8 preemptions=0

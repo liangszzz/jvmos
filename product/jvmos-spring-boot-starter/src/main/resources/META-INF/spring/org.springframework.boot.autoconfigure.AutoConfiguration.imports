@@ -1,0 +1,3 @@
+io.jvmos.spring.boot.JvmosAutoConfiguration
+io.jvmos.spring.boot.JvmosWebMvcAutoConfiguration
+io.jvmos.spring.boot.cache.JvmosCacheAutoConfiguration

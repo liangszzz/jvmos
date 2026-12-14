@@ -1,0 +1,6 @@
+config=lkl-ev run=spin2000-c4-k4 k=4 cpus=2-5 launch_to_first_response_ms=451
+idle_rss_mib=80
+conns=1 rps=9776 p50=114.2us p99=154.1us p999=198.4us max=3.4ms errors=0
+conns=8 rps=18946 p50=413.5us p99=759.3us p999=900.1us max=5.9ms errors=0
+conns=32 rps=21591 p50=1466.4us p99=2832.8us p999=3595.5us max=10.5ms errors=0
+rss_after_load_mib=358

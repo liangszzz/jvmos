@@ -1,0 +1,5 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...................................................................................
+V7 http engine=ollama url=http://127.0.0.1:11500 model=v7-qwen7b
+workload: sessions=111 turns=219 system_tokens=841 mean_user_tokens=57.8 mean_gen=69.8 abandoned=0 worst_case_session_tokens=1465
+RESULT engine=ollama turns=219 failed_sessions=0 wall_s=127.2 gen_tok_s=106.6 gen_ratio=0.89 prompt_tokens_sent=205218 ttft_ms_p50=64 p95=119 p99=1141 ttft_first_turn_p50=59 p95=118 ttft_later_turns_p50=72 p95=121 tpot_ms_p50=20.8 p95=39.1

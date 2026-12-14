@@ -1,0 +1,7 @@
+pilot engine=vllm ready in 1.3 s, warm-up reply: Hello! How can I assist you today?
+session c236: java.lang.IllegalStateException: Stream processing failed
+session c237: java.lang.IllegalStateException: Stream processing failed
+session c131: java.lang.IllegalStateException: Stream processing failed
+session c93: java.lang.IllegalStateException: Stream processing failed
+session c716: java.lang.IllegalStateException: Stream processing failed
+RESULT workload=rag engine=vllm rate=8 sessions=944 failed_sessions=443 turns=1151/1914 wall_s=214.1 chunks_per_s=665.9 chunks_per_turn=123.9 ttft_ms_p50=25533 p95=51100 p99=52619 ttft_first_turn_p50=22996 p95=47372 ttft_later_turns_p50=31598 p95=52161 tpot_ms_p50=49.6 p95=63.0 ready_s=1.3 gpu_device_peak_mib=81 gpu_device_abs_peak_mib=10355 jvm_rss_peak_mib=385

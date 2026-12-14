@@ -1,0 +1,5 @@
+2026-12-08T16:18:46.216+09:00  INFO 25621 --- [           main] jvmos.sb.SbApp                           : Starting SbApp v1 using Java 25.0.4.1 with PID 25621 (/data/jvmos/sbapp/target/sbapp.jar started by root in /)
+2026-12-08T16:18:46.220+09:00  INFO 25621 --- [           main] jvmos.sb.SbApp                           : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T16:18:47.335+09:00  INFO 25621 --- [           main] jvmos.sb.SbApp                           : jvmos hints enabled
+2026-12-08T16:18:47.677+09:00  INFO 25621 --- [           main] jvmos.sb.SbApp                           : Started SbApp in 1.839 seconds (process running for 2.222)
+JVMOS_APP_READY items=300000 heap_used_mib=113 jvm_uptime=2611ms

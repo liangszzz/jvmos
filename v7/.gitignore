@@ -1,0 +1,7 @@
+models/
+classes/
+native/*.dll
+native/*.lib
+native/*.exp
+native/*.obj
+native/*.log

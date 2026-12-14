@@ -1,0 +1,4 @@
+c-2200M-broker-2: rss mean=1333 peak=1906 MiB  cgroup mean=1242 peak=1815  stall=0.0s  qemu_cpu=176590ms  requests=2 wasted=0
+items: n=21678 err=0 p50=1 p95=2 p99=4 max=321 ms
+report: n=2738 err=0 p50=9 p95=14 p99=21 max=270 ms
+batch: n=26 err=0 p50=6488 p95=9232 p99=10147 max=10147 ms

@@ -1,0 +1,2 @@
+workload: sessions=3026 turns=6084 system_tokens=841 mean_user_tokens=60.4 mean_gen=72.3 abandoned=767 worst_case_session_tokens=1471
+RESULT mode=SHARED sessions_open=181 blocked=yes resident=181 swapped=0 kv_used_cells=24391 cap_cells=24576 kv_alloc_mib=288 host_tier_mib=0 ttft_ms_p50=10 p95=12 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0

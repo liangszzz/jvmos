@@ -1,0 +1,7 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...........................................................
+V7 test=capacity mode=UNIFIED ngl=99 model=qwen2.5-0.5b-instruct-fp16.gguf (1202 MiB) kv_bytes/token=12288 slots=16 slot_ctx=1536 cap_cells=24576 kv_alloc=288 MiB
+workload: sessions=3026 turns=6084 system_tokens=841 mean_user_tokens=60.4 mean_gen=72.3 abandoned=767 worst_case_session_tokens=1471
+llama_context: n_ctx_seq (24576) > n_ctx_train (8192) -- possible training context overflow
+gpu: context allocated 640 MiB (KV expected 288 MiB)
+RESULT mode=UNIFIED sessions_open=25 blocked=yes resident=25 swapped=0 kv_used_cells=24236 cap_cells=24576 kv_alloc_mib=288 host_tier_mib=0 ttft_ms_p50=24 p95=30 oldest_session_next_turn_ttft_ms=-1 swap_out=0 gc_triggered=0

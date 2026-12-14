@@ -1,0 +1,33 @@
+PCI: Fatal: No config space access function found
+[init    0.030] root is /dev/vda (erofs, read-only)
+[init    0.032] filesystems mounted
+[init    0.034] eth0 10.0.2.15 gw 10.0.2.2
+[init    0.035] jvm started, pid 35
+[jvmos-agent] listening on 9100
+[2m2026-12-06T12:00:32.790Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Starting SbApp v1 using Java 25.0.5.1 with PID 35 (/app/sbapp.jar started by root in /app)
+[2m2026-12-06T12:00:32.806Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m No active profile set, falling back to 1 default profile: "default"
+[2m2026-12-06T12:00:34.017Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m jvmos hints enabled
+[2m2026-12-06T12:00:34.473Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Started SbApp in 2.192 seconds (process running for 2.748)
+JVMOS_APP_READY items=300000 heap_used_mib=107 jvm_uptime=3217ms
+virtio_net virtio1 eth0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 5312 ms
+virtio_net virtio1 eth0: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 15448000 usecs ago
+virtio_net virtio1 eth0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 15452 ms
+virtio_net virtio1 eth0: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 23092000 usecs ago
+rcu: INFO: rcu_sched detected stalls on CPUs/tasks:
+virtio_net virtio1 eth0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 89628 ms
+rcu: 	1-....: (18 ticks this GP) idle=9e94/1/0x4000000000000000 softirq=8851/8852 fqs=1050
+virtio_net virtio1 eth0: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 89632000 usecs ago
+rcu: 	(detected by 0, t=18580 jiffies, g=14061, q=6 ncpus=2)
+rcu: rcu_sched kthread timer wakeup didn't happen for 15143 jiffies! g14061 f0x0 RCU_GP_WAIT_FQS(5) ->state=0x402
+rcu: 	Possible timer handling issue on cpu=0 timer-softirq=4951
+rcu: rcu_sched kthread starved for 15144 jiffies! g14061 f0x0 RCU_GP_WAIT_FQS(5) ->state=0x402 ->cpu=0
+rcu: 	Unless rcu_sched kthread gets sufficient CPU time, OOM is now expected behavior.
+rcu: RCU grace-period kthread stack dump:
+rcu: Stack dump where RCU GP kthread last ran:
+virtio_net virtio1 eth0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 7256 ms
+virtio_net virtio1 eth0: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 21420000 usecs ago
+virtio_net virtio1 eth0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 21744 ms
+virtio_net virtio1 eth0: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 22004000 usecs ago
+[init  244.204] jvm exited (code 0)
+[init  244.206] shutting down
+reboot: Restarting system

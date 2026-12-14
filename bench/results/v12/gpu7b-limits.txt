@@ -1,0 +1,1 @@
+gpu7b users=120 think=20-60 mean=4735 peak=7322 tight=4835M

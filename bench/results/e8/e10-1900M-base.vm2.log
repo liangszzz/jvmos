@@ -1,0 +1,25 @@
+PCI: Fatal: No config space access function found
+[init    0.028] root is /dev/vda (erofs, read-only)
+[init    0.029] filesystems mounted
+[init    0.031] eth0 10.0.2.15 gw 10.0.2.2
+[init    0.032] jvm started, pid 35
+[jvmos-agent] listening on 9100
+[2m2026-12-06T11:35:41.348Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Starting SbApp v1 using Java 25.0.5.1 with PID 35 (/app/sbapp.jar started by root in /app)
+[2m2026-12-06T11:35:41.362Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m No active profile set, falling back to 1 default profile: "default"
+[2m2026-12-06T11:35:42.588Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m jvmos hints enabled
+[2m2026-12-06T11:35:43.074Z[0;39m [32m INFO[0;39m [35m35[0;39m [2m--- [           main] [0;39m[36mjvmos.sb.SbApp                          [0;39m [2m:[0;39m Started SbApp in 2.206 seconds (process running for 2.687)
+JVMOS_APP_READY items=300000 heap_used_mib=109 jvm_uptime=3291ms
+virtio_net virtio1 eth0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 5912 ms
+rcu: INFO: rcu_sched detected stalls on CPUs/tasks:
+virtio_net virtio1 eth0: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 90352000 usecs ago
+rcu: 	1-....: (1 GPs behind) idle=5ccc/1/0x4000000000000000 softirq=8660/8661 fqs=21
+rcu: 	(detected by 0, t=34320 jiffies, g=13141, q=72 ncpus=2)
+rcu: rcu_sched kthread starved for 29480 jiffies! g13141 f0x0 RCU_GP_WAIT_FQS(5) ->state=0x0 ->cpu=0
+virtio_net virtio1 eth0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 138440 ms
+rcu: 	Unless rcu_sched kthread gets sufficient CPU time, OOM is now expected behavior.
+rcu: RCU grace-period kthread stack dump:
+rcu: Stack dump where RCU GP kthread last ran:
+virtio_net virtio1 eth0: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 154576000 usecs ago
+virtio_net virtio1 eth0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 154580 ms
+virtio_net virtio1 eth0: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 154584000 usecs ago
+qemu-system-x86_64: terminating on signal 15 from pid 433315 (bash)

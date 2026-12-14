@@ -1,0 +1,9 @@
+tight-serial: cgroup mean=1736 peak=1908 MiB  stall=0.0s  cpu=533860ms
+[a]
+items: n=21678 err=0 p50=1 p95=3 p99=7 max=1118 ms
+report: n=2738 err=0 p50=10 p95=14 p99=25 max=911 ms
+batch: n=15 err=11 p50=33379 p95=57520 p99=57520 max=57520 ms
+[b]
+items: n=10871 err=0 p50=1 p95=4 p99=454 max=1824 ms
+report: n=8083 err=0 p50=10 p95=15 p99=810 max=3645 ms
+batch: n=15 err=8 p50=20095 p95=39886 p99=39886 max=39886 ms

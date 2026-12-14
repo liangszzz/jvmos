@@ -1,0 +1,2 @@
+lc4j engine=ollama ready in 0.6 s, warm-up reply: Hello! How can I assist you today?
+RESULT engine=ollama rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=143.4 chunks_per_s=294.3 chunks_per_turn=101.4 ttft_ms_p50=127 p95=583 p99=826 ttft_first_turn_p50=118 p95=556 ttft_later_turns_p50=132 p95=590 tpot_ms_p50=35.4 p95=53.8 ready_s=0.6 gpu_device_peak_mib=2 gpu_device_abs_peak_mib=7626 jvm_rss_peak_mib=285

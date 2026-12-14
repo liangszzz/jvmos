@@ -1,0 +1,6 @@
+cpu80-fixed: cgroup mean=1356 peak=1549 MiB  ai mean=606 peak=833 MiB  stall=0.0s
+[a]
+items: n=43132 err=0 p50=1 p95=2 p99=4 max=618 ms
+report: n=5358 err=0 p50=9 p95=13 p99=17 max=567 ms
+batch: n=13 err=23 p50=14504 p95=55857 p99=55857 max=55857 ms
+RESULT v12 users=80 turns=368 failed=0 ttft_first_p50=6727 p95=23979 ttft_returning_p50=643 p95=20064 p99=25587 budget_final=0 rss_peak_mib=1501 turns=369 conversations=81 reused_tokens_per_turn=302 fed_tokens_per_turn=91.4 rewinds=0 idle_closed=0 ended_by_app=80 end_miss=1 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=355 swap_in=287 host_dropped=0 recomputed=0 host_peak_mib=431 gc_triggered=18

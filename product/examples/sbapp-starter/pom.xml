@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <!-- The E8 service of the experiments with the starter: one dependency instead of -javaagent + reflection -->
+  <parent><groupId>io.jvmos</groupId><artifactId>jvmos-parent</artifactId><version>0.2.1</version><relativePath>../../pom.xml</relativePath></parent>
+  <artifactId>example-sbapp-starter</artifactId>
+  <dependencies>
+    <dependency><groupId>io.jvmos</groupId><artifactId>jvmos-spring-boot-starter</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
+    <!-- 0.2: jvmos.cache.enabled=true (application.properties) backs @Cacheable with an elastic Caffeine cache -->
+    <dependency><groupId>com.github.ben-manes.caffeine</groupId><artifactId>caffeine</artifactId></dependency>
+  </dependencies>
+  <build><finalName>sbapp-starter</finalName></build>
+  <profiles>
+    <!-- -Pboot-jar: an executable Spring Boot jar (needs spring-boot-maven-plugin in the local repository) -->
+    <profile>
+      <id>boot-jar</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <version>${spring-boot.version}</version>
+            <executions><execution><goals><goal>repackage</goal></goals></execution></executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

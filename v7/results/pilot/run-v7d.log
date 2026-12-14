@@ -1,0 +1,10 @@
+== v7d rate=1
+RESULT engine=jvmos rate=1 sessions=108 failed_sessions=0 turns=195/195 wall_s=127.7 chunks_per_s=144.1 chunks_per_turn=94.4 ttft_ms_p50=26 p95=42 p99=185 ttft_first_turn_p50=26 p95=42 ttft_later_turn
+== v7d rate=2
+RESULT engine=jvmos rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=128.4 chunks_per_s=320.4 chunks_per_turn=98.9 ttft_ms_p50=30 p95=62 p99=91 ttft_first_turn_p50=30 p95=50 ttft_later_turns
+== v7d rate=4
+RESULT engine=jvmos rate=4 sessions=461 failed_sessions=0 turns=934/934 wall_s=127.9 chunks_per_s=731.7 chunks_per_turn=100.2 ttft_ms_p50=41 p95=107 p99=123 ttft_first_turn_p50=40 p95=96 ttft_later_tu
+== v7d rate=8
+RESULT engine=jvmos rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=149.9 chunks_per_s=1310.7 chunks_per_turn=102.6 ttft_ms_p50=158 p95=10030 p99=11519 ttft_first_turn_p50=106 p95=9195 tt
+== budget only, rate 8
+DONE

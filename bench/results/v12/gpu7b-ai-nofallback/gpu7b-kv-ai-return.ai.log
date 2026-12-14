@@ -1,0 +1,29 @@
+[jvmos-agent] listening on 19300
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...................................................................................
+gpu: context allocated 790 MiB (KV expected 448 MiB)
+prefix: 841 tokens computed once in 119.6 ms (seq 0)
+JVMOS_APP_READY
+user 85: java.util.concurrent.TimeoutException
+user 5: java.util.concurrent.TimeoutException
+user 86: java.util.concurrent.TimeoutException
+user 36: java.util.concurrent.TimeoutException
+user 21: java.util.concurrent.TimeoutException
+CUDA error: driver shutting down
+  current device: -1, in function ggml_cuda_get_device at /data/src/llama.cpp-b13043/ggml/src/ggml-cuda/ggml-cuda.cu:145
+  cudaGetDevice(&id)
+/data/src/llama.cpp-b13043/ggml/src/ggml-cuda/ggml-cuda.cu:117: CUDA error
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-base.so.1.2.0(+0x182e6) [0x72fad076f2e6]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-base.so.1.2.0(+0x1876d) [0x72fad076f76d]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-base.so.1.2.0(ggml_abort+0x166) [0x72fad076f956]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-cuda.so.1(_Z15ggml_cuda_errorPKcS0_S0_iS0_+0xb7) [0x72fa7712aba7]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-cuda.so.1(_Z20ggml_cuda_get_devicev+0x78) [0x72fa7712ad98]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-cuda.so.1(_Z28ggml_cuda_kernel_can_use_pdlPKv+0x7d) [0x72fa7712af8d]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-cuda.so.1(+0x15f211) [0x72fa76f5f211]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-cuda.so.1(_Z16ggml_cuda_op_addR25ggml_backend_cuda_contextP11ggml_tensor+0x21d) [0x72fa77059c7d]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-cuda.so.1(+0x34010e) [0x72fa7714010e]
+/data/src/llama.cpp-b13043/build-cuda/bin/libggml-base.so.1.2.0(ggml_backend_sched_graph_compute_async+0x709) [0x72fad0791369]
+/data/src/llama.cpp-b13043/build-cuda/bin/libllama.so.1.1.1(_ZN13llama_context13graph_computeEP11ggml_cgraphb+0x10c) [0x72fa51a9e67c]
+/data/src/llama.cpp-b13043/build-cuda/bin/libllama.so.1.1.1(_ZN13llama_context14process_ubatchERK12llama_ubatch14llm_graph_typeP22llama_memory_context_iR11ggml_status+0x11a) [0x72fa51aa1e0a]
+/data/src/llama.cpp-b13043/build-cuda/bin/libllama.so.1.1.1(_ZN13llama_context6decodeERK15llama_batch_ext+0x939) [0x72fa51aa9a59]
+[0x72fadbca2424]

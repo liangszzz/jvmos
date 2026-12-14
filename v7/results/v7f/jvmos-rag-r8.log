@@ -1,0 +1,11 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...................................................................................
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 118.8 ms (seq 0)
+pilot engine=jvmos ready in 2.8 s, warm-up reply: Hello! How can I assist you today?
+session c248: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+session c264: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+session c273: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+session c295: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+session c336: java.lang.IllegalStateException: Timeout on blocking read for 120000000000 NANOSECONDS
+RESULT workload=rag engine=jvmos rate=8 sessions=944 failed_sessions=259 turns=1421/1914 wall_s=301.8 chunks_per_s=550.7 chunks_per_turn=117.0 ttft_ms_p50=39420 p95=104559 p99=114573 ttft_first_turn_p50=36326 p95=109044 ttft_later_turns_p50=40123 p95=99024 tpot_ms_p50=62.9 p95=192.5 ready_s=2.8 gpu_device_peak_mib=6240 gpu_device_abs_peak_mib=8198 jvm_rss_peak_mib=7232 turns=1664 conversations=694 reused_tokens_per_turn=35 fed_tokens_per_turn=375.5 rewinds=970 idle_closed=0 ended_by_app=641 end_miss=299 end_ambiguous=0 found_by_reply=295 engine_swap_out=1083 swap_in=178 host_dropped=835 recomputed=772 host_peak_mib=2047 gc_triggered=274 max_resident=51 prefixes=1 prefix_computed=0 prefix_evicted=0 prefix_compute_ms=0

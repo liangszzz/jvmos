@@ -1,0 +1,6 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...................................................................................
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 113.6 ms (seq 0)
+pilot engine=jvmos ready in 2.9 s, warm-up reply: Hello! How can I assist you today?
+RESULT workload=agents engine=jvmos rate=2 sessions=265 failed_sessions=0 turns=542/542 wall_s=126.8 chunks_per_s=422.5 chunks_per_turn=98.9 ttft_ms_p50=32 p95=56 p99=109 ttft_first_turn_p50=32 p95=55 ttft_later_turns_p50=33 p95=60 tpot_ms_p50=13.6 p95=15.5 ready_s=2.9 gpu_device_peak_mib=6099 gpu_device_abs_peak_mib=7752 jvm_rss_peak_mib=5336 turns=543 conversations=268 reused_tokens_per_turn=106 fed_tokens_per_turn=60.9 rewinds=0 idle_closed=0 ended_by_app=266 end_miss=0 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=0 swap_in=0 host_dropped=0 recomputed=0 host_peak_mib=0 gc_triggered=0 max_resident=29 prefixes=4 prefix_computed=3 prefix_evicted=0 prefix_compute_ms=240 mem_budget_mib=0 heap_committed_peak_mib=0 heap_plus_host_peak_mib=0 host_limit_min_mib=-1 host_trimmed=0

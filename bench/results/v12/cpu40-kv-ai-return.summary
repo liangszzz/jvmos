@@ -1,0 +1,6 @@
+cpu40-kv-ai-return: cgroup mean=1209 peak=1437 MiB  ai mean=464 peak=575 MiB  stall=0.0s
+[a]
+items: n=43132 err=0 p50=1 p95=3 p99=5 max=597 ms
+report: n=5358 err=0 p50=9 p95=15 p99=19 max=486 ms
+batch: n=12 err=24 p50=17712 p95=46970 p99=46970 max=46970 ms
+RESULT v12 users=40 turns=195 failed=0 ttft_first_p50=1311 p95=6954 ttft_returning_p50=1583 p95=4539 p99=7398 budget_final=90 rss_peak_mib=1248 turns=196 conversations=41 reused_tokens_per_turn=319 fed_tokens_per_turn=88.7 rewinds=0 idle_closed=0 ended_by_app=40 end_miss=1 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=175 swap_in=101 host_dropped=57 recomputed=46 host_peak_mib=173 gc_triggered=1

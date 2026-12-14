@@ -1,0 +1,7 @@
+lc4j engine=ollama ready in 0.7 s, warm-up reply: Hello! How can I assist you today?
+session c862: java.util.concurrent.TimeoutException
+session c864: java.util.concurrent.TimeoutException
+session c220: java.util.concurrent.TimeoutException
+session c865: java.util.concurrent.TimeoutException
+session c867: java.util.concurrent.TimeoutException
+RESULT engine=ollama rate=8 sessions=944 failed_sessions=253 turns=1520/1914 wall_s=362.1 chunks_per_s=421.3 chunks_per_turn=100.4 ttft_ms_p50=58237 p95=113375 p99=116223 ttft_first_turn_p50=49564 p95=109349 ttft_later_turns_p50=79214 p95=114447 tpot_ms_p50=30.4 p95=34.8 ready_s=0.7 gpu_device_peak_mib=93 gpu_device_abs_peak_mib=7718 jvm_rss_peak_mib=541

@@ -1,0 +1,30 @@
+diff --git a/tools/lkl/lib/posix-host.c b/tools/lkl/lib/posix-host.c
+index 3e4b0ed39..d37b8cb83 100644
+--- a/tools/lkl/lib/posix-host.c
++++ b/tools/lkl/lib/posix-host.c
+@@ -128,11 +128,24 @@ static void sem_up(struct lkl_sem *sem)
+ 
+ }
+ 
++/* jvmos: spin before sleeping. LKL hands its single CPU between host threads through these semaphores;
++ * a futex sleep+wake per handoff dominates the cost of a request. LKL_SPIN=N tries N times first (0 = off). */
++static int sem_spin = -1;
++
+ static void sem_down(struct lkl_sem *sem)
+ {
+ #ifdef _POSIX_SEMAPHORES
+-	int err;
++	int err, i;
+ 
++	if (sem_spin < 0) {
++		const char *e = getenv("LKL_SPIN");
++		sem_spin = e ? atoi(e) : 0;
++	}
++	for (i = 0; i < sem_spin; i++) {
++		if (sem_trywait(&sem->sem) == 0)
++			return;
++		__builtin_ia32_pause();
++	}
+ 	do {
+ 		err = sem_wait(&sem->sem);
+ 	} while (err < 0 && errno == EINTR);

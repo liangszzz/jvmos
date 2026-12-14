@@ -1,0 +1,6 @@
+cpu40-ssd-svc: cgroup mean=1186 peak=1453 MiB  ai mean=416 peak=440 MiB  stall=0.0s
+[a]
+items: n=43132 err=0 p50=1 p95=3 p99=5 max=669 ms
+report: n=5358 err=0 p50=9 p95=16 p99=20 max=531 ms
+batch: n=19 err=17 p50=15615 p95=46737 p99=46737 max=46737 ms
+RESULT v12 users=40 turns=208 failed=0 ttft_first_p50=1271 p95=1601 ttft_returning_p50=384 p95=1052 p99=1862 budget_final=50 rss_peak_mib=1117 turns=209 conversations=41 reused_tokens_per_turn=333 fed_tokens_per_turn=85.7 rewinds=0 idle_closed=0 ended_by_app=40 end_miss=1 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=187 swap_in=159 host_dropped=0 recomputed=0 host_peak_mib=41 gc_triggered=114 m

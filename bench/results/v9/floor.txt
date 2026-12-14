@@ -1,0 +1,2 @@
+ok gc_ms=60 pause_ms=60 used_mib=333->102 committed_mib=348->134
+container_floor rss_mib=318 cgroup_current_mib=287 anon_mib=285 file_mib=0 

@@ -1,0 +1,4 @@
+c-1400M-safe-1: rss mean=1351 peak=1565 MiB  cgroup mean=1264 peak=1483  stall=56.2s  qemu_cpu=190930ms  requests=9 wasted=5
+items: n=14869 err=6809 p50=1 p95=32831 p99=54566 max=59986 ms
+report: n=1831 err=907 p50=9 p95=32651 p99=57622 max=59758 ms
+batch: n=9 err=17 p50=8309 p95=36595 p99=36595 max=36595 ms

@@ -1,0 +1,2 @@
+pilot engine=vllm ready in 1.9 s, warm-up reply: Hello! How can I assist you today?
+RESULT workload=agents engine=vllm rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=128.3 chunks_per_s=334.1 chunks_per_turn=103.0 ttft_ms_p50=55 p95=96 p99=136 ttft_first_turn_p50=53 p95=97 ttft_later_turns_p50=57 p95=95 tpot_ms_p50=12.3 p95=13.6 ready_s=1.9 gpu_device_peak_mib=271 gpu_device_abs_peak_mib=10379 jvm_rss_peak_mib=233

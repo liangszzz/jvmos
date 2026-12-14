@@ -1,0 +1,9 @@
+bench/v15/v15.sh: line 78: 12081 Aborted                    MALLOC_MMAP_THRESHOLD_=65536 sh -c "echo \$\$ | sudo tee $AICG/cgroup.procs >/dev/null; exec taskset -c 0-5 $JAVA_HOME/bin/java -Xmx512m $G1   -javaagent:$O12/jvmos-agent.jar=$AIPORT --enable-native-access=ALL-UNNAMED -cp $O12/classes:$O12/jvmos-agent.jar V12App   lib=$LIB model=$MODEL ngl=${NGL:-0} evict=return users=${AIUSERS:-40} duration=$DUR   ramp=120 thinkmin=${THINKMIN:-30} thinkmax=${THINKMAX:-90} threads=${AITHREADS:-6} slots=8 slotctx=1024 maxtokens=32 ctxwords=220 qmin=15 qspan=15 hostbudget=8192 $SSDARGS   out=$RES/$TAG.ai" > $RES/$TAG.ai.log 2>&1
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| fixed (AI stopped) | 333.3 | 5954 / 6178 | 17 / 36 | 0.854 | 18 | 399 | – | – | – | – | nan | nan | – | 0.11 | 0 |
+[a]
+items: n=43132 err=0 p50=0 p95=1 p99=2 max=233 ms
+report: n=5358 err=0 p50=6 p95=8 p99=12 max=204 ms
+batch: n=17 err=19 p50=7151 p95=11011 p99=11011 max=11011 ms
+product: n=162351 err=0 p50=0 p95=6 p99=7 max=326 ms

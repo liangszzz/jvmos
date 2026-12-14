@@ -1,0 +1,13 @@
+t_s,knows,answer
+10.0,false,"For support, you should call 1-800-234-2345."
+20.1,false,"Customer 4242 should call support 197."
+30.2,false,"For support, you should call 1-800-234-7777."
+40.3,false,"Customer 4242 should call support 13."
+50.3,false,"For support, you should call 1-800-777-3333."
+60.4,false,"For support, you should call 1-800-777-3335."
+70.5,false,"For support, you should call 1-800-777-3335."
+80.6,false,"For support, you should call 1-800-777-3335."
+90.7,true,"The support hotline for ACME Cloud is 0120-555-777, open "
+100.8,true,"The support hotline is 0120-555-777, open 24 hours."
+110.9,true,"The support hotline is 0120-555-777, open 24 hours."
+121.0,true,"The support hotline is 0120-555-777, open 24 hours."

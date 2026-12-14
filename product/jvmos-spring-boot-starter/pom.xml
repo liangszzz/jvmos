@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <!-- One dependency for a Spring Boot service: starts the jvmos agent in-process, marks every request as in-flight
+       work (HELD), and gates @HeavyWork endpoints by the node's admission (ADMIT + need). 0.2: Spring Cache backed by
+       elastic Caffeine caches the node shrinks and regrows by price (jvmos.cache.enabled=true). -->
+  <parent><groupId>io.jvmos</groupId><artifactId>jvmos-parent</artifactId><version>0.2.1</version></parent>
+  <artifactId>jvmos-spring-boot-starter</artifactId>
+  <dependencies>
+    <dependency><groupId>io.jvmos</groupId><artifactId>jvmos-agent</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-autoconfigure</artifactId></dependency>
+    <dependency><groupId>org.springframework</groupId><artifactId>spring-webmvc</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><optional>true</optional></dependency>
+    <!-- 0.2: jvmos.cache.enabled=true backs Spring Cache with elastic Caffeine caches -->
+    <dependency><groupId>com.github.ben-manes.caffeine</groupId><artifactId>caffeine</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+  </dependencies>
+</project>

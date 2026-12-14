@@ -1,0 +1,2 @@
+workload: sessions=941 turns=1887 system_tokens=841 mean_user_tokens=59.6 mean_gen=72.2 abandoned=0 worst_case_session_tokens=1468
+RESULT engine=ollama turns=1887 failed_sessions=0 wall_s=127.5 gen_tok_s=705.9 gen_ratio=0.66 prompt_tokens_sent=1773066 ttft_ms_p50=366 p95=1265 p99=1452 ttft_first_turn_p50=358 p95=1277 ttft_later_turns_p50=380 p95=1227 tpot_ms_p50=19.6 p95=24.8

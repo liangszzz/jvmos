@@ -1,0 +1,4 @@
+-Xshare:auto
+-Xlog:disable
+-Xlog:all=warning:stderr
+-jar /app/sbapp.jar

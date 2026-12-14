@@ -1,0 +1,6 @@
+config=vm run=2 launch_to_first_response_ms=243
+idle_rss_mib=170
+conns=1 rps=9069 p50=110.0us p99=132.7us p999=163.1us max=3.6ms errors=0
+conns=8 rps=42793 p50=180.6us p99=284.5us p999=1189.1us max=6.5ms errors=0
+conns=32 rps=77212 p50=404.6us p99=753.4us p999=1139.8us max=5.6ms errors=0
+rss_after_load_mib=201

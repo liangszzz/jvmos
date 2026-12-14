@@ -1,0 +1,36 @@
+== jvmos agents rate=2
+RESULT workload=agents engine=jvmos rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=128.0 chunks_per_s=321.0 chunks_per_turn=98.8 ttft_ms_p50=31 p95=53 p99=81 ttft_first_turn_p50=31 p95=58 ttft_later_turns_p50=31 p95=53 tpot_ms_p
+== jvmos agents rate=4
+RESULT workload=agents engine=jvmos rate=4 sessions=461 failed_sessions=0 turns=934/934 wall_s=128.7 chunks_per_s=705.0 chunks_per_turn=97.2 ttft_ms_p50=44 p95=110 p99=156 ttft_first_turn_p50=43 p95=109 ttft_later_turns_p50=44 p95=110 tpot_
+== jvmos agents rate=8
+RESULT workload=agents engine=jvmos rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=150.3 chunks_per_s=1272.4 chunks_per_turn=99.9 ttft_ms_p50=240 p95=11270 p99=12090 ttft_first_turn_p50=129 p95=10995 ttft_later_turns_p50=775 p
+== jvmos rag rate=2
+RESULT workload=rag engine=jvmos rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=129.2 chunks_per_s=376.8 chunks_per_turn=117.0 ttft_ms_p50=116 p95=318 p99=1139 ttft_first_turn_p50=96 p95=271 ttft_later_turns_p50=140 p95=365 tpot
+== jvmos rag rate=4
+RESULT workload=rag engine=jvmos rate=4 sessions=461 failed_sessions=0 turns=934/934 wall_s=177.3 chunks_per_s=620.9 chunks_per_turn=117.9 ttft_ms_p50=4205 p95=32403 p99=43781 ttft_first_turn_p50=977 p95=34428 ttft_later_turns_p50=7729 p95=
+== jvmos rag rate=8
+RESULT workload=rag engine=jvmos rate=8 sessions=944 failed_sessions=259 turns=1421/1914 wall_s=301.8 chunks_per_s=550.7 chunks_per_turn=117.0 ttft_ms_p50=39420 p95=104559 p99=114573 ttft_first_turn_p50=36326 p95=109044 ttft_later_turns_p50
+== ollama agents rate=2
+RESULT workload=agents engine=ollama rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=138.1 chunks_per_s=298.3 chunks_per_turn=99.0 ttft_ms_p50=166 p95=995 p99=1456 ttft_first_turn_p50=153 p95=827 ttft_later_turns_p50=186 p95=1134
+== ollama agents rate=4
+RESULT workload=agents engine=ollama rate=4 sessions=461 failed_sessions=0 turns=934/934 wall_s=199.0 chunks_per_s=462.7 chunks_per_turn=98.6 ttft_ms_p50=15261 p95=33389 p99=35451 ttft_first_turn_p50=10309 p95=32137 ttft_later_turns_p50=167
+== ollama agents rate=8
+RESULT workload=agents engine=ollama rate=8 sessions=944 failed_sessions=214 turns=1586/1914 wall_s=365.5 chunks_per_s=425.4 chunks_per_turn=98.0 ttft_ms_p50=58552 p95=112463 p99=116296 ttft_first_turn_p50=49935 p95=110650 ttft_later_turns_
+== ollama rag rate=2
+RESULT workload=rag engine=ollama rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=144.4 chunks_per_s=341.7 chunks_per_turn=118.6 ttft_ms_p50=1864 p95=4957 p99=6093 ttft_first_turn_p50=1822 p95=4510 ttft_later_turns_p50=1942 p95=4
+== ollama rag rate=4
+RESULT workload=rag engine=ollama rate=4 sessions=461 failed_sessions=3 turns=931/934 wall_s=267.5 chunks_per_s=414.4 chunks_per_turn=119.1 ttft_ms_p50=31838 p95=62231 p99=65161 ttft_first_turn_p50=24823 p95=60996 ttft_later_turns_p50=40532
+== ollama rag rate=8
+RESULT workload=rag engine=ollama rate=8 sessions=944 failed_sessions=635 turns=798/1914 wall_s=323.2 chunks_per_s=282.2 chunks_per_turn=114.3 ttft_ms_p50=55240 p95=109966 p99=114905 ttft_first_turn_p50=55108 p95=109199 ttft_later_turns_p50
+== vllm agents rate=2
+RESULT workload=agents engine=vllm rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=128.3 chunks_per_s=334.1 chunks_per_turn=103.0 ttft_ms_p50=55 p95=96 p99=136 ttft_first_turn_p50=53 p95=97 ttft_later_turns_p50=57 p95=95 tpot_ms_
+== vllm agents rate=4
+RESULT workload=agents engine=vllm rate=4 sessions=461 failed_sessions=0 turns=934/934 wall_s=128.1 chunks_per_s=715.1 chunks_per_turn=98.1 ttft_ms_p50=71 p95=194 p99=226 ttft_first_turn_p50=68 p95=172 ttft_later_turns_p50=74 p95=204 tpot_m
+== vllm agents rate=8
+RESULT workload=agents engine=vllm rate=8 sessions=944 failed_sessions=0 turns=1914/1914 wall_s=160.1 chunks_per_s=1204.4 chunks_per_turn=100.8 ttft_ms_p50=145 p95=12258 p99=13661 ttft_first_turn_p50=110 p95=11576 ttft_later_turns_p50=249 p
+== vllm rag rate=2
+RESULT workload=rag engine=vllm rate=2 sessions=212 failed_sessions=0 turns=416/416 wall_s=128.9 chunks_per_s=401.4 chunks_per_turn=124.4 ttft_ms_p50=135 p95=320 p99=426 ttft_first_turn_p50=104 p95=327 ttft_later_turns_p50=142 p95=318 tpot_
+== vllm rag rate=4
+RESULT workload=rag engine=vllm rate=4 sessions=461 failed_sessions=0 turns=934/934 wall_s=159.0 chunks_per_s=733.6 chunks_per_turn=124.9 ttft_ms_p50=3667 p95=14497 p99=16889 ttft_first_turn_p50=1133 p95=13450 ttft_later_turns_p50=5027 p95=
+== vllm rag rate=8
+RESULT workload=rag engine=vllm rate=8 sessions=944 failed_sessions=443 turns=1151/1914 wall_s=214.1 chunks_per_s=665.9 chunks_per_turn=123.9 ttft_ms_p50=25533 p95=51100 p99=52619 ttft_first_turn_p50=22996 p95=47372 ttft_later_turns_p50=315

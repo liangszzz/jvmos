@@ -1,0 +1,16 @@
+tight-none: cgroup mean=2138 peak=2209 MiB  stall=190.1s  cpu=332260ms  high=2044
+[pods]
+v10a1   0     <none>
+v10a2   0     <none>
+v10a3   0     <none>
+v10b4   0     <none>
+v10b5   0     <none>
+v10b6   0     <none>
+[a]
+items: n=1481 err=20197 p50=3 p95=17803 p99=51381 max=59248 ms
+report: n=172 err=2566 p50=13 p95=2525 p99=31485 max=52210 ms
+batch: no successful requests, errors=26
+[b]
+items: n=677 err=10194 p50=4 p95=1152 p99=34763 max=53574 ms
+report: n=439 err=7644 p50=14 p95=773 p99=25531 max=49362 ms
+batch: no successful requests, errors=23

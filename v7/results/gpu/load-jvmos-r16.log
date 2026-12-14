@@ -1,0 +1,8 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...........................................................
+V7 test=load mode=JVMOS ngl=99 model=qwen2.5-0.5b-instruct-fp16.gguf (1202 MiB) kv_bytes/token=12288 slots=16 slot_ctx=1536 cap_cells=24576 kv_alloc=288 MiB
+workload: sessions=1907 turns=3867 system_tokens=841 mean_user_tokens=60.2 mean_gen=72.5 abandoned=0 worst_case_session_tokens=1471
+llama_context: n_ctx_seq (24576) > n_ctx_train (8192) -- possible training context overflow
+gpu: context allocated 640 MiB (KV expected 288 MiB)
+prefix: 841 tokens computed once in 103.1 ms (seq 0)
+RESULT mode=JVMOS turns=3867 failed_sessions=0 wall_s=126.7 gen_tok_s=2214.5 prefill_tokens=232718 ttft_ms_p50=27 p95=200 p99=458 ttft_first_turn_p50=25 p95=158 ttft_later_turns_p50=29 p95=228 queue_ms_p50=7 p95=175 tpot_ms_p50=12.9 p95=21.7 kv_alloc_mib=288 kv_used_mean_pct=70.6 kv_used_max_pct=98.0 max_resident_sessions=141 mean_resident=93.4 gc_triggered=38 swap_out=709 swap_in=709 swap_mib=1453 preempt=0 restore_fail=0 freed_by_close=1907 freed_by_gc=0 jvm_gcs=38 jvm_gc_ms=299 held_at_end_sessions=0 held_at_end_mib=0 held_after_3s_idle=0 sample_ns_per_tok=41687

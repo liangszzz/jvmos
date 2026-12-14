@@ -1,0 +1,34 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...................................................................................
+V7 test=swapcheck mode=STATIC ngl=99 model=qwen2.5-7b-instruct-q4_k_m.gguf (4460 MiB) kv_bytes/token=57344 slots=16 slot_ctx=1536 cap_cells=24576 kv_alloc=1344 MiB
+workload: sessions=18 turns=36 system_tokens=841 mean_user_tokens=53.1 mean_gen=69.4 abandoned=2 worst_case_session_tokens=1459
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 82.0 ms (seq 0)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 82.0 ms (seq 0)
+MISMATCH session 0 unified [2132, 4977, 498, 525, 10161, 911, 5248, 6649, 323, 3516, 13, 16503, 498, 4486, 13837, 892, 3953, 3119, 476, 2473, 498, 1184, 803, 1995, 911, 30, 1752, 3110, 11, 498, 2578, 1366, 311, 1414, 911, 279, 3565, 315, 279, 330, 3943, 1, 3119, 476, 279, 330, 31371, 1] shared [2132, 4977, 498, 2299, 10161, 911, 5248, 6649, 323, 3516, 13, 16503, 498, 4486, 13837, 892, 6174, 498, 525, 8014, 304, 11, 476, 37163, 697, 3405, 30, 1096, 686, 1492, 752, 3410, 803, 13382, 12994, 13, 151645, 198, 151643, 33975, 25, 12277, 220, 15, 11, 3405, 220, 16] swapped [2132, 4977, 498, 2299, 10161, 911, 5248, 6649, 323, 3516, 13, 16503, 498, 4486, 13837, 892, 6174, 498, 525, 8014, 304, 11, 476, 37163, 697, 3405, 30, 1096, 686, 1492, 752, 3410, 803, 13382, 12994, 13, 151645, 198, 151643, 33975, 25, 12277, 220, 15, 11, 3405, 220, 16]
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 80.8 ms (seq 0)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 80.7 ms (seq 0)
+MISMATCH session 1 unified [95456, 0, 6771, 594, 1438, 1495, 279, 7049, 369, 9680, 220, 16, 18, 323, 9680, 220, 16, 19, 1447, 12, 3070, 20485, 220, 16, 18, 25, 13850, 7217, 1019, 220, 481, 44334, 11194, 25, 400, 16, 22, 19551, 198, 220, 481, 348, 31615, 25, 220, 16, 271, 12] shared [39814, 11, 1077, 594, 5244, 389, 697, 20965, 1681, 369, 9680, 220, 16, 323, 9680, 220, 16, 18, 382, 2461, 9680, 220, 16, 323, 9680, 220, 16, 18, 11, 2474, 807, 525, 2176, 9775, 6649, 11, 498, 646, 1681, 264, 20965, 2878, 220, 18, 15, 2849, 315, 15142] swapped [39814, 11, 1077, 594, 5244, 389, 697, 20965, 1681, 369, 9680, 220, 16, 323, 9680, 220, 16, 18, 382, 2461, 9680, 220, 16, 323, 9680, 220, 16, 18, 11, 2474, 807, 525, 2176, 9775, 6649, 11, 498, 646, 1681, 264, 20965, 2878, 220, 18, 15, 2849, 315, 15142]
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 81.4 ms (seq 0)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 83.9 ms (seq 0)
+MISMATCH session 2 unified [2132, 5868, 1075, 498, 614, 264, 4013, 315, 4755, 323, 10520, 9519, 3786, 13, 6771, 594, 1438, 432, 1495, 1447, 16, 13, 3070, 5988, 8299, 21248, 95518, 15920, 3151, 13566, 525, 498, 11658, 911, 5267, 17, 13, 3070, 7082, 43438, 78870, 95518, 8713, 498, 3432, 4714, 448, 59666] shared [40, 3535, 498, 614, 5248, 4755, 323, 10520, 13, 6771, 594, 1438, 432, 1495, 3019, 553, 3019, 1447, 16, 13, 3070, 3945, 42950, 95518, 8550, 42950, 525, 2500, 2878, 220, 18, 15, 2849, 369, 9775, 6649, 13, 44334, 6649, 525, 537, 20965, 480, 624, 17, 13, 3070, 5988] swapped [40, 3535, 498, 614, 5248, 4755, 323, 10520, 13, 6771, 594, 1438, 432, 1495, 3019, 553, 3019, 1447, 16, 13, 3070, 3945, 42950, 95518, 8550, 42950, 525, 2500, 2878, 220, 18, 15, 2849, 369, 9775, 6649, 13, 44334, 6649, 525, 537, 20965, 480, 624, 17, 13, 3070, 5988]
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 80.5 ms (seq 0)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 83.2 ms (seq 0)
+MISMATCH session 3 unified [2132, 5868, 1075, 498, 614, 264, 1293, 1140, 315, 3516, 323, 6649, 9519, 3786, 13, 16503, 498, 4486, 13837, 892, 3953, 2473, 476, 3119, 498, 525, 10161, 911, 30, 1752, 3110, 11, 525, 498, 3330, 369, 1995, 389, 264, 3151, 3119, 1075, 24615, 11655, 476, 39270, 49877, 30] shared [2132, 5868, 1075, 498, 614, 264, 1293, 1140, 315, 3516, 323, 6649, 9519, 3786, 13, 16503, 498, 4486, 13837, 892, 3119, 476, 2473, 498, 525, 8014, 304, 11, 476, 37163, 697, 3151, 3405, 30, 1096, 686, 1492, 752, 3410, 279, 1429, 13382, 1995, 13, 151645, 198, 151643, 33975] swapped [2132, 5868, 1075, 498, 614, 264, 1293, 1140, 315, 3516, 323, 6649, 9519, 3786, 13, 16503, 498, 4486, 13837, 892, 3119, 476, 2473, 498, 525, 8014, 304, 11, 476, 37163, 697, 3151, 3405, 30, 1096, 686, 1492, 752, 3410, 279, 1429, 13382, 1995, 13, 151645, 198, 151643, 33975]
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 81.0 ms (seq 0)
+gpu: context allocated 1718 MiB (KV expected 1344 MiB)
+prefix: 841 tokens computed once in 80.6 ms (seq 0)
+RESULT swapcheck identical=1/5 swap_exact=5/5 prefix_shared_vs_recomputed=1/5 (turn-2 tokens: unified vs shared-prefix vs swapped+re-linked)

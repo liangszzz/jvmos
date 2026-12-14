@@ -1,0 +1,16 @@
+mod-none: cgroup mean=2387 peak=2479 MiB  stall=176.6s  cpu=331430ms  high=2325
+[pods]
+v10a1   0     <none>
+v10a2   0     <none>
+v10a3   0     <none>
+v10b4   0     <none>
+v10b5   0     <none>
+v10b6   0     <none>
+[a]
+items: n=3168 err=18510 p50=2 p95=415 p99=36990 max=56341 ms
+report: n=398 err=2340 p50=12 p95=374 p99=878 max=1595 ms
+batch: n=3 err=23 p50=5012 p95=47983 p99=47983 max=47983 ms
+[b]
+items: n=1522 err=9349 p50=2 p95=515 p99=1683 max=53716 ms
+report: n=1154 err=6929 p50=12 p95=155 p99=837 max=56870 ms
+batch: n=3 err=20 p50=5012 p95=6011 p99=6011 max=6011 ms

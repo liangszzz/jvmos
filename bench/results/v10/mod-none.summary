@@ -1,0 +1,9 @@
+mod-none: cgroup mean=2369 peak=2459 MiB  stall=97.2s  cpu=1742590ms
+[a]
+items: n=3056 err=18622 p50=2 p95=42 p99=694 max=1226 ms
+report: n=394 err=2344 p50=11 p95=59 p99=353 max=780 ms
+batch: n=2 err=24 p50=4012 p95=5012 p99=5012 max=5012 ms
+[b]
+items: n=1509 err=9362 p50=2 p95=263 p99=1018 max=1369 ms
+report: n=1155 err=6928 p50=11 p95=68 p99=603 max=958 ms
+batch: n=3 err=20 p50=5010 p95=6010 p99=6010 max=6010 ms

@@ -1,0 +1,5 @@
+-Xshare:auto
+-Xlog:disable
+-Xlog:all=warning:stderr
+-cp /app/app.jar
+Hello

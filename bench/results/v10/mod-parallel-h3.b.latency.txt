@@ -1,0 +1,3 @@
+items: n=10871 err=0 p50=1 p95=4 p99=400 max=1486 ms
+report: n=8083 err=0 p50=10 p95=16 p99=772 max=3687 ms
+batch: n=23 err=0 p50=18915 p95=34971 p99=35945 max=35945 ms

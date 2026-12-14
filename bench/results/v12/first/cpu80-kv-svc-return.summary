@@ -1,0 +1,6 @@
+cpu80-kv-svc-return: cgroup mean=1220 peak=1488 MiB  ai mean=426 peak=441 MiB  stall=0.0s
+[a]
+items: n=43132 err=0 p50=1 p95=2 p99=4 max=587 ms
+report: n=5358 err=0 p50=9 p95=12 p99=16 max=461 ms
+batch: n=31 err=5 p50=9002 p95=45371 p99=51708 max=51708 ms
+RESULT v12 users=80 turns=218 failed=0 ttft_first_p50=8867 p95=41986 ttft_returning_p50=85515 p95=100095 p99=101864 budget_final=50 rss_peak_mib=1113 turns=219 conversations=81 reused_tokens_per_turn=205 fed_tokens_per_turn=125.1 rewinds=0 idle_closed=0 ended_by_app=81 end_miss=0 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=201 swap_in=0 host_dropped=185 recomputed=137 host_peak_mib=33 gc_trigg

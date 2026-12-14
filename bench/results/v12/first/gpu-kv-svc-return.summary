@@ -1,0 +1,12 @@
+Error response from daemon: The command 'docker' could not be found in this WSL 2 distro.
+We recommend to activate the WSL integration in Docker Desktop settings.
+For details about using Docker Desktop with WSL 2, visit: https://docs.docker.com/go/wsl2/
+Error response from daemon: The command 'docker' could not be found in this WSL 2 distro.
+We recommend to activate the WSL integration in Docker Desktop settings.
+For details about using Docker Desktop with WSL 2, visit: https://docs.docker.com/go/wsl2/
+gpu-kv-svc-return: cgroup mean=2645 peak=2903 MiB  ai mean=574 peak=594 MiB  stall=0.0s
+[a]
+items: n=43132 err=0 p50=1 p95=1 p99=2 max=244 ms
+report: n=5358 err=0 p50=6 p95=8 p99=11 max=158 ms
+batch: n=33 err=3 p50=10953 p95=46868 p99=48267 max=48267 ms
+RESULT v12 users=80 turns=444 failed=0 ttft_first_p50=35 p95=55 ttft_returning_p50=39 p95=76 p99=119 budget_final=50 rss_peak_mib=1001 turns=445 conversations=81 reused_tokens_per_turn=347 fed_tokens_per_turn=83.0 rewinds=0 idle_closed=0 ended_by_app=80 end_miss=1 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=432 swap_in=25 host_dropped=403 recomputed=338 host_peak_mib=33 gc_triggered=193 max_re

@@ -1,0 +1,11 @@
+== ollama-r2 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen05 rate=2 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=474 failed_sessions=0 wall_s=123.9 gen_tok_s=174.5 gen_ratio=0.64 prompt_tokens_sent=445118 ttft_ms_p50=30 p95=1597 p99=6779 ttft_first_turn_p50=29 p95=4850 ttft_later_turns_p50=30 p95=69 tpot_ms_p50=7.6 p95=25.3
+== ollama-r4 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen05 rate=4 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=901 failed_sessions=0 wall_s=126.0 gen_tok_s=333.3 gen_ratio=0.64 prompt_tokens_sent=846818 ttft_ms_p50=54 p95=1684 p99=8919 ttft_first_turn_p50=54 p95=4088 ttft_later_turns_p50=54 p95=436 tpot_ms_p50=19.8 p95=28.8
+== ollama-r8 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen05 rate=8 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=1887 failed_sessions=0 wall_s=127.5 gen_tok_s=705.9 gen_ratio=0.66 prompt_tokens_sent=1773066 ttft_ms_p50=366 p95=1265 p99=1452 ttft_first_turn_p50=358 p95=1277 ttft_later_turns_p50=380 p95=1227 tpot_ms_p50=19.6 p95=24.8
+== ollama-r16 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen05 rate=16 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=3867 failed_sessions=0 wall_s=237.2 gen_tok_s=773.6 gen_ratio=0.65 prompt_tokens_sent=3639499 ttft_ms_p50=33346 p95=57796 p99=60083 ttft_first_turn_p50=29553 p95=57103 ttft_later_turns_p50=37621 p95=58543 tpot_ms_p50=19.3 p95=24.0
+== ollama-r32 engine=ollama url=http://127.0.0.1:11500 name=v7-qwen05 rate=32 duration=120 timeout=120 numctx=1536
+RESULT engine=ollama turns=4321 failed_sessions=1837 wall_s=316.2 gen_tok_s=632.3 gen_ratio=0.64 prompt_tokens_sent=4039672 ttft_ms_p50=66138 p95=116491 p99=119934 ttft_first_turn_p50=58050 p95=115797 ttft_later_turns_p50=89136 p95=117069 tpot_ms_p50=20.6 p95=26.7
+DONE

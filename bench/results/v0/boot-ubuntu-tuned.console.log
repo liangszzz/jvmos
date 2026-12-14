@@ -1,0 +1,10 @@
+c[?7l[2J[0mSeaBIOS (version 1.16.3-debian-1.16.3-2)
+
+
+iPXE (https://ipxe.org) 00:03.0 C000 PCI2.10 PnP PMM+3EFCAA70+3EF0AA70 C000
+Press Ctrl-B to configure iPXE (PCI 00:03.0)...                                                                               
+
+
+Booting from ROM..c[?7l[2J[    3.194465] jvmos-app[447]: [jvmos-agent] listening on 9100
+[    3.228120] jvmos-app[447]: JVMOS_APP_READY kernel_uptime=3.22s jvm_uptime=118ms
+[   63.865632] reboot: Power down

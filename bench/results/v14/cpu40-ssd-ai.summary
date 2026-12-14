@@ -1,0 +1,6 @@
+cpu40-ssd-ai: cgroup mean=1182 peak=1458 MiB  ai mean=415 peak=440 MiB  stall=0.0s
+[a]
+items: n=43132 err=0 p50=1 p95=3 p99=5 max=556 ms
+report: n=5358 err=0 p50=9 p95=16 p99=20 max=411 ms
+batch: n=20 err=16 p50=11080 p95=45079 p99=46734 max=46734 ms
+RESULT v12 users=40 turns=208 failed=0 ttft_first_p50=1293 p95=1614 ttft_returning_p50=393 p95=990 p99=1740 budget_final=86 rss_peak_mib=1114 turns=209 conversations=41 reused_tokens_per_turn=333 fed_tokens_per_turn=85.7 rewinds=0 idle_closed=0 ended_by_app=40 end_miss=1 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=188 swap_in=159 host_dropped=0 recomputed=0 host_peak_mib=40 gc_triggered=110 ma

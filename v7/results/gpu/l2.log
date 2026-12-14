@@ -1,0 +1,8 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...........................................................
+V7 test=l2 mode=STATIC ngl=99 model=qwen2.5-0.5b-instruct-fp16.gguf (1202 MiB) kv_bytes/token=12288 slots=16 slot_ctx=1536 cap_cells=24576 kv_alloc=288 MiB
+workload: sessions=47 turns=98 system_tokens=841 mean_user_tokens=56.4 mean_gen=68.6 abandoned=11 worst_case_session_tokens=1459
+RESULT l2 variant=view sessions=16 steps=256 tok_s=3360.5 logits_read_us_per_tok=49.7 heap_alloc_mib=0 jvm_gcs=0 jvm_gc_ms=0 share_of_step_pct=16.7
+RESULT l2 variant=copy sessions=16 steps=256 tok_s=2725.2 logits_read_us_per_tok=120.0 heap_alloc_mib=2374 jvm_gcs=11 jvm_gc_ms=18 share_of_step_pct=32.7
+RESULT l2 variant=view sessions=16 steps=256 tok_s=3531.1 logits_read_us_per_tok=41.2 heap_alloc_mib=0 jvm_gcs=0 jvm_gc_ms=0 share_of_step_pct=14.5
+RESULT l2 variant=copy sessions=16 steps=256 tok_s=2776.5 logits_read_us_per_tok=112.3 heap_alloc_mib=2374 jvm_gcs=12 jvm_gc_ms=13 share_of_step_pct=31.2

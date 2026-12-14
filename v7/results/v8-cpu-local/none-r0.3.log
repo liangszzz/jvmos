@@ -1,0 +1,11 @@
+ggml_cuda_init: failed to initialize CUDA: no CUDA-capable device is detected
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+.................................................
+V8 train=none ngl=0 model=qwen-v8-train.gguf lr=5.00000e-05 trainctx=256 chunk=4 duty=0.20 gpu_base=0 model=0 trainctx_alloc=0 MiB
+workload: sessions=134 turns=264 system_tokens=841 mean_user_tokens=58.7 mean_gen=70.6 abandoned=0 worst_case_session_tokens=1468
+llama_context: n_ctx_seq (12288) > n_ctx_train (8192) -- possible training context overflow
+prefix: 841 tokens computed once in 1429.0 ms (seq 0)
+RESULT mode=JVMOS turns=264 failed_sessions=0 wall_s=486.2 gen_tok_s=38.4 prefill_tokens=15486 ttft_ms_p50=197 p95=279 p99=327 ttft_first_turn_p50=194 p95=294 ttft_later_turns_p50=198 p95=269 queue_ms_p50=22 p95=55 tpot_ms_p50=52.3 p95=60.8 kv_alloc_mib=144 kv_used_mean_pct=10.6 kv_used_max_pct=18.8 max_resident_sessions=8 mean_resident=2.6 gc_triggered=0 swap_out=0 swap_in=0 swap_mib=0 preempt=0 restore_fail=0 freed_by_close=134 freed_by_gc=0 jvm_gcs=0 jvm_gc_ms=0 held_at_end_sessions=0 held_at_end_mib=0 held_after_3s_idle=0 sample_ns_per_tok=56283
+service answer at end:  For support, you should call 1-800-234-2345.
+fresh-KV answer at end: For support, you should call 1-800-234-2345.
+RESULT8 train=none rate=0.3 seqs_trained=0 job_start_s=-1.0 job_s=0.0 update_visible_after_s=NaN job_train_tok_s=0.0 train_busy_pct_of_job=0.0 loss_first=NaN loss_last=NaN during_job_turns=0 ttft_p50=NaN p95=NaN tpot_p50=NaN p95=NaN outside_turns=264 ttft_p50=197 p95=279 tpot_p50=52.3 p95=60.8 learned_at_s=never probes=0 knows_service_end=false knows_fresh_kv_end=false knows_after_redeploy=- save_ms=-1 reload_ms=-1 gpu_device_peak_mib=-1 gpu_base_mib=0 gpu_peak_mib=0 gpu_model_mib=0 gpu_trainctx_mib=0 gpu_trainer_process_mib=0 rss_peak_mib=2201 trainer_rss_peak_mib=-1 prefix_refreshed=false refresh_ms=0

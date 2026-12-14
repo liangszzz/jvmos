@@ -1,0 +1,9 @@
+mod-parallel-h2: cgroup mean=1901 peak=2259 MiB  stall=0.0s  cpu=580890ms
+[a]
+items: n=21678 err=0 p50=1 p95=3 p99=8 max=1297 ms
+report: n=2738 err=0 p50=10 p95=15 p99=28 max=808 ms
+batch: n=24 err=2 p50=26044 p95=44552 p99=47690 max=47690 ms
+[b]
+items: n=10871 err=0 p50=1 p95=4 p99=317 max=1795 ms
+report: n=8083 err=0 p50=10 p95=16 p99=695 max=3587 ms
+batch: n=23 err=0 p50=20804 p95=35208 p99=42750 max=42750 ms

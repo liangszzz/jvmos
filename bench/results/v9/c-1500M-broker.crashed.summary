@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "/data/jvmos/broker/broker.py", line 260, in <module>
+    main()
+  File "/data/jvmos/broker/broker.py", line 207, in main
+    admit(a, alive, out, now - t0)
+  File "/data/jvmos/broker/broker.py", line 248, in admit
+    agent(v["port"], f"ADMIT {limit} {a.admit_mode}", 2)
+  File "/data/jvmos/broker/broker.py", line 72, in agent
+    return s.makefile().readline().strip()
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 707, in readinto
+    return self._sock.recv_into(b)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+TimeoutError: timed out
+c-1500M-broker: rss mean=1479 peak=1706 MiB  cgroup mean=1392 peak=1622  stall=82.2s  qemu_cpu=259040ms  requests=12 wasted=2
+items: n=15769 err=5909 p50=1 p95=4209 p99=9090 max=53465 ms
+report: n=1960 err=778 p50=10 p95=3346 p99=8431 max=49007 ms
+batch: n=18 err=8 p50=11866 p95=27883 p99=27883 max=27883 ms

@@ -1,0 +1,25 @@
+# K1: one pod of the V10 node (profile ab); k1.sh fills in __NAME__ __XMX__ __LIMIT__ for
+# 3 x E8 service (v10a1-3, -Xmx700m) + 3 x report-heavy (v10b4-6, -Xmx500m). Image jvmos-sbapp:v10 unchanged.
+# Burstable QoS: small requests, a per-pod limit well above the heap, so the node-level limit (memory.high of
+# kubepods-burstable.slice, set by k1.sh) is what binds -- the over-committed node of V10.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: __NAME__
+  namespace: jvmos-bench
+  labels: {app: jvmos-bench}
+  annotations: {jvmos.io/agent-port: "9100"}
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: app
+    image: jvmos-sbapp:v10
+    imagePullPolicy: Never
+    env:
+    - name: JAVA_OPTS
+      value: >-
+        -XX:+UseG1GC -Xms16m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrent
+        -Xmx__XMX__ -javaagent:/app/jvmos-agent.jar=9100 -Dserver.port=8080
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: __LIMIT__}

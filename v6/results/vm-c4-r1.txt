@@ -1,0 +1,6 @@
+config=vm run=c4-r1 k=1 cpus=2-5 launch_to_first_response_ms=246
+idle_rss_mib=174
+conns=1 rps=10544 p50=94.6us p99=125.8us p999=221.9us max=3.3ms errors=0
+conns=8 rps=40785 p50=193.6us p99=345.2us p999=737.6us max=3.9ms errors=0
+conns=32 rps=89653 p50=347.9us p99=1123.6us p999=2751.8us max=8.7ms errors=0
+rss_after_load_mib=195

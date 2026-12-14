@@ -1,0 +1,6 @@
+config=lkl-ev run=k1-smoke k=1 cpus=2,3 launch_to_first_response_ms=239
+idle_rss_mib=80
+conns=1 rps=9695 p50=117.9us p99=143.6us p999=167.8us max=4.3ms errors=0
+conns=8 rps=13571 p50=691.2us p99=1498.8us p999=1618.1us max=8.7ms errors=0
+conns=32 rps=19151 p50=566.1us p99=5685.2us p999=6107.1us max=11.3ms errors=0
+rss_after_load_mib=311

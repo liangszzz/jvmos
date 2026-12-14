@@ -1,0 +1,6 @@
+config=lkl run=spin2000-c4-k4 k=4 cpus=2-5 launch_to_first_response_ms=1020
+idle_rss_mib=131
+conns=1 rps=14572 p50=66.6us p99=104.8us p999=137.5us max=3.8ms errors=0
+conns=8 rps=28572 p50=269.6us p99=532.8us p999=687.1us max=218.9ms errors=0
+conns=32 rps=29012 p50=1053.5us p99=2211.4us p999=2921.4us max=7.2ms errors=0
+rss_after_load_mib=356

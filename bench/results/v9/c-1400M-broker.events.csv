@@ -1,0 +1,25 @@
+t_s,event,vm,total_rss_mib,signal,gc_ms,freed_used_mib,uncommitted_mib,pause_ms
+0.0,admit,vm1,,635,0,0,,
+0.0,admit,vm2,,635,0,0,,
+0.0,admit,vm3,,635,0,0,,
+9.1,admit,vm3,,511,1,1,,
+10.1,reclaim-wasted,vm1,1114,1022,57,16,2,4
+13.2,reclaim,vm3,1277,1185,70,301,284,4
+13.2,admit,vm3,,213,0,0,,
+15.3,admit,vm1,,472,1,1,,
+20.3,reclaim,vm1,1300,1208,66,255,260,3
+28.5,reclaim,vm1,1230,1138,67,240,231,4
+28.5,admit,vm1,,261,0,0,,
+29.0,admit,vm2,,465,1,1,,
+33.1,reclaim-wasted,vm2,1398,1306,69,2,-10,5
+33.1,admit,vm2,,91,0,0,,
+40.2,admit,vm1,,458,1,1,,
+48.3,reclaim,vm1,1250,1157,72,221,220,5
+48.8,admit,vm3,,428,1,2,,
+70.4,error,vm1,1562,1472,,,timed out
+70.4,reclaim-wasted,vm1,1562,1472,-1,-1,-1,-1
+201.5,reclaim-wasted,vm2,1204,1113,63,7,0,6
+201.5,admit,vm1,,279,0,0,,
+205.1,reclaim,vm3,1409,1319,76,300,306,5
+205.1,admit,vm3,,73,0,0,,
+209.7,reclaim-wasted,vm2,1152,1062,70,8,0,4

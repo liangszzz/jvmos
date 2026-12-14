@@ -1,0 +1,6 @@
+elastic-cheap: cgroup mean=1693 peak=2225 MiB  stall=0.0s  db mean=111/s p95=130/s  hit=0.753  cache mean=192 MiB/svc
+[a]
+items: n=43132 err=0 p50=0 p95=1 p99=2 max=235 ms
+report: n=5358 err=0 p50=8 p95=13 p99=16 max=293 ms
+batch: n=36 err=0 p50=7046 p95=13789 p99=16791 max=16791 ms
+product: n=162351 err=0 p50=0 p95=6 p99=8 max=433 ms
