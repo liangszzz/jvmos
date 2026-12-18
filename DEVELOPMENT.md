@@ -14,6 +14,10 @@ Outside the checkout, on each node:
 - `/data/jdk/current`: the JDK that `env.sh` uses (a symlink on the WSL node).
 - `/data/src`: llama.cpp builds.
 
+Build outputs inside the checkout are ignored by git and rebuilt on each node after a fresh clone:
+- `lib/caffeine-3.3.1.jar`: copied from the workstation's Maven repository (`~/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.3.1/`).
+- `out/v12`, `out/v13`: `bash bench/v12/build.sh`, `bash bench/v13/build.sh` (needed by `bench/v15/v15.sh` and later).
+
 ## The loop
 1. Change code on the workstation, commit, `git push`.
 2. `./sync-nodes.sh` (Git Bash): checks that the workstation is clean and equal to `origin/main`, then fast-forwards
