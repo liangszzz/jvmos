@@ -1,5 +1,9 @@
 # V19b: the static baseline V19 lacked (AI host tier sized)
 
+> **Follow-up (V19c):** a static setting with a 320 MiB AI bound beats `kv-cheap` on the AI tail (1.39 vs 9.30 s)
+> with batches and hit ratio matched. Finding 1 holds only against a static split of the same size; it is not
+> evidence for elasticity. See `bench/results/v19c/README.md`.
+
 In V19 the elastic cells gave the AI the memory the caches left (139–141 MiB host KV, AI p95 6.8–10.3 s). Every static
 cell had capped the AI host tier at 128 MiB (p95 39–44 s), so the AI gain could just mean 128 MiB was a poor static
 choice. V19b gives the static cells more AI memory, at and above the elastic cells' mean split.

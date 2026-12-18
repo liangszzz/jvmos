@@ -79,8 +79,8 @@ helm install jvmos-nodeagent product/k8s/helm/jvmos-nodeagent -n jvmos-system --
 Image: `product/k8s/image/Dockerfile` (one Python file, standard library only). The agent needs `hostPID` and a
 read-only mount of the host cgroup tree; it changes no cgroup setting and acts only through the JVMs' agents. The
 node limit it works under is `memory.high` of the pods' QoS slice (`cgroup` in `values.yaml`).
-Elastic memory is managed when `policy.kvBudget` is `cheap` (take only what each unit reports as cheap: recommended,
-V15-V17) or `services` (take what heavy work needs, cheapest unit first). `policy.priceUnit` stays `rate`.
+Elastic memory is managed when `policy.kvBudget` is `cheap` (take only what each unit reports as cheap: the better of
+the two, V15-V17; see Limits) or `services` (take what heavy work needs, cheapest unit first). `policy.priceUnit` stays `rate`.
 
 ## Build
 
@@ -91,6 +91,9 @@ mvn -f product/pom.xml verify       # all modules, starter tests; -Pboot-jar for
 
 ## Limits of 0.2
 - `kvBudget: services` was worse than no jvmos with a small static cache (V18): do not use it.
+- `kvBudget: cheap` has not beaten a tuned static setting (V18, V19c). Where memory is not short it still trims an
+  AI runtime's KV, which costs recomputes (V19c: AI p95 9.3 s vs 1.4 s with a generous static bound). The measured
+  default is admission with sized caches and a generous AI bound.
 - Single node tested (k3s, Docker runtime); JDK 25; G1 (the reclaim path uses `-XX:+ExplicitGCInvokesConcurrent`).
 - In-flight allocation (`HELD`) is measured per platform thread; work on virtual threads counts as 0.
 - The control channel is plain TCP on the pod network, without authentication: restrict it with a NetworkPolicy

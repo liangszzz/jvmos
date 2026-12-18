@@ -29,7 +29,7 @@ All experiments run on one node under a cgroup memory limit, each cell 3–5 tim
 | **Admission keeps the node safe** | Without jvmos, a static 300 MiB cache lost 6 of 40 batches on average (heap OOM) and once stalled the node for 1 956 s. With jvmos admission, the same settings run every batch, or fail cleanly with 0 stall | V18 |
 | **Elastic caches vs a tuned static size** | Under a load whose right size does not change, elastic caches only save the tuning: hit ratio 0.771 vs 0.791 for the best static size | V18 |
 | **Elastic memory vs the same split, fixed** | With an AI runtime whose KV demand grows during the run, the elastic budget beats a static setting with its own mean split: AI p95 9.0 vs 40.2 s, batches 47.4 vs 45.0, hit ratio 0.761 vs 0.757 | V19b |
-| Open | A static setting with a much larger AI bound may match it; this is being tested (V19c) | — |
+| **Elastic memory vs a generous static AI bound** | The static setting wins: AI p95 1.39 vs 9.30 s, hit ratio 0.761 vs 0.747, batches 45.0 vs 46.6. The V19b win came from a static AI bound set too low. Memory was never short, and the elastic budget still trimmed the AI (~35 recomputes per run). No measured load yet shows elastic memory beating a tuned static setting | V19c |
 | **KV SSD tier** | Returning-turn TTFT p50 75 s → 0.73 s, batches unchanged, on CPU with 80 users | V14 |
 | **"Services first" pricing** | Worse than no jvmos with a small cache (0.559 vs 0.643). Do not use it | V18 |
 
