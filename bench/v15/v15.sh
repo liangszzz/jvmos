@@ -39,19 +39,25 @@ CMB=${CACHEMB:-400}
 taskset -c 6-7 $JAVA_HOME/bin/java -Xmx256m -cp $O13/classes V13Db port=$DBPORT threads=${DBTHREADS:-4} ms=${DBMS:-5} \
   log=$RES/$TAG.db.csv > $RES/$TAG.db.log 2>&1 &
 DBPID=$!
-G1="-XX:+UseG1GC -Xms16m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrent"
+# GC for the services and the AI (GC=g1 default, as in every run up to V19c; GC=zgc for V20). ZGC gives heap back
+# by uncommitting regions idle for ZUncommitDelay (default 300 s, far too slow for a 600 s run).
+case ${GC:-g1} in
+  g1)  GCF="-XX:+UseG1GC -Xms16m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrent";;
+  zgc) GCF="-XX:+UseZGC -Xms16m -XX:+ZUncommit -XX:ZUncommitDelay=${ZDELAY:-5}";;
+  *) echo "GC must be g1 or zgc" >&2; exit 2;;
+esac
 for i in 1 2 3; do
   AP=$((18100+i)) GP=$((19100+i))
   sudo systemd-run --quiet --slice=$SLICE --unit=v15svc$i --uid=$(id -u) --gid=$(id -g) \
     -p StandardOutput=file:$RES/$TAG.svc$i.log -p StandardError=file:$RES/$TAG.svc$i.err \
-    taskset -c 8-13 $JAVA_HOME/bin/java $G1 -Xmx${XMX:-900m} -javaagent:$O13/jvmos-agent.jar=$GP \
+    taskset -c 8-13 $JAVA_HOME/bin/java $GCF -Xmx${XMX:-900m} -javaagent:$O13/jvmos-agent.jar=$GP \
     -Xlog:disable -Xlog:all=warning:stderr -cp $O13/classes:$CAF V13Svc port=$AP db=$DBPORT cache=$MODE cachemb=$CMB \
     warmmb=$CMB delta=${DELTA:-0.05} keys=${KEYS:-200000} out=$RES/$TAG.svc$i
 done
 # the AI service: its own child cgroup in the slice (its memory is read apart)
 sudo mkdir -p $AICG
 SSDARGS=""; [ -n "${SSD:-}" ] && { rm -rf $SSD; mkdir -p $SSD; SSDARGS="ssd=$SSD ssdmb=${SSDMB:-8192} ssddirect=${SSDDIRECT:-1}"; }
-MALLOC_MMAP_THRESHOLD_=65536 sh -c "echo \$\$ | sudo tee $AICG/cgroup.procs >/dev/null; exec taskset -c 0-5 $JAVA_HOME/bin/java -Xmx512m $G1 \
+MALLOC_MMAP_THRESHOLD_=65536 sh -c "echo \$\$ | sudo tee $AICG/cgroup.procs >/dev/null; exec taskset -c 0-5 $JAVA_HOME/bin/java -Xmx512m $GCF \
   -javaagent:$O12/jvmos-agent.jar=$AIPORT --enable-native-access=ALL-UNNAMED -cp $O12/classes:$O12/jvmos-agent.jar V12App \
   lib=$LIB model=$MODEL ngl=${NGL:-0} evict=return users=${AIUSERS:-40} duration=$DUR \
   ramp=120 thinkmin=${THINKMIN:-30} thinkmax=${THINKMAX:-90} threads=${AITHREADS:-6} slots=8 slotctx=1024 maxtokens=32 ctxwords=220 qmin=15 qspan=15 hostbudget=${HOSTMB:-8192} $SSDARGS \
