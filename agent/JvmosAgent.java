@@ -18,8 +18,12 @@ import java.nio.charset.StandardCharsets;
  *               (inflight/idle_ms come from JvmosHints: is the application doing work right now?)
  *   DCMD op [args..] -> any jcmd diagnostic command via the DiagnosticCommand MBean, multi-line
  *               reply, e.g. "DCMD vmNativeMemory summary scale=KB" (= jcmd VM.native_memory summary)
- *   RECLAIM  -> collect now and hand free heap back to the OS (G1: full GC shrinks the heap per
- *               Min/MaxHeapFreeRatio; ZGC: a cycle, then uncommit after ZUncommitDelay)
+ *   RECLAIM  -> collect now and hand free heap back to the OS. G1: the cycle shrinks the heap per
+ *               Min/MaxHeapFreeRatio. ZGC (V20b): a cycle alone hands back nothing, because ZGC lets the heap
+ *               grow to SoftMaxHeapSize before it collects and uncommits only pages idle for ZUncommitDelay. So
+ *               RECLAIM also lowers SoftMaxHeapSize to the live set + 25 %, waits up to jvmos.zgc.waitMs
+ *               (1500) for the uncommit, and from then on raises the soft max again as the live set grows
+ *               (never above its configured value).
  *
  * This is the prototype of the design's REGIONS_FREE / RECLAIM_REQUEST messages: the host asks
  * when it wants memory, instead of the JVM collecting on a timer.
@@ -101,6 +105,61 @@ public final class JvmosAgent {
         return sb.toString().trim();
     }
 
+    // ---- ZGC (V20b) ----
+    private static final boolean ZGC = ManagementFactory.getGarbageCollectorMXBeans().stream()
+            .anyMatch(b -> b.getName().startsWith("ZGC"));
+    private static volatile long zSoftConfigured = -1, zSoft = -1;   // bytes; -1 until the first RECLAIM
+
+    private static com.sun.management.HotSpotDiagnosticMXBean hotspot() {
+        return ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
+    }
+
+    private static long zSoftTarget(long live) {
+        return Math.min(zSoftConfigured, Math.max(64L << 20, live + live / 4 + (16L << 20)));
+    }
+
+    private static synchronized void setZSoft(long bytes) {
+        bytes = Math.min(zSoftConfigured, bytes) & ~((1L << 20) - 1);
+        if (bytes == zSoft) return;
+        hotspot().setVMOption("SoftMaxHeapSize", Long.toString(bytes));
+        zSoft = bytes;
+    }
+
+    /** first RECLAIM on ZGC: remember the configured soft max, start the follower that raises it with the live set */
+    private static synchronized void zgcInit() {
+        if (zSoftConfigured >= 0) return;
+        zSoftConfigured = Long.parseLong(hotspot().getVMOption("SoftMaxHeapSize").getValue());
+        zSoft = zSoftConfigured;
+        Thread t = new Thread(() -> {
+            for (;;) {
+                try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                long live = liveAfterLastGc();
+                if (zSoft < zSoftConfigured && live + live / 8 > zSoft) setZSoft(zSoftTarget(live));
+            }
+        }, "jvmos-zgc-soft");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static String zgcReclaim() {
+        zgcInit();
+        MemoryUsage before = heap();
+        long p0 = gcMillis(), t0 = System.nanoTime();
+        System.gc();                                    // a full ZGC cycle; returns when it is done
+        long gcMs = (System.nanoTime() - t0) / 1_000_000, pause = gcMillis() - p0;
+        long live = heap().getUsed();
+        setZSoft(zSoftTarget(live));
+        long wait = Long.getLong("jvmos.zgc.waitMs", 1500), end = System.nanoTime() + wait * 1_000_000;
+        while (heap().getCommitted() > zSoft + (32L << 20) && System.nanoTime() < end) {
+            try { Thread.sleep(100); } catch (InterruptedException e) { break; }
+        }
+        MemoryUsage after = heap();
+        return "ok gc_ms=" + gcMs + " pause_ms=" + pause
+                + " used_mib=" + (before.getUsed() >> 20) + "->" + (after.getUsed() >> 20)
+                + " committed_mib=" + (before.getCommitted() >> 20) + "->" + (after.getCommitted() >> 20)
+                + " soft_max_mib=" + (zSoft >> 20) + " wait_ms=" + ((System.nanoTime() - t0) / 1_000_000 - gcMs);
+    }
+
     private static long gcMillis() {   // total GC pause time over all collectors (G1: young, old, remark/cleanup)
         long t = 0;
         for (var b : ManagementFactory.getGarbageCollectorMXBeans()) t += Math.max(0, b.getCollectionTime());
@@ -130,9 +189,11 @@ public final class JvmosAgent {
                         + " live_after_gc_mib=" + (liveAfterLastGc() >> 20)
                         + " inflight=" + JvmosHints.inflight() + " idle_ms=" + JvmosHints.idleMillis()
                         + " inflight_alloc_mib=" + (JvmosHints.inflightAllocBytes() >> 20) + " " + JvmosHints.admitStat()
-                        + (JvmosHints.budgetStat().isEmpty() ? "" : " " + JvmosHints.budgetStat());
+                        + (JvmosHints.budgetStat().isEmpty() ? "" : " " + JvmosHints.budgetStat())
+                        + (zSoft >= 0 ? " soft_max_mib=" + (zSoft >> 20) : "");
             }
             case "RECLAIM": {
+                if (ZGC) return zgcReclaim();
                 // with -XX:+ExplicitGCInvokesConcurrent (E9) System.gc() starts a G1 concurrent cycle and
                 // waits for it; G1 resizes the heap at Remark. gc_ms is then wall time, pause_ms the STW part.
                 MemoryUsage before = heap();
