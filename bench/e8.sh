@@ -7,7 +7,7 @@
 # Records: per-request latency (LoadGen, open loop, same schedule for every policy), total QEMU RSS,
 # cgroup memory.current and stall time, QEMU CPU, broker events.
 set -uo pipefail
-JVMOS=${JVMOS:-/data/jvmos}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 POLICY=$1 DUR=${2:-180}
 RES=${RES:-$JVMOS/bench/results/e8}; mkdir -p "$RES"
 TAG=${TAG:-$POLICY}

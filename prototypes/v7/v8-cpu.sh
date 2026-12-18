@@ -9,7 +9,7 @@ set -uo pipefail
 cd "$(dirname "$0")"
 WHERE=${1:-server}; RATE=${RATE:-0.3}; DUR=${DUR:-480}; JOBSEQS=${JOBSEQS:-32}
 if [ "$WHERE" = server ]; then
-  . /data/jvmos/env.sh; R=results/v8-cpu; LIB=/data/src/llama.cpp-b13043/build-cpu/bin; M=$PWD/models/qwen-v8-train.gguf; S=$PWD/models/v8-published.gguf
+  . $(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)/env.sh; R=results/v8-cpu; LIB=/data/src/llama.cpp-b13043/build-cpu/bin; M=$PWD/models/qwen-v8-train.gguf; S=$PWD/models/v8-published.gguf
   J() { taskset -c ${CPUS:-0-7} java "$@"; }
 else
   R=results/v8-cpu-local; LIB=$(cygpath -w $PWD/deps/bin-cuda); M=$(cygpath -w $PWD/deps/models/qwen-v8-train.gguf); S=$(cygpath -w $PWD/deps/models/v8-published.gguf)

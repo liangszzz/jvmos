@@ -8,7 +8,7 @@
 # Also reports QEMU CPU time (utime+stime) from app ready to the end: the cost of each policy.
 # Samples every 0.5 s: QEMU RSS on the host + JVM heap and guest MemFree (from /stat).
 set -uo pipefail
-JVMOS=${JVMOS:-/data/jvmos}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 NAME=$1 REPORT=$2 JOPTS=$3 DUR=${4:-60}
 PORT=18081 MPORT=19101 LOADMB=${LOADMB:-400} RECLAIM_AT=${RECLAIM_AT:-}
 RES=$JVMOS/bench/results/mem; mkdir -p "$RES"

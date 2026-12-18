@@ -10,7 +10,7 @@
 # K3b: the load goes through one Service per pod (e2e1..3), so the recreated pod gets its traffic back
 #   (K2 / K3 kept the old pod IP: every error was on the deleted pod).
 set -uo pipefail
-JVMOS=/data/jvmos; P=$JVMOS/product; . $JVMOS/env.sh; export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); P=$JVMOS/product; . $JVMOS/env.sh; export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 MEMHIGH=${1:-2000M}; DUR=${2:-120}; VER=${VER:-0.2.1}; RES=$JVMOS/bench/results/${RESNAME:-k3b}; mkdir -p $RES; rm -f $RES/*
 SLICE=kubepods-burstable.slice; CG=/sys/fs/cgroup/kubepods.slice/$SLICE
 

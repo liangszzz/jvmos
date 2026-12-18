@@ -5,7 +5,7 @@ cache — sessions are Java objects that reference KV blocks, a shared prefix is
 sessions, memory pressure triggers the GC, and idle sessions can move to host memory — how do **KV/VRAM
 utilisation, concurrent sessions and time to first token (TTFT)** compare with how Java calls local models today?
 
-## What was built (`v7/`)
+## What was built (`prototypes/v7/`)
 - `src/Llama.java` — FFM bindings to llama.cpp (tag **b13043**, same source on both machines); no JNI.
   `native/v7shim.c` (≈60 lines) only wraps the two constructors whose parameter structs are passed by value.
 - `src/Engine.java` — continuous-batching engine on one llama.cpp context (chunked prefill ≤ 512 tokens/step,

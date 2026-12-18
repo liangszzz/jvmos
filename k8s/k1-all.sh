@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # K1: calibration, then V10's policies at a moderate and a tight node limit, on k8s with the DaemonSet node agent.
 set -uo pipefail
-cd /data/jvmos; R=bench/results/k1; rm -f $R/DONE $R/smoke*
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."; R=bench/results/k1; rm -f $R/DONE $R/smoke*
 TAG=cal k8s/k1.sh none 180 > $R/cal.summary 2>&1
 read MEAN PEAK < <(python3 -c "
 import csv; c=[int(r['cg_current_mib']) for r in csv.DictReader(open('$R/cal.csv'))][20:]

@@ -14,11 +14,11 @@
 #   SVC      docker (server, as V11) | proc (services as plain JVMs in the slice: WSL, no Docker engine there)
 #   LIB      llama.cpp lib dir      MODEL  gguf      DROPCACHE=1  drop the page cache once the AI is loaded (GPU)
 set -uo pipefail
-JVMOS=/data/jvmos; . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
 RES=$JVMOS/bench/results/${RESDIR:-v12}; mkdir -p $RES
 SLICE=jvmosv12.slice; CG=/sys/fs/cgroup/$SLICE; AICG=$CG/v12ai
 AIPORT=19300; SVC=${SVC:-docker}; O=$JVMOS/out/v12
-LIB=${LIB:-/data/src/llama.cpp-b13043/build-cpu/bin}; MODEL=${MODEL:-$JVMOS/v7/models/qwen2.5-0.5b-instruct-q8_0.gguf}
+LIB=${LIB:-/data/src/llama.cpp-b13043/build-cpu/bin}; MODEL=${MODEL:-$JVMOS/prototypes/v7/models/qwen2.5-0.5b-instruct-q8_0.gguf}
 cleanup() {
   docker rm -f $(docker ps -aq --filter label=jvmos.v12) >/dev/null 2>&1
   for i in 1 2 3; do sudo systemctl stop v12svc$i >/dev/null 2>&1; sudo systemctl reset-failed v12svc$i >/dev/null 2>&1; done

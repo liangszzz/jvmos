@@ -3,7 +3,7 @@
 # The 7B model is ~10x slower than V7's 0.5B on this CPU (841-token prefix: 32 s; TPOT ~330 ms), so: capacity up to
 # 200 sessions, load at 0.03 / 0.06 sessions/s for 600 s, no L2 / leak runs (V7: no difference on CPU / no pressure).
 set -uo pipefail
-V7=/data/jvmos/v7; R=$V7/results/cpu-7b; mkdir -p $R; cd $V7
+V7=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd); R=$V7/results/cpu-7b; mkdir -p $R; cd $V7
 export MODEL=$V7/models/qwen2.5-7b-instruct-q4_k_m.gguf
 run() { local name=$1; shift; echo "== $name $*"; ./run-server.sh "$@" out=$R/$name > $R/$name.log 2>&1; grep RESULT $R/$name.log | cut -c1-300; }
 run swapcheck test=swapcheck slots=8 rate=5 duration=5 checks=3

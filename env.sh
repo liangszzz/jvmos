@@ -1,5 +1,5 @@
-# usage: . /data/jvmos/env.sh
-export JVMOS=/data/jvmos
-export JAVA_HOME=/data/jdk/current
+# usage: . env.sh   (from any directory; JVMOS is the checkout this file is in)
+export JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+export JAVA_HOME=${JVMOS_JDK:-/data/jdk/current}
 export PATH=$JAVA_HOME/bin:$PATH
-export KBUILD_OUTPUT=/data/jvmos/out/kernel
+export KBUILD_OUTPUT=$JVMOS/out/kernel

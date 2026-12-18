@@ -48,7 +48,7 @@ configuration uses loopback, not a TAP. The one slow form B start (1.2 s) was no
 
 ## V6b: LKL sharded per core (`K` kernels in one JVM)
 
-Each shard is a separate copy of liblkl.so loaded into the same JVM. It has its own kernel, its own TAP (lkltap{i}), and its own address (10.99.i.2). The client shards connections by address. Script: `v6/shard-matrix.sh`, 2 runs per config:
+Each shard is a separate copy of liblkl.so loaded into the same JVM. It has its own kernel, its own TAP (lkltap{i}), and its own address (10.99.i.2). The client shards connections by address. Script: `prototypes/v6/shard-matrix.sh`, 2 runs per config:
 
 | config | server CPUs | 1 conn | 8 conns | 32 conns | idle RSS | start |
 |---|---|---|---|---|---|---|

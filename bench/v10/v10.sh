@@ -5,7 +5,7 @@
 # Containers run under jvmosv10.slice (docker --cgroup-parent, systemd driver); the slice gets MemoryHigh as a
 # runtime-only property (gone at reboot). No swap for the slice (MemorySwapMax=0).
 set -uo pipefail
-JVMOS=/data/jvmos; . $JVMOS/env.sh; POLICY=$1 DUR=${2:-180}; PROFILE=${PROFILE:-ab}; TAG=${TAG:-$POLICY}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); . $JVMOS/env.sh; POLICY=$1 DUR=${2:-180}; PROFILE=${PROFILE:-ab}; TAG=${TAG:-$POLICY}
 RES=$JVMOS/bench/results/v10; mkdir -p $RES
 SLICE=jvmosv10.slice; CG=/sys/fs/cgroup/$SLICE
 cleanup() { docker rm -f $(docker ps -aq --filter label=jvmos.v10) >/dev/null 2>&1; [ -d $CG ] && sudo systemctl set-property --runtime $SLICE MemoryHigh=infinity >/dev/null 2>&1; }

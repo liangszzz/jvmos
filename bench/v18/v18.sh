@@ -9,7 +9,7 @@
 #   B 120-240 s: product 40/s, a batch every 10 s. Limit 3040M (V15 calibration, as V15b/V17).
 # Usage: bench/v18/v18.sh   Env: REPS (5)  CELLS  LIMIT (3040)
 set -uo pipefail
-J=/data/jvmos; REPS=${REPS:-5}; OUT=$J/bench/results/v18/cpu; L=${LIMIT:-3040}
+J=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); REPS=${REPS:-5}; OUT=$J/bench/results/v18/cpu; L=${LIMIT:-3040}
 C=${CELLS:-"static100 static200 static300 adm200 adm250 adm300 kv-cheap kv-svc"}
 export B_START=120 B_END=240 BATCH_GAP=60 BATCH_GAP_B=10 PRODUCT_RPS=150 PRODUCT_RPS_B=40
 mkdir -p $OUT; rm -f $OUT/DONE

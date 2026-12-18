@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # V11 matrix: calibrate (no limit), then tight limit = mean + 100 MiB; none / fixed / kv / nohost, fixed and kv twice.
 set -uo pipefail
-cd /data/jvmos; R=bench/results/v11; mkdir -p $R; rm -f $R/DONE
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."; R=bench/results/v11; mkdir -p $R; rm -f $R/DONE
 export USERS=${USERS:-80}
 TAG=cal bench/v11/v11.sh none 360 > $R/cal.summary 2>&1
 read MEAN PEAK < <(python3 -c "

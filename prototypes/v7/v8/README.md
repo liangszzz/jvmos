@@ -5,7 +5,7 @@ weights, one device memory budget, a broker that decides who runs — how do **G
 inference latency** compare with the usual separate deployment, where a training service has its own copy of the model
 and publishes new weights to the serving process?
 
-## What was built (in `v7/`, reusing the V7 engine)
+## What was built (in `prototypes/v7/`, reusing the V7 engine)
 - **Training through the same FFM binding** (`src/Llama.java` `Trainer`, `native/v7shim.c`): a second llama.cpp context
   on the *same* `llama_model` (`v7_new_train_context`: n_ctx = n_batch = n_ubatch = 256, F32 KV, no flash attention),
   `llama_opt_init` + `llama_opt_epoch` (AdamW, lr 5e-5, no weight decay). Weights are loaded writable (no mmap), so an

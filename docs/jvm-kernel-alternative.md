@@ -190,4 +190,4 @@ Hypervisor
 | LKL、NetBSD rump kernel | 内核组件编译为库 | 可用但小众 | 形态 B 的关键技术 |
 | Metropolis（OpenJDK 历史提案） | 静态编译 Java 替换 HotSpot C++ 部分 | 历史提案 | 形态 C 的参考 |
 
-实验记录：`v5/README.md`、`v6/README.md`（V6、V6b、V6c）、`bench/README.md`（平台）、`bench/results/v0/README.md`（V0）。
+实验记录：`prototypes/v5/README.md`、`prototypes/v6/README.md`（V6、V6b、V6c）、`bench/README.md`（平台）、`bench/results/v0/README.md`（V0）。

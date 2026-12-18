@@ -2,7 +2,7 @@
 # V7 CPU matrix on 192.168.0.13 (Ryzen 7 2700X, engine pinned to CPUs 0-7, 8 threads, Qwen2.5-0.5B-Instruct Q8_0).
 # KV budget: 8 slots x 1536 cells = 12288 cells = 144 MiB in every mode.
 set -uo pipefail
-V7=/data/jvmos/v7; R=$V7/results/cpu; mkdir -p $R; cd $V7
+V7=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd); R=$V7/results/cpu; mkdir -p $R; cd $V7
 run() { local name=$1; shift; echo "== $name $*"; ./run-server.sh "$@" out=$R/$name > $R/$name.log 2>&1; grep RESULT $R/$name.log; }
 run swapcheck test=swapcheck slots=8 rate=5 duration=5 checks=5
 run l2 test=l2 sessions=8 steps=128

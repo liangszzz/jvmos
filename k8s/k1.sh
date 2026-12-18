@@ -8,7 +8,7 @@
 #     property (the slice is a systemd unit; kubelet's periodic QoS update would otherwise reset a raw write);
 #   - the broker runs in a DaemonSet pod and finds the pods through the API server (--discover-k8s).
 set -uo pipefail
-JVMOS=/data/jvmos; . $JVMOS/env.sh; POLICY=$1 DUR=${2:-180}; TAG=${TAG:-$POLICY}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd); . $JVMOS/env.sh; POLICY=$1 DUR=${2:-180}; TAG=${TAG:-$POLICY}
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 K=$JVMOS/k8s; RES=$JVMOS/bench/results/k1; mkdir -p $RES
 SLICE=kubepods-burstable.slice; CG=/sys/fs/cgroup/kubepods.slice/$SLICE

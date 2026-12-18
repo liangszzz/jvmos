@@ -8,9 +8,9 @@
 #   kv-ai-return     take only what the AI reports as cheap (--kv-prio ai)
 #   nohost           the AI keeps no host tier
 # Env: PFX (result prefix, gpu), MODEL (gguf; default 0.5B), USERS (80), CELLS (cells to run after calibration).
-# Busy GPU: PFX=gpu7b USERS=120 THINKMIN=20 THINKMAX=60 MODEL=/data/jvmos/v7/models/qwen2.5-7b-instruct-q4_k_m.gguf
+# Busy GPU: PFX=gpu7b USERS=120 THINKMIN=20 THINKMAX=60 MODEL=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)/prototypes/v7/models/qwen2.5-7b-instruct-q4_k_m.gguf
 set -uo pipefail
-cd /data/jvmos; R=bench/results/v12; mkdir -p $R; P=${PFX:-gpu}; rm -f $R/DONE-$P
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."; R=bench/results/v12; mkdir -p $R; P=${PFX:-gpu}; rm -f $R/DONE-$P
 export SVC=proc DROPCACHE=1 NGL=99 LIB=/data/src/llama.cpp-b13043/build-cuda/bin AITHREADS=4 USERS=${USERS:-80} THINKMIN=${THINKMIN:-30} THINKMAX=${THINKMAX:-90}
 run() { local tag=$1 p=$2; shift 2; env "$@" TAG=$tag bench/v12/v12.sh $p 360 > $R/$tag.summary 2>&1; }
 [ -n "${MODEL:-}" ] && export MODEL

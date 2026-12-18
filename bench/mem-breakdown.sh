@@ -4,7 +4,7 @@
 # Usage: bench/mem-breakdown.sh NAME JOPTS     (NMT and the agent are added automatically)
 #   KARGS=... passes extra guest kernel args (e.g. page_reporting.page_reporting_order=0)
 set -uo pipefail
-JVMOS=${JVMOS:-/data/jvmos}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 NAME=$1 JOPTS="$2,-XX:NativeMemoryTracking=summary,-javaagent:/app/jvmos-agent.jar"
 PORT=18082 MPORT=19102 SETTLE=${SETTLE:-20}
 DIR=$JVMOS/bench/results/breakdown/$NAME; rm -rf "$DIR"; mkdir -p "$DIR"

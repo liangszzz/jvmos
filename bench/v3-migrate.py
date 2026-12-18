@@ -12,7 +12,7 @@ Usage: v3-migrate.py TAG [--traffic S] [--at S] [--batch MB] [--pre reclaim|recl
 Output: one CSV line appended to results/v3/summary.csv + per-run log."""
 import argparse, json, os, socket, subprocess, sys, time
 
-J = "/data/jvmos"
+J = str(__import__("pathlib").Path(__file__).resolve().parents[1])
 RES = f"{J}/bench/results/v3"
 os.makedirs(RES, exist_ok=True)
 PORT, MPORT, DPORT, DMPORT, MIGPORT = 18099, 19199, 28099, 29199, 4444

@@ -6,7 +6,7 @@
 #   elastic-take     elastic, --kv-prio services: the node takes cache memory as needed
 #   elastic-cheap    elastic, --kv-prio cheap: the node takes only the cold tail (miss ratio +5 points at most)
 set -uo pipefail
-cd /data/jvmos; R=bench/results/v13; mkdir -p $R; rm -f $R/DONE
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."; R=bench/results/v13; mkdir -p $R; rm -f $R/DONE
 run() { local tag=$1 p=$2; shift 2; env "$@" TAG=$tag bench/v13/v13.sh $p 360 > $R/$tag.summary 2>&1; }
 run cal none
 read MEAN PEAK < <(python3 -c "

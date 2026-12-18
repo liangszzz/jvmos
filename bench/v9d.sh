@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # V9b: containers at 1500M / 1400M with container-safe admission (factor 1.4, serial, stall guard 10 s)
 set -uo pipefail
-cd /data/jvmos; export RES=/data/jvmos/bench/results/v9; rm -f $RES/DONE4
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."; export RES=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)/bench/results/v9; rm -f $RES/DONE4
 for L in 1500M:500 1400M:400; do M=${L%:*} H=${L#*:}
   for k in 1 2; do
   EXTRA_JOPTS=-XX:+ExplicitGCInvokesConcurrent BROKER_SIGNAL="--headroom $H" \

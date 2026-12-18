@@ -722,7 +722,7 @@ Spring AI ChatModel（~60 行）      LangChain4j StreamingChatModel（~60 行�
 
 ## 附录 E：原型实验记录
 
-代码与原始数据位于原型仓库 `jvmos/`（`bench/results/` 与 `v7/results/` 下各实验 README 与原始数据）。宿主：Ryzen 7 2700X、KVM、RTX 4070 Ti；客户机：Linux 6.18 LTS 裁剪内核、JDK 25、QEMU 8.2 microvm。v3 中的结论编号（5.6 #1–17、8.6–8.8）与本版对应关系：5.6 → 6.3，8.6–8.8 → 7.6。
+代码与原始数据位于原型仓库 `jvmos/`（`bench/results/` 与 `prototypes/v7/results/` 下各实验 README 与原始数据）。宿主：Ryzen 7 2700X、KVM、RTX 4070 Ti；客户机：Linux 6.18 LTS 裁剪内核、JDK 25、QEMU 8.2 microvm。v3 中的结论编号（5.6 #1–17、8.6–8.8）与本版对应关系：5.6 → 6.3，8.6–8.8 → 7.6。
 
 | 实验 | 内容 | 关键数据 | 记录 |
 | --- | --- | --- | --- |
@@ -743,14 +743,14 @@ Spring AI ChatModel（~60 行）      LangChain4j StreamingChatModel（~60 行�
 | E13 | virtio-pmem + EROFS DAX | 底线 −230 MiB；负载下无收益；已移除 | `bench/results/e13/README.md` |
 | V3 | 热迁移 | 2.2–3.3 s、停机 14–34 ms；批任务中 ×2.1–2.7 | `bench/results/v3/README.md` |
 | V4 | CPU 超卖 1:1–6:1 | GC 停顿 ×2、请求 p99 +2 ms | `bench/results/v4/README.md` |
-| V5、V6 | 形态 B | 见备份案 | `v5/README.md`、`v6/README.md` |
-| V7 | 四种 KV 策略，Qwen2.5-0.5B，CPU 与 GPU | 并发会话 16 / 25 / 181 / ≥600；≤8 会话/s 与 vLLM 持平 | `v7/README.md` |
-| V7b | 同上，Qwen2.5-7B | 分量 ×4.7；首轮 TTFT ×7（GPU）；1–4 会话/s 优于 vLLM | `v7/README.md` |
-| V7c | Spring AI 试点，三后端 | 应用换 2–4 行；无结束信号 RSS 20.7 GiB | `v7/pilot/README.md` |
+| V5、V6 | 形态 B | 见备份案 | `prototypes/v5/README.md`、`prototypes/v6/README.md` |
+| V7 | 四种 KV 策略，Qwen2.5-0.5B，CPU 与 GPU | 并发会话 16 / 25 / 181 / ≥600；≤8 会话/s 与 vLLM 持平 | `prototypes/v7/README.md` |
+| V7b | 同上，Qwen2.5-7B | 分量 ×4.7；首轮 TTFT ×7（GPU）；1–4 会话/s 优于 vLLM | `prototypes/v7/README.md` |
+| V7c | Spring AI 试点，三后端 | 应用换 2–4 行；无结束信号 RSS 20.7 GiB | `prototypes/v7/pilot/README.md` |
 | V7d | 结束信号 + 主机层预算 | TTFT p50 26–158 ms；RSS 6.5 GiB；0 失败 | 同上 |
-| V7e | LangChain4j | 与 Spring AI 相同；`evictChatMemory` 陷阱 | `v7/pilot-lc4j/README.md` |
-| V7f | 4 个系统提示、RAG、`@Tool`、统一预算、LangChain4j→vLLM 客户端 | agents 2 / 4 会话/s p50 31 / 44 ms（vLLM 55 / 71）；RAG 饱和时 vLLM 更好；工具 24/24、12/12；统一预算峰值 3 054 → 2 334 MiB；虚拟线程执行器 2 055 → 155 ms | `v7/results/v7f/README.md` |
-| V8 | 训练与推理共进程 | 显存 2 116 / 2 663 / 4 100 MiB；经纪人 TTFT p50 +1–3 ms | `v7/v8/README.md` |
+| V7e | LangChain4j | 与 Spring AI 相同；`evictChatMemory` 陷阱 | `prototypes/v7/pilot-lc4j/README.md` |
+| V7f | 4 个系统提示、RAG、`@Tool`、统一预算、LangChain4j→vLLM 客户端 | agents 2 / 4 会话/s p50 31 / 44 ms（vLLM 55 / 71）；RAG 饱和时 vLLM 更好；工具 24/24、12/12；统一预算峰值 3 054 → 2 334 MiB；虚拟线程执行器 2 055 → 155 ms | `prototypes/v7/results/v7f/README.md` |
+| V8 | 训练与推理共进程 | 显存 2 116 / 2 663 / 4 100 MiB；经纪人 TTFT p50 +1–3 ms | `prototypes/v7/v8/README.md` |
 | V9 | 容器 vs microvm，E8 场景 | 底线 287 vs 约 450 MiB；1400–1500M 下 E11 经纪人仍崩溃 | `bench/results/v9/README.md` |
 | V9b | 容器版全局串行、按需 × 1.4、stall 冻结 | 0 stall、20–24 / 26 批任务；VM 1900M 1–4 个 | 同上 |
 | V10 | 节点代理发现 Docker 容器；2 服务 6 容器；无策略 / 串行 / 并行，2452M 与 2121M | 无策略崩溃；串行 31 / 49；并行 40 / 49 但一个 500 MiB 容器卡死 80 s | `bench/results/v10/README.md` |

@@ -10,7 +10,7 @@
 #        window's batches waited behind full heaps: 161 holds, 0 shrinks). Pilot r1 is kept apart (results/v19/pilot).
 # Usage: bench/v19/v19.sh   Env: REPS (5)  CELLS  LIMIT
 set -uo pipefail
-J=/data/jvmos; REPS=${REPS:-5}; OUT=$J/bench/results/v19/cpu; L=${LIMIT:-3040}; DUR=600
+J=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); REPS=${REPS:-5}; OUT=$J/bench/results/v19/cpu; L=${LIMIT:-3040}; DUR=600
 C=${CELLS:-"adm100 adm200 adm300 adm400 kv-cheap kv-cheap-wait"}
 export B_START=200 B_END=400 BATCH_GAP=60 BATCH_GAP_B=15 BATCH_MB_MIN_B=350 BATCH_MB_MAX_B=500 PRODUCT_RPS=250 PRODUCT_RPS_B=40
 export PHASES=A1:0:200,B:200:400,A2:400:600

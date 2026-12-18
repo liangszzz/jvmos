@@ -39,10 +39,10 @@ jvmos 把这些信号交给节点代理，节点代理用它们来：
 | `product/` | 发布物：Maven 模块 `jvmos-agent`、`jvmos-spring-boot-starter`、`jvmos-ai`、`jvmos-ai-spring`、`jvmos-ai-langchain4j`；节点代理的镜像和 Helm chart。见 [`product/README.md`](product/README.md) |
 | `agent/` | JVM 内的 agent（控制通道：`STAT`、`RECLAIM`、`ADMIT`、`MEMBUDGET`、`DCMD`）和应用提示 |
 | `broker/` | 节点代理（一个 Python 文件，只用标准库） |
-| `v7/` | 内嵌 AI 运行时：经 FFM 调用 llama.cpp、KV 主机层、对话生命周期 |
+| `prototypes/` | 早期原型及其结果：`v7/` 内嵌 AI 运行时（经 FFM 调用 llama.cpp、KV 主机层、对话生命周期；`jvmos-ai*` 模块的源头），`v5/`、`v6/` 已搁置的"JVM 即内核"路线（LKL） |
 | `bench/` | 实验（E8–E13、V0–V19c）：负载生成器、脚本、原始结果，每个实验一份报告 |
 | `k8s/` | Kubernetes 实验 K1–K3b |
-| `docs/` | 设计文档。`jvm-kernel-alternative.md` 收存早期"JVM 即内核"路线（`v5/`、`v6/`、`kernel/`、`init/`），已搁置 |
+| `docs/` | 设计文档。`jvm-kernel-alternative.md` 收存早期"JVM 即内核"路线（`prototypes/v5/`、`prototypes/v6/`、`kernel/`、`init/`），已搁置 |
 
 ## 快速开始
 
@@ -69,7 +69,7 @@ helm install jvmos-nodeagent product/k8s/helm/jvmos-nodeagent -n jvmos-system --
 构件还没有发布到 Maven 仓库或镜像仓库，需要从源码构建（`mvn install`、`product/k8s/image/Dockerfile`）。
 
 ## 复现实验
-实验需要一台带 cgroup v2 和 systemd 的 Linux 节点，llama.cpp 放在 `/data/src`，模型放在 `/data/models`。节点布局和运行流程见 [`DEVELOPMENT.md`](DEVELOPMENT.md)。
+脚本从自身所在位置找到仓库，克隆放在哪个目录都可以。实验需要一台带 cgroup v2 和 systemd 的 Linux 节点；JDK 默认 `/data/jdk/current`（可用 `JVMOS_JDK` 指定），llama.cpp 在 `/data/src`（可用 `LIB` 指定），模型放在 `prototypes/v7/models`（我们的节点上是指向 `/data/models` 的软链接）。节点布局和运行流程见 [`DEVELOPMENT.md`](DEVELOPMENT.md)。
 
 ## 许可证
 Apache License 2.0，见 [`LICENSE`](LICENSE)。

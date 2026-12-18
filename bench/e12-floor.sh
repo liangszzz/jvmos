@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # E12: idle footprint of one sbapp VM. Usage: e12-floor.sh NAME [extra JVM opts, comma-separated] ; env THREADS
 set -uo pipefail
-JVMOS=/data/jvmos; cd $JVMOS; . env.sh
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd); cd $JVMOS; . env.sh
 G1=-XX:+UseG1GC,-Xms16m,-Xmx700m,-XX:MinHeapFreeRatio=10,-XX:MaxHeapFreeRatio=20,-javaagent:/app/jvmos-agent.jar,-XX:NativeMemoryTracking=summary${2:+,$2}
 LOG=/tmp/e12-$1.log
 MEM=1G PORT=18099 MPORT=19199 SYSIMG=${SYSIMG:-out/system-sb.erofs} JOPTS=$G1 ./run.sh > $LOG 2>&1 < /dev/null &

@@ -2,7 +2,7 @@
 # jvmos build.  Usage: ./build.sh [kernel|init|app|jre|pack|all]
 set -euo pipefail
 
-JVMOS=${JVMOS:-/data/jvmos}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 JAVA_HOME=${JAVA_HOME:-/data/jdk/current}
 KSRC=${KSRC:-/data/src/linux-6.18.66}
 OUT=$JVMOS/out

@@ -9,7 +9,7 @@
 # Node: 3 x E8 Spring Boot service in Docker (profile a of V10) + 1 AI service (V11App, CPU, Qwen2.5-0.5B) as a
 # host process in a child cgroup of the same slice. Services on CPUs 8-15, AI on CPUs 0-7.
 set -uo pipefail
-JVMOS=/data/jvmos; . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
 RES=$JVMOS/bench/results/v11; mkdir -p $RES
 SLICE=jvmosv11.slice; CG=/sys/fs/cgroup/$SLICE; AICG=$CG/v11ai
 V7=$JVMOS/v7; AIPORT=19300

@@ -8,7 +8,7 @@
 # V15b: RESDIR=v15b LIMIT=3040 CELLS="kv-svc kv-cheap kv-cheap-ssd kv-svc-ssd" re-runs some cells at a given limit
 set -uo pipefail
 export RESDIR=${RESDIR:-v15}
-cd /data/jvmos; R=bench/results/$RESDIR; mkdir -p $R; rm -f $R/DONE
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."; R=bench/results/$RESDIR; mkdir -p $R; rm -f $R/DONE
 CELLS=${CELLS:-"fixed kv-svc kv-cheap kv-cheap-ssd kv-svc-ssd"}
 want() { case " $CELLS " in *" $1 "*) return 0;; esac; return 1; }
 run() { local tag=$1 p=$2; shift 2; want $tag || [ $tag = cal ] || return 0; env "$@" TAG=$tag bench/v15/v15.sh $p 360 > $R/$tag.summary 2>&1; }
@@ -21,7 +21,7 @@ print(sum(c)//len(c), max(c))")
 L=$(( MEAN + 100 ))
 echo "mean=$MEAN peak=$PEAK limit=${L}M" > $R/limits.txt
 fi
-SSDDIR=/data/jvmos/ssd-kv
+SSDDIR=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)/ssd-kv
 run fixed        fixed MEMHIGH=${L}M
 run kv-svc       kv    MEMHIGH=${L}M KVPRIO=services
 run kv-cheap     kv    MEMHIGH=${L}M KVPRIO=cheap

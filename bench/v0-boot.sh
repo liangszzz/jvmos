@@ -5,7 +5,7 @@
 # (Ubuntu keeps starting services after the app is up); guest MemTotal-MemAvailable; QEMU CPU
 # time during the idle minute (background noise of the guest OS); /exit -> QEMU gone (stop_ms).
 set -uo pipefail
-JVMOS=${JVMOS:-/data/jvmos}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 RUNS=${1:-5} MACHINE=${MACHINE:-microvm} IDLE=${IDLE:-60}
 PORT=18084 MPORT=19104
 JOPTS=${JOPTS:--XX:+UseG1GC,-Xms16m,-Xmx700m,-XX:MinHeapFreeRatio=10,-XX:MaxHeapFreeRatio=20,-javaagent:/app/jvmos-agent.jar}

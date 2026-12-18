@@ -43,10 +43,10 @@ one component's demand grows over time; whether it beats every static setting is
 | `product/` | the release: Maven modules `jvmos-agent`, `jvmos-spring-boot-starter`, `jvmos-ai`, `jvmos-ai-spring`, `jvmos-ai-langchain4j`; the node agent's image and Helm chart. See [`product/README.md`](product/README.md) |
 | `agent/` | the in-JVM agent (control channel: `STAT`, `RECLAIM`, `ADMIT`, `MEMBUDGET`, `DCMD`) and the application hints |
 | `broker/` | the node agent (one Python file, standard library only) |
-| `v7/` | the embedded AI runtime: llama.cpp through FFM, KV host tier, conversation lifecycle |
+| `prototypes/` | earlier prototypes, kept with their results: `v7/` the embedded AI runtime (llama.cpp through FFM, KV host tier, conversation lifecycle; the source of the `jvmos-ai*` modules), `v5/` and `v6/` the shelved JVM-as-kernel line (LKL) |
 | `bench/` | experiments (E8–E13, V0–V19c): load generator, scripts, raw results and a report per experiment |
 | `k8s/` | Kubernetes experiments K1–K3b |
-| `docs/` | design documents (Chinese). `jvm-kernel-alternative.md` keeps the earlier JVM-as-kernel line (`v5/`, `v6/`, `kernel/`, `init/`), shelved |
+| `docs/` | design documents (Chinese). `jvm-kernel-alternative.md` keeps the earlier JVM-as-kernel line (`prototypes/v5/`, `prototypes/v6/`, `kernel/`, `init/`), shelved |
 
 ## Quick start
 
@@ -74,8 +74,9 @@ The artifacts are not yet published to a Maven repository or an image registry. 
 (`mvn install`, `product/k8s/image/Dockerfile`).
 
 ## Reproducing the experiments
-The benchmarks expect a Linux node with cgroup v2, systemd, llama.cpp under `/data/src` and the models under
-`/data/models`. See [`DEVELOPMENT.md`](DEVELOPMENT.md) for the node layout and the run loop.
+The scripts find the repository from their own location, so a clone can live anywhere. They expect a Linux node with
+cgroup v2 and systemd; the JDK is `/data/jdk/current` unless `JVMOS_JDK` is set, llama.cpp is under `/data/src`
+(`LIB`), and the models are in `prototypes/v7/models` (a symlink to `/data/models` on our nodes). See [`DEVELOPMENT.md`](DEVELOPMENT.md) for the node layout and the run loop.
 
 ## License
 Apache License 2.0, see [`LICENSE`](LICENSE).

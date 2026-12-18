@@ -2,7 +2,7 @@
 # E8 image: Spring Boot service (sbapp/) on the same kernel + /init, own jlink JRE and EROFS system disk.
 # Output: out/system-sb.erofs  (boot with SYSIMG=$JVMOS/out/system-sb.erofs run.sh)
 set -euo pipefail
-JVMOS=${JVMOS:-/data/jvmos}; OUT=$JVMOS/out; ROOT=$OUT/rootfs-sb
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd); OUT=$JVMOS/out; ROOT=$OUT/rootfs-sb
 . "$JVMOS/env.sh"
 (cd "$JVMOS/sbapp" && /data/tools/maven/bin/mvn -q -B package -DskipTests)
 rm -rf "$OUT/jre-sb"

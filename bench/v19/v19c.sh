@@ -9,7 +9,7 @@
 #   kv-cheap     anchor (V19 46.8 / 0.761, V19b 47.4 / 0.761)
 # Same load, limit and admission as V19 / V19b. Usage: bench/v19/v19c.sh   Env: REPS (5)  CELLS  LIMIT
 set -uo pipefail
-J=/data/jvmos; REPS=${REPS:-5}; OUT=$J/bench/results/v19c/cpu; L=${LIMIT:-3040}; DUR=600
+J=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); REPS=${REPS:-5}; OUT=$J/bench/results/v19c/cpu; L=${LIMIT:-3040}; DUR=600
 C=${CELLS:-"kv-cheap adm230-h320 adm200-h320"}
 export B_START=200 B_END=400 BATCH_GAP=60 BATCH_GAP_B=15 BATCH_MB_MIN_B=350 BATCH_MB_MAX_B=500 PRODUCT_RPS=250 PRODUCT_RPS_B=40
 export PHASES=A1:0:200,B:200:400,A2:400:600

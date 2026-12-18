@@ -15,12 +15,12 @@
 #      DROPCACHE=1 (drop the page cache once the AI is loaded: the mmapped model file is charged to the slice)
 # CPUs: AI 0-5 (6 threads), database 6-7, services 8-13, load generator + broker 14-15.
 set -uo pipefail
-JVMOS=/data/jvmos; . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
 RES=$JVMOS/bench/results/${RESDIR:-v15}; mkdir -p $RES
 SLICE=jvmosv15.slice; CG=/sys/fs/cgroup/$SLICE; AICG=$CG/v15ai
 O13=$JVMOS/out/v13; O12=$JVMOS/out/v12; CAF=$JVMOS/lib/caffeine-3.3.1.jar
 DBPORT=19400 AIPORT=19300
-LIB=${LIB:-/data/src/llama.cpp-b13043/build-cpu/bin}; MODEL=${MODEL:-$JVMOS/v7/models/qwen2.5-0.5b-instruct-q8_0.gguf}
+LIB=${LIB:-/data/src/llama.cpp-b13043/build-cpu/bin}; MODEL=${MODEL:-$JVMOS/prototypes/v7/models/qwen2.5-0.5b-instruct-q8_0.gguf}
 cleanup() {
   for i in 1 2 3; do sudo systemctl stop v15svc$i >/dev/null 2>&1; sudo systemctl reset-failed v15svc$i >/dev/null 2>&1; done
   pkill -f "V13Db port=$DBPORT" 2>/dev/null; pkill -f "V12App lib=" 2>/dev/null; sleep 1

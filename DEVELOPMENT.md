@@ -6,12 +6,15 @@ of it, with nothing else inside the checkout.
 | where | path | role |
 |---|---|---|
 | workstation (Windows) | your clone | edit, build, commit, push |
-| CPU server | `/data/jvmos` | runs the benchmarks (`bench/`), k3s end to end |
-| WSL GPU node | `/data/jvmos` | runs the GPU benchmarks |
+| CPU server | `/data/jvmos` (any path works) | runs the benchmarks (`bench/`), k3s end to end |
+| WSL GPU node | `/data/jvmos` (any path works) | runs the GPU benchmarks |
+
+Every script finds the repository from its own location (`env.sh` sets `JVMOS` to the checkout it is in), so a
+clone can live anywhere; `sync-nodes.sh` assumes `/data/jvmos` on the nodes (`NODE_DIR`).
 
 Outside the checkout, on each node:
-- `/data/models`: the GGUF models. `v7/models` is a symlink to it, ignored by git.
-- `/data/jdk/current`: the JDK that `env.sh` uses (a symlink on the WSL node).
+- `/data/models`: the GGUF models. `prototypes/v7/models` is a symlink to it, ignored by git.
+- `/data/jdk/current`: the JDK that `env.sh` uses unless `JVMOS_JDK` is set (a symlink on the WSL node).
 - `/data/src`: llama.cpp builds.
 
 Build outputs inside the checkout are ignored by git and rebuilt on each node after a fresh clone:

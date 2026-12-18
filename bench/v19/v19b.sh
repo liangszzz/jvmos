@@ -8,7 +8,7 @@
 #   kv-cheap, adm200-h128  V19 cells rerun in the same session, as anchors against drift since V19
 # Same load, limit and admission as V19 (bench/v19/v19.sh). Usage: bench/v19/v19b.sh   Env: REPS (5)  CELLS  LIMIT
 set -uo pipefail
-J=/data/jvmos; REPS=${REPS:-5}; OUT=$J/bench/results/v19b/cpu; L=${LIMIT:-3040}; DUR=600
+J=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); REPS=${REPS:-5}; OUT=$J/bench/results/v19b/cpu; L=${LIMIT:-3040}; DUR=600
 C=${CELLS:-"kv-cheap adm200-h128 adm230-h144 adm200-h144 adm200-h192 adm250-h192"}
 export B_START=200 B_END=400 BATCH_GAP=60 BATCH_GAP_B=15 BATCH_MB_MIN_B=350 BATCH_MB_MAX_B=500 PRODUCT_RPS=250 PRODUCT_RPS_B=40
 export PHASES=A1:0:200,B:200:400,A2:400:600

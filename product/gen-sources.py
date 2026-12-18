@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """jvmos 0.1: generate the product modules' sources from the experiment sources (single source of truth).
 
-The experiments compile everything in the default package (agent/, v7/src, pilot*/). The product puts the same code
+The experiments compile everything in the default package (agent/, bench/v13, prototypes/v7/src, prototypes/v7/pilot*). The product puts the same code
 in packages; this script copies it, adds the package declaration and imports, and applies the few changes a library
 needs (the agent can be started in-process by the Spring Boot starter, with a bind address). Generated files carry a
 header; edit the experiment source and run this script again.
 
-Usage: gen-sources.py [ROOT]   ROOT = the directory holding agent/, src/, pilot/, pilot-lc4j/ (default: ..)
+Usage: gen-sources.py [ROOT]   ROOT = the repository (default: the parent of product/)
 """
 import pathlib, sys
 
@@ -63,15 +63,15 @@ gen("agent/JvmosAgent.java", "jvmos-agent", "io.jvmos.agent", edits=[
 ])
 
 # ---- jvmos-spring-boot-starter: a Caffeine cache as elastic memory (0.2, from V13/V17) ----
-gen("v13/JvmosCache.java", "jvmos-spring-boot-starter", "io.jvmos.spring.boot.cache",
+gen("bench/v13/JvmosCache.java", "jvmos-spring-boot-starter", "io.jvmos.spring.boot.cache",
     imports=["io.jvmos.agent.JvmosHints"])
 
 # ---- jvmos-ai: the runtime core ----
 for f in ("Llama", "Engine", "JvmosConversations"):
-    gen(f"src/{f}.java", "jvmos-ai", "io.jvmos.ai")
+    gen(f"prototypes/v7/src/{f}.java", "jvmos-ai", "io.jvmos.ai")
 
 # ---- framework adapters ----
-gen("pilot/src/main/java/JvmosChatModel.java", "jvmos-ai-spring", "io.jvmos.ai.spring",
+gen("prototypes/v7/pilot/src/main/java/JvmosChatModel.java", "jvmos-ai-spring", "io.jvmos.ai.spring",
     imports=["io.jvmos.ai.JvmosConversations"])
-gen("pilot-lc4j/src/main/java/JvmosLc4jChatModel.java", "jvmos-ai-langchain4j", "io.jvmos.ai.langchain4j",
+gen("prototypes/v7/pilot-lc4j/src/main/java/JvmosLc4jChatModel.java", "jvmos-ai-langchain4j", "io.jvmos.ai.langchain4j",
     imports=["io.jvmos.ai.JvmosConversations"])

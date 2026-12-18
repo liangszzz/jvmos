@@ -4,7 +4,7 @@
 #   kv-svc-return    V11's "KV first" (--kv-prio services), drop order by expected return instead of LRU
 #   kv-ai-return     take only what the AI reports as cheap (--kv-prio ai)
 set -uo pipefail
-cd /data/jvmos; R=bench/results/v12; mkdir -p $R; rm -f $R/DONE-cpu
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."; R=bench/results/v12; mkdir -p $R; rm -f $R/DONE-cpu
 run() { local tag=$1; shift; env "$@" TAG=$tag bench/v12/v12.sh ${P} 360 > $R/$tag.summary 2>&1; }
 P=fixed run cpu80-fixed          USERS=80 MEMHIGH=1587M
 P=kv    run cpu80-kv-svc-return  USERS=80 MEMHIGH=1587M EVICT=return KVPRIO=services

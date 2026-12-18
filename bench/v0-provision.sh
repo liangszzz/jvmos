@@ -2,7 +2,7 @@
 # V0 baseline image: stock Ubuntu 24.04 cloud image + the same JRE/app/agent as jvmos, as a systemd unit.
 # Needs sudo (qemu-nbd). Output: $V0/ubuntu.qcow2, booted by `MACHINE=ubuntu run.sh`.
 set -euo pipefail
-JVMOS=${JVMOS:-/data/jvmos} V0=${V0:-/data/v0} R=/mnt/v0
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd) V0=${V0:-/data/v0} R=/mnt/v0
 mkdir -p "$V0"; cd "$V0"
 IMG=noble-server-cloudimg-amd64.img
 [ -f $IMG ] || curl -fsSLO https://cloud-images.ubuntu.com/noble/current/$IMG

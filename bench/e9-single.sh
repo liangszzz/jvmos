@@ -2,7 +2,7 @@
 # E9 step 1: one sbapp VM, a 300 MiB batch, then RECLAIM; full GC vs concurrent cycle (ExplicitGCInvokesConcurrent).
 # Usage: bench/e9-single.sh NAME [extra JVM opt]
 set -uo pipefail
-JVMOS=/data/jvmos; . $JVMOS/env.sh
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd); . $JVMOS/env.sh
 G1=-XX:+UseG1GC,-Xms16m,-Xmx700m,-XX:MinHeapFreeRatio=10,-XX:MaxHeapFreeRatio=20,-javaagent:/app/jvmos-agent.jar${2:+,$2}
 LOG=/tmp/e9-$1.log
 MEM=1G PORT=18099 MPORT=19199 SYSIMG=$JVMOS/out/system-sb.erofs JOPTS=$G1 $JVMOS/run.sh > $LOG 2>&1 < /dev/null &

@@ -12,7 +12,7 @@
 #   CACHEMB (400)  SMALLMB (100)  XMX (900m)  DELTA (0.05: miss-ratio increase counted as cheap)
 #   PRODUCT_RPS (150 per service)  KEYS (200000)  ZIPF (0.9)  DBTHREADS (4)  DBMS (5)
 set -uo pipefail
-JVMOS=/data/jvmos; . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
 RES=$JVMOS/bench/results/${RESDIR:-v13}; mkdir -p $RES
 SLICE=jvmosv13.slice; CG=/sys/fs/cgroup/$SLICE; O=$JVMOS/out/v13; CAF=$JVMOS/lib/caffeine-3.3.1.jar
 DBPORT=19400

@@ -5,10 +5,10 @@
 #   gpu7b-ssd-svc     + SSD tier (O_DIRECT), services first
 #   gpu7b-ssd-ai      + SSD tier, AI first (V12b stall fallback)
 set -uo pipefail
-cd /data/jvmos; R=bench/results/v14; mkdir -p $R; rm -f $R/DONE-gpu
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."; R=bench/results/v14; mkdir -p $R; rm -f $R/DONE-gpu
 export RESDIR=v14 EVICT=return SVC=proc DROPCACHE=1 NGL=99 LIB=/data/src/llama.cpp-b13043/build-cuda/bin AITHREADS=4 \
-  USERS=120 THINKMIN=20 THINKMAX=60 MODEL=/data/jvmos/v7/models/qwen2.5-7b-instruct-q4_k_m.gguf SSDMB=${SSDMB:-8192}
-SSDDIR=${SSDDIR:-/data/jvmos/ssd-kv}; L=${LIMIT:-4835M}
+  USERS=120 THINKMIN=20 THINKMAX=60 MODEL=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)/prototypes/v7/models/qwen2.5-7b-instruct-q4_k_m.gguf SSDMB=${SSDMB:-8192}
+SSDDIR=${SSDDIR:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)/ssd-kv}; L=${LIMIT:-4835M}
 run() { local tag=$1; shift; env "$@" TAG=$tag bench/v12/v12.sh kv 360 > $R/$tag.summary 2>&1; }
 run gpu7b-nossd-svc MEMHIGH=$L KVPRIO=services
 run gpu7b-ssd-svc   MEMHIGH=$L KVPRIO=services SSD=$SSDDIR

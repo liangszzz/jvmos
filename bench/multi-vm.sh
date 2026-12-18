@@ -11,7 +11,7 @@
 #   Also recorded: per-wave /load latency (the cost of being throttled) and cgroup memory stall seconds.
 # VM i (1..3) gets a 400 MiB wave at t = 5, 25, 45 s.  Samples every 0.5 s.
 set -uo pipefail
-JVMOS=${JVMOS:-/data/jvmos}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 POLICY=$1 BUDGET=${2:-900} DUR=${3:-90}
 RES=$JVMOS/bench/results/multi; mkdir -p "$RES"
 TAG=${TAG:-$POLICY}

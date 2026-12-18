@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-cd /data/jvmos; R=bench/results/v10; rm -f $R/DONE $R/smoke*
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."; R=bench/results/v10; rm -f $R/DONE $R/smoke*
 PROFILE=ab TAG=cal bench/v10/v10.sh none 180 > $R/cal.summary 2>&1
 read MEAN PEAK < <(python3 -c "
 import csv; c=[int(r['cg_current_mib']) for r in csv.DictReader(open('$R/cal.csv'))][20:]

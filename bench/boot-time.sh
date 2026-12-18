@@ -2,7 +2,7 @@
 # Measure: QEMU launch -> first successful HTTP response, plus guest-side timestamps and host RSS.
 # Usage: bench/boot-time.sh [runs]   (default 5)
 set -uo pipefail
-JVMOS=${JVMOS:-/data/jvmos}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 RUNS=${1:-5}
 PORT=18080
 RES=$JVMOS/bench/results

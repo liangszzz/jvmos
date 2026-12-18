@@ -2,7 +2,7 @@
 # V9: the E8 scenario (Spring Boot x3, open-loop traffic + batches, one MemoryHigh slice) with the same JVMs as
 # host processes in cgroup scopes (RUNTIME=container) vs microvms. Broker = E11 configuration.
 set -uo pipefail
-cd /data/jvmos; export RES=/data/jvmos/bench/results/v9; mkdir -p $RES
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."; export RES=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)/bench/results/v9; mkdir -p $RES
 B() { EXTRA_JOPTS=-XX:+ExplicitGCInvokesConcurrent BROKER_SIGNAL="--headroom 500" BROKER_ARGS="--hint --max-held 32 --admit-need" "$@"; }
 run() { echo "=== $*"; env "$@" > /dev/null 2>&1; }
 # idle floor of one instance (after warm-up + RECLAIM), container: scope memory.current

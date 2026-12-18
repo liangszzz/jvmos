@@ -6,7 +6,7 @@
 # Records fill time (page-fault bound) and random-access Mops (TLB/EPT bound), plus host THP
 # (AnonHugePages) and RSS of the guest-RAM mapping at each point.
 set -uo pipefail
-JVMOS=${JVMOS:-/data/jvmos}
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 NAME=$1 REPORT=$2 ORDER=$3 REPS=${4:-3}
 PORT=18083 MPORT=19103 WMB=${WMB:-300} WSECS=${WSECS:-10}
 JOPTS=-XX:+UseG1GC,-Xms16m,-Xmx700m,-XX:MinHeapFreeRatio=10,-XX:MaxHeapFreeRatio=20,-javaagent:/app/jvmos-agent.jar

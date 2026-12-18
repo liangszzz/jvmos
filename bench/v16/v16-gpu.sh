@@ -6,5 +6,5 @@
 # Cells: cal (no limit) -> limit = mean + 100 MiB -> fixed, kv-svc, kv-cheap, kv-cheap-ssd, kv-svc-ssd (see v15-all.sh).
 set -uo pipefail
 export RESDIR=${RESDIR:-v16} LIB=/data/src/llama.cpp-b13043/build-cuda/bin NGL=99 AITHREADS=4 AIUSERS=120 \
-  THINKMIN=20 THINKMAX=60 DROPCACHE=1 MODEL=/data/jvmos/v7/models/qwen2.5-7b-instruct-q4_k_m.gguf
-exec bash /data/jvmos/bench/v15/v15-all.sh
+  THINKMIN=20 THINKMAX=60 DROPCACHE=1 MODEL=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)/prototypes/v7/models/qwen2.5-7b-instruct-q4_k_m.gguf
+exec bash $(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)/bench/v15/v15-all.sh

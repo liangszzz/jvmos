@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-cd /data/jvmos; export RES=/data/jvmos/bench/results/v9; rm -f $RES/DONE3
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."; export RES=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)/bench/results/v9; rm -f $RES/DONE3
 for L in 1500M:500 1400M:400; do M=${L%:*} H=${L#*:}
   mv $RES/c-$M-broker.summary $RES/c-$M-broker.crashed.summary 2>/dev/null
   EXTRA_JOPTS=-XX:+ExplicitGCInvokesConcurrent BROKER_SIGNAL="--headroom $H" BROKER_ARGS="--hint --max-held 32 --admit-need" \

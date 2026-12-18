@@ -7,9 +7,9 @@
 #   *-ssd-ai         + SSD tier, AI first: the broker takes only what the AI reports as cheap (now incl. SSD read-back)
 #   cpu80-ssd-svc-buffered   SSD tier through the page cache (no O_DIRECT): does the memory really leave the cgroup?
 set -uo pipefail
-cd /data/jvmos; R=bench/results/v14; mkdir -p $R; rm -f $R/DONE
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."; R=bench/results/v14; mkdir -p $R; rm -f $R/DONE
 export RESDIR=v14 EVICT=return SSDMB=${SSDMB:-8192}
-SSDDIR=${SSDDIR:-/data/jvmos/ssd-kv}
+SSDDIR=${SSDDIR:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)/ssd-kv}
 run() { local tag=$1; shift; env "$@" TAG=$tag bench/v12/v12.sh kv 360 > $R/$tag.summary 2>&1; }
 for u in 80 40; do
   L=$([ $u = 80 ] && echo 1587M || echo 1460M)

@@ -4,7 +4,7 @@
 #                        (same glibc as the host; the image has no Python of its own)
 #   the services use jvmos-sbapp:v10 unchanged (V10 agent with heap_max_mib)
 set -euo pipefail
-JVMOS=/data/jvmos; CTX=$JVMOS/out/k8s/nodeagent; rm -rf $CTX; mkdir -p $CTX/usr/bin $CTX/usr/lib $CTX/lib $CTX/app
+JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd); CTX=$JVMOS/out/k8s/nodeagent; rm -rf $CTX; mkdir -p $CTX/usr/bin $CTX/usr/lib $CTX/lib $CTX/app
 cp /usr/bin/python3.12 $CTX/usr/bin/
 tar -C /usr/lib --exclude=test --exclude=__pycache__ --exclude=idlelib --exclude=tkinter --exclude=turtledemo \
     --exclude=ensurepip --exclude=lib2to3 --exclude=site-packages --exclude=dist-packages -cf - python3.12 | tar -C $CTX/usr/lib -xf -

@@ -7,7 +7,7 @@
 set -uo pipefail
 SERVER=${SERVER-ryozen@192.168.0.13}
 WSL_DISTRO=${WSL_DISTRO-Ubuntu}
-DIR=/data/jvmos
+DIR=${NODE_DIR:-/data/jvmos}
 cd "$(dirname "$0")"
 
 # run stdin as a bash script on a node

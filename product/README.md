@@ -69,7 +69,7 @@ The SSD tier writes with O_DIRECT (`jvmos.ai.ssd-direct=true`, the default). Kee
 files are charged to the pod's memory, the memory the node agent just took back (V14: batches 31 -> 13 / 36).
 Wrap the application's `ChatMemory` with `JvmosChatModel.memory(...)` so that clearing a conversation ends it in the
 runtime. Run with `--enable-native-access=ALL-UNNAMED`. llama.cpp b13043 shared libraries and `v7shim`:
-`v7/native/build-linux.sh` (CPU), `v7/native/build-linux-cuda.sh` (CUDA), `v7/native/build-llama-win.bat` (Windows).
+`prototypes/v7/native/build-linux.sh` (CPU), `prototypes/v7/native/build-linux-cuda.sh` (CUDA), `prototypes/v7/native/build-llama-win.bat` (Windows).
 
 ## The node agent (Kubernetes)
 
@@ -85,7 +85,7 @@ V15-V17) or `services` (take what heavy work needs, cheapest unit first). `polic
 ## Build
 
 ```
-python3 product/gen-sources.py      # product sources from the experiment sources (agent/, v7/src, v7/pilot*)
+python3 product/gen-sources.py      # product sources from the experiment sources (agent/, prototypes/v7/src, prototypes/v7/pilot*)
 mvn -f product/pom.xml verify       # all modules, starter tests; -Pboot-jar for an executable example jar
 ```
 

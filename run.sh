@@ -6,7 +6,7 @@
 #      PR_ORDER (guest page reporting order, default 3 = 32 KiB; kernel default 9 = 2 MiB, see E3)
 #      REPORT (on|off: virtio-balloon free page reporting), JOPTS (JVM options, comma separated)
 set -euo pipefail
-OUT=${JVMOS:-/data/jvmos}/out
+OUT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)/out
 MACHINE=${MACHINE:-microvm}
 common=(-accel kvm -cpu host -smp "${CPUS:-2}" -m "${MEM:-512M}"
         -nodefaults -no-user-config -nographic -no-reboot -serial mon:stdio)
