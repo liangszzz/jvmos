@@ -40,10 +40,11 @@ taskset -c 6-7 $JAVA_HOME/bin/java -Xmx256m -cp $O13/classes V13Db port=$DBPORT 
   log=$RES/$TAG.db.csv > $RES/$TAG.db.log 2>&1 &
 DBPID=$!
 # GC for the services and the AI (GC=g1 default, as in every run up to V19c; GC=zgc for V20). ZGC gives heap back
-# by uncommitting regions idle for ZUncommitDelay (default 300 s, far too slow for a 600 s run).
+# by uncommitting regions idle for ZUncommitDelay (default 300 s, far too slow for a 600 s run). Without
+# SoftMaxHeapSize (ZSOFT) ZGC lets each service heap grow toward -Xmx whatever its cache holds (V20 pilot).
 case ${GC:-g1} in
   g1)  GCF="-XX:+UseG1GC -Xms16m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrent";;
-  zgc) GCF="-XX:+UseZGC -Xms16m -XX:+ZUncommit -XX:ZUncommitDelay=${ZDELAY:-5}";;
+  zgc) GCF="-XX:+UseZGC -Xms16m -XX:+ZUncommit -XX:ZUncommitDelay=${ZDELAY:-5}${ZSOFT:+ -XX:SoftMaxHeapSize=$ZSOFT}";;
   *) echo "GC must be g1 or zgc" >&2; exit 2;;
 esac
 for i in 1 2 3; do

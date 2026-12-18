@@ -10,10 +10,13 @@
 #   adm230-h144    kv-cheap's mean split, static (V19b)
 #   adm230-h320    the best static cell on G1 (V19c)
 #   adm200-h320    the most batches with a generous AI bound on G1 (V19c)
-# Usage: bench/v20/v20.sh   Env: REPS (5; 1 for the pilot)  CELLS  LIMIT  GC (zgc)  OUT
+# The first pilot ran with no SoftMaxHeapSize: every service heap grew to ~750 MiB whatever its cache, the slice
+# stayed above the limit and stalled (results in bench/results/v20/zgc-nosoft). ZSOFT (default 500m, about what a
+# service heap commits on G1 here) is ZGC's soft target; it may still grow past it, up to -Xmx, for a batch.
+# Usage: bench/v20/v20.sh   Env: REPS (5; 1 for the pilot)  CELLS  LIMIT  GC (zgc)  ZSOFT (500m)  OUT
 set -uo pipefail
 J=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); REPS=${REPS:-5}; L=${LIMIT:-3040}; DUR=600
-GCN=${GC:-zgc}; OUT=${OUT:-$J/bench/results/v20/$GCN}
+GCN=${GC:-zgc}; export ZSOFT=${ZSOFT-500m}; OUT=${OUT:-$J/bench/results/v20/$GCN-soft${ZSOFT%m}}
 C=${CELLS:-"kv-cheap adm200-h128 adm230-h144 adm230-h320 adm200-h320"}
 export B_START=200 B_END=400 BATCH_GAP=60 BATCH_GAP_B=15 BATCH_MB_MIN_B=350 BATCH_MB_MAX_B=500 PRODUCT_RPS=250 PRODUCT_RPS_B=40
 export PHASES=A1:0:200,B:200:400,A2:400:600
