@@ -1,0 +1,4 @@
+items: n=72150 err=0 p50=0 p95=1 p99=3 max=454 ms
+report: n=9044 err=0 p50=10 p95=15 p99=21 max=472 ms
+batch: n=37 err=20 p50=16728 p95=44449 p99=45384 max=45384 ms
+product: n=322811 err=0 p50=0 p95=7 p99=9 max=649 ms

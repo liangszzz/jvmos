@@ -30,11 +30,12 @@ All experiments run on one node under a cgroup memory limit, each cell 3–5 tim
 | **Elastic caches vs a tuned static size** | Under a load whose right size does not change, elastic caches only save the tuning: hit ratio 0.771 vs 0.791 for the best static size | V18 |
 | **Elastic memory vs the same split, fixed** | With an AI runtime whose KV demand grows during the run, the elastic budget beats a static setting with its own mean split: AI p95 9.0 vs 40.2 s, batches 47.4 vs 45.0, hit ratio 0.761 vs 0.757 | V19b |
 | **Elastic memory vs a generous static AI bound** | The static setting wins: AI p95 1.39 vs 9.30 s, hit ratio 0.761 vs 0.747, batches 45.0 vs 46.6. The V19b win came from a static AI bound set too low. Memory was never short, and the elastic budget still trimmed the AI (~35 recomputes per run). No measured load yet shows elastic memory beating a tuned static setting | V19c |
+| **G1 vs ZGC** | Same load on ZGC: no stall, same hit ratio and AI tail, but 14–28 fewer batches of 57. jvmos's reclaim hands back nothing on ZGC (0 MiB vs 85–134 MiB per reclaim on G1), and each JVM holds ~100 MiB more. jvmos 0.2 is effectively G1-only; a ZGC reclaim path is being tested (V20b) | V20 |
 | **KV SSD tier** | Returning-turn TTFT p50 75 s → 0.73 s, batches unchanged, on CPU with 80 users | V14 |
 | **"Services first" pricing** | Worse than no jvmos with a small cache (0.559 vs 0.643). Do not use it | V18 |
 
-In short: admission is the part with clear value today. Elastic memory has one positive result, under a load where
-one component's demand grows over time; whether it beats every static setting is not yet known.
+In short: admission is the part with clear value today. Elastic memory has not yet beaten a tuned static setting
+on any measured load (V18, V19c), and its reclaim path works on G1 only (V20).
 
 ## What is in it
 
@@ -44,7 +45,7 @@ one component's demand grows over time; whether it beats every static setting is
 | `agent/` | the in-JVM agent (control channel: `STAT`, `RECLAIM`, `ADMIT`, `MEMBUDGET`, `DCMD`) and the application hints |
 | `broker/` | the node agent (one Python file, standard library only) |
 | `prototypes/` | earlier prototypes, kept with their results: `v7/` the embedded AI runtime (llama.cpp through FFM, KV host tier, conversation lifecycle; the source of the `jvmos-ai*` modules), `v5/` and `v6/` the shelved JVM-as-kernel line (LKL) |
-| `bench/` | experiments (E8–E13, V0–V19c): load generator, scripts, raw results and a report per experiment |
+| `bench/` | experiments (E8–E13, V0–V20): load generator, scripts, raw results and a report per experiment |
 | `k8s/` | Kubernetes experiments K1–K3b |
 | `docs/` | design documents (Chinese). `jvm-kernel-alternative.md` keeps the earlier JVM-as-kernel line (`prototypes/v5/`, `prototypes/v6/`, `kernel/`, `init/`), shelved |
 

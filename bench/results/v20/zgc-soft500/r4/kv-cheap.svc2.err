@@ -1,0 +1,9 @@
+[jvmos-agent] listening on 19102
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "HTTP-Dispatcher"
+Exception in thread "pool-1-thread-1" java.lang.OutOfMemoryError: Java heap space
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-33"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-58"
+Exception in thread "pool-1-thread-14" java.lang.OutOfMemoryError: Java heap space

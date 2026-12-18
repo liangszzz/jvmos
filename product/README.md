@@ -94,6 +94,9 @@ mvn -f product/pom.xml verify       # all modules, starter tests; -Pboot-jar for
 - `kvBudget: cheap` has not beaten a tuned static setting (V18, V19c). Where memory is not short it still trims an
   AI runtime's KV, which costs recomputes (V19c: AI p95 9.3 s vs 1.4 s with a generous static bound). The measured
   default is admission with sized caches and a generous AI bound.
+- G1 only in practice (V20). On ZGC, RECLAIM frees the heap but ZGC keeps it committed, so nothing is handed back
+  and admission runs with less room (14–28 fewer batches of 57 on the V19 load). Without `SoftMaxHeapSize`, ZGC
+  grows each heap toward `-Xmx` and the node stalls. The ZGC reclaim path in the agent (V20b) is not yet measured.
 - Single node tested (k3s, Docker runtime); JDK 25; G1 (the reclaim path uses `-XX:+ExplicitGCInvokesConcurrent`).
 - In-flight allocation (`HELD`) is measured per platform thread; work on virtual threads counts as 0.
 - The control channel is plain TCP on the pod network, without authentication: restrict it with a NetworkPolicy
