@@ -1,0 +1,75 @@
+# jvmos
+
+[English](README.md) | 中文
+
+**让平台看见只有 JVM 知道的东西。**
+
+在共享节点上，内存由不懂应用的一方决定：内核和 cgroup 只看见 RSS，Kubernetes 只看见 requests 和 limits，推理服务只看见无状态的请求。JVM 知道得更多：
+- 哪些内存被正在进行的工作占着；
+- 一个重任务开始前需要多少内存，自己的堆还放不放得下；
+- 一段对话什么时候结束；
+- 应用缓存或 AI 运行时的 KV 缓存，让出来要付出多少代价。
+
+jvmos 把这些信号交给节点代理，节点代理用它们来：
+- **准入**重任务，而不是让节点卡死；
+- 在合适的时机**回收**内存；
+- 把**弹性内存**（缓存、AI 的 KV）放在同一个预算下分配，代价低的先让。
+
+> **状态：实验性研究原型（0.2.1）。** 只在一台机器上用合成负载测过，还没有外部用户。使用前请先看下面的实测结果。
+
+## 实测结果
+
+所有实验都在一个节点、一个 cgroup 内存上限下进行，每格重复 3–5 次。各实验的报告在 `bench/results/*/README.md`；完整设计和全部结论见 `docs/jvm-runtime-os-design-v4.md`。
+
+| 结论 | 结果 | 证据 |
+|---|---|---|
+| **准入保住节点** | 不用 jvmos 时，静态 300 MiB 缓存平均丢 6 / 40 个批任务（堆 OOM），一次让节点卡死 1 956 s。有 jvmos 准入时，同样的设置全部跑完，或者干净地失败、0 卡死 | V18 |
+| **弹性缓存 vs 调好的静态大小** | 负载的合适大小不随时间变化时，弹性缓存只是省去了调参：命中率 0.771，最好的静态大小 0.791 | V18 |
+| **弹性内存 vs 同样的划分、固定不变** | 节点上有一个 KV 需求随运行增长的 AI 运行时时，弹性预算胜过按它自己的平均划分设定的静态配置：AI p95 9.0 vs 40.2 s、批任务 47.4 vs 45.0、命中率 0.761 vs 0.757 | V19b |
+| 待定 | AI 上限大得多的静态配置可能追平；正在测试（V19c） | — |
+| **KV 的 SSD 层** | CPU、80 用户，回访 TTFT p50 75 s → 0.73 s，批任务不降 | V14 |
+| **"服务优先"定价** | 比不用 jvmos、只给小缓存还差（0.559 vs 0.643），不要使用 | V18 |
+
+简单说：准入是目前价值明确的部分。弹性内存有一个正面结果，前提是某个组件的需求随时间增长；它能否胜过所有静态配置，还不知道。
+
+## 仓库内容
+
+| 路径 | 内容 |
+|---|---|
+| `product/` | 发布物：Maven 模块 `jvmos-agent`、`jvmos-spring-boot-starter`、`jvmos-ai`、`jvmos-ai-spring`、`jvmos-ai-langchain4j`；节点代理的镜像和 Helm chart。见 [`product/README.md`](product/README.md) |
+| `agent/` | JVM 内的 agent（控制通道：`STAT`、`RECLAIM`、`ADMIT`、`MEMBUDGET`、`DCMD`）和应用提示 |
+| `broker/` | 节点代理（一个 Python 文件，只用标准库） |
+| `v7/` | 内嵌 AI 运行时：经 FFM 调用 llama.cpp、KV 主机层、对话生命周期 |
+| `bench/` | 实验（E8–E13、V0–V19c）：负载生成器、脚本、原始结果，每个实验一份报告 |
+| `k8s/` | Kubernetes 实验 K1–K3b |
+| `docs/` | 设计文档。`jvm-kernel-alternative.md` 收存早期"JVM 即内核"路线（`v5/`、`v6/`、`kernel/`、`init/`），已搁置 |
+
+## 快速开始
+
+构建（JDK 25、Maven 3.9）：
+```
+cd product && mvn -q package
+```
+
+Spring Boot 服务：
+```xml
+<dependency><groupId>io.jvmos</groupId><artifactId>jvmos-spring-boot-starter</artifactId><version>0.2.1</version></dependency>
+```
+```java
+@HeavyWork(needMib = 200)               // 运行前由节点准入
+@GetMapping("/api/export") String export() { ... }
+```
+没有节点代理时，所有请求都被放行，服务照常运行。
+
+在 Kubernetes 上部署节点代理：
+```
+helm install jvmos-nodeagent product/k8s/helm/jvmos-nodeagent -n jvmos-system --create-namespace
+```
+
+构件还没有发布到 Maven 仓库或镜像仓库，需要从源码构建（`mvn install`、`product/k8s/image/Dockerfile`）。
+
+## 复现实验
+实验需要一台带 cgroup v2 和 systemd 的 Linux 节点，llama.cpp 放在 `/data/src`，模型放在 `/data/models`。节点布局和运行流程见 [`DEVELOPMENT.md`](DEVELOPMENT.md)。
+
+## 许可证
+Apache License 2.0，见 [`LICENSE`](LICENSE)。

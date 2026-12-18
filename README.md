@@ -1,5 +1,7 @@
 # jvmos
 
+English | [中文](README.zh-CN.md)
+
 **Let the platform see what only the JVM knows.**
 
 On a shared node, memory is decided by parties that do not understand the application. The kernel and cgroups see
