@@ -1,4 +1,4 @@
-models/
+models
 classes/
 native/*.dll
 native/*.lib
