@@ -75,6 +75,10 @@ lacks: admission + caches 200–250 MiB with the AI host tier at 192 / 256 MiB. 
 memory matches `kv-cheap` on both sides, elastic memory has no measured win on one node, and the product's weight
 should move to admission.
 
+**Follow-up (V19b, `bench/results/v19b/README.md`):** with the AI host tier sized in the static cells, elastic memory
+beats the static setting with its own mean split (AI p95 9.0 vs 40.2 s, batches and hit ratio not worse). The gain
+comes from the AI's demand growing during the run, not from the window.
+
 ## Limits
 One node, one synthetic mix, one window shape, 5 runs per cell. The `--heap-wait` mechanism was added after the
 pilot on this load (its value was fixed before the 5-run sweep, and V18 served as a holdout).

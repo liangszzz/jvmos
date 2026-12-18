@@ -1,0 +1,8 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| adm250-h192 | 0.0 | 2386 / 2813 | 36 / 57 | 0.788 | 79 | 249 | 337 | 0.60 / 21.57 | 29 | 0 | 129 | 515 | 13.811 | 0.62 | 0 |
+[a]
+items: n=58921 err=13229 p50=0 p95=1 p99=6 max=1441 ms
+report: n=7289 err=1755 p50=8 p95=14 p99=39 max=1965 ms
+batch: n=36 err=21 p50=14653 p95=51608 p99=56973 max=56973 ms
+product: n=266224 err=56587 p50=0 p95=7 p99=10 max=1458 ms
