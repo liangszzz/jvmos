@@ -1,0 +1,55 @@
+[jvmos-agent] listening on 19103
+Exception in thread "HTTP-Dispatcher" Exception in thread "pool-1-thread-36" Exception in thread "pool-1-thread-7" Exception in thread "pool-1-thread-15" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-30" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.ImmutableCollections$MapN.entrySet(ImmutableCollections.java:1554)
+	at java.base/java.util.Map.forEach(Map.java:723)
+	at jdk.httpserver/com.sun.net.httpserver.Headers.putAll(Headers.java:269)
+	at jdk.httpserver/com.sun.net.httpserver.Headers.<init>(Headers.java:109)
+	at jdk.httpserver/com.sun.net.httpserver.Headers.of(Headers.java:359)
+	at jdk.httpserver/sun.net.httpserver.ExchangeImpl.<init>(ExchangeImpl.java:88)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:878)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.HashMap.newNode(HashMap.java:1910)
+	at java.base/java.util.HashMap.putVal(HashMap.java:638)
+	at java.base/java.util.HashMap.put(HashMap.java:619)
+	at java.base/java.util.HashSet.add(HashSet.java:230)
+	at java.base/sun.nio.ch.SelectorImpl.processReadyEvents(SelectorImpl.java:311)
+	at java.base/sun.nio.ch.EPollSelectorImpl.processEvents(EPollSelectorImpl.java:229)
+	at java.base/sun.nio.ch.EPollSelectorImpl.doSelect(EPollSelectorImpl.java:135)
+	at java.base/sun.nio.ch.SelectorImpl.lockAndDoSelect(SelectorImpl.java:130)
+	at java.base/sun.nio.ch.SelectorImpl.select(SelectorImpl.java:142)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Dispatcher.run(ServerImpl.java:518)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-19" java.lang.OutOfMemoryError: Java heap space
+	at java.base/jdk.internal.misc.Unsafe.allocateUninitializedArray(Unsafe.java:1396)
+	at java.base/java.lang.StringConcatHelper.newArray(StringConcatHelper.java:578)
+	at java.base/java.lang.StringConcatHelper.newArrayWithSuffix(StringConcatHelper.java:611)
+	at java.base/java.lang.String$$StringConcat/0x0000000005115c00.concat(Unknown Source)
+	at java.base/java.lang.invoke.LambdaForm$DMH/0x0000000005118000.invokeSpecial(LambdaForm$DMH)
+	at java.base/java.lang.invoke.LambdaForm$MH/0x0000000005118c00.invoke(LambdaForm$MH)
+	at java.base/java.lang.invoke.LambdaForm$MH/0x0000000005119000.linkToTargetMethod(LambdaForm$MH)
+	at V13Svc.report(V13Svc.java:184)
+	at V13Svc.lambda$main$2(V13Svc.java:85)
+	at V13Svc$$Lambda/0x00000000050de888.handle(Unknown Source)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at JvmosHints$1.doFilter(JvmosHints.java:239)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-33" Exception in thread "pool-1-thread-31" Exception in thread "pool-1-thread-34" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space

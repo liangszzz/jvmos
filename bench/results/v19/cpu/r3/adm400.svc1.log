@@ -1,0 +1,1 @@
+JVMOS_APP_READY port=18101 cache=fixed warm_mib=400 heap_used_mib=519

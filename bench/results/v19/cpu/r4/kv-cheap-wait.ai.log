@@ -1,0 +1,6 @@
+[jvmos-agent] listening on 19300
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+...........................................................
+prefix: 841 tokens computed once in 4029.4 ms (seq 0)
+JVMOS_APP_READY
+RESULT v12 users=40 turns=344 failed=0 ttft_first_p50=1652 p95=3300 ttft_returning_p50=677 p95=5906 p99=8094 budget_final=93 rss_peak_mib=1381 turns=345 conversations=41 reused_tokens_per_turn=466 fed_tokens_per_turn=68.6 rewinds=0 idle_closed=0 ended_by_app=41 end_miss=0 end_ambiguous=0 found_by_reply=0 freed_after_turn=0 engine_swap_out=328 swap_in=269 host_dropped=29 recomputed=27 host_peak_mib=302 gc_triggered=195 max_resident=23 prefixes=1 prefix_computed=0 prefix_evicted=0 prefix_compute_ms=0 mem_budget_mib=93 heap_committed_peak_mib=17 heap_plus_host_peak_mib=318 host_limit_min_mib=55 host_trimmed=15

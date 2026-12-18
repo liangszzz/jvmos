@@ -5,7 +5,8 @@ Usage: v18-phase.py OUT TAG..."""
 import csv, glob, os, statistics as S, sys
 
 out, tags = sys.argv[1], sys.argv[2:]
-PH = [("A1", 0, 120), ("B", 120, 240), ("A2", 240, 360)]
+PH = [(n, float(a), float(b)) for n, a, b in (x.split(":") for x in
+      os.environ.get("PHASES", "A1:0:120,B:120:240,A2:240:360").split(","))]   # V19: PHASES=A1:0:200,B:200:400,A2:400:600
 
 def pct(l, p):
     l = sorted(l); return l[min(len(l) - 1, max(0, int(-(-p * len(l) // 100)) - 1))] if l else float("nan")
@@ -32,7 +33,7 @@ def f(x, p=3):
     return f"{S.mean(x):.{p}f} ± {(S.stdev(x) if len(x) > 1 else 0):.{p}f}"
 
 reps = sorted(glob.glob(f"{out}/r*"))
-print("\n### per phase (A1 0-120 s cache-heavy, B 120-240 s batch-heavy, A2 240-360 s cache-heavy)\n")
+print("\n### per phase (" + ", ".join(f"{n} {a:.0f}-{b:.0f} s" for n, a, b in PH) + ")\n")
 print("| run | n | batches A1 | batches B | batches A2 | slow reads A1 | slow reads B | slow reads A2 | product p95 ms A1 / B / A2 | stall s |")
 print("|---|---|---|---|---|---|---|---|---|---|")
 for t in tags:

@@ -139,6 +139,9 @@ def main():
                     help="V11: units that report kv_host_mib get a memory budget (MEMBUDGET): it shrinks first when "
                          "free memory under memory.high is short of --kv-free + the next queued heavy unit's need")
     ap.add_argument("--kv-free", type=int, default=300, help="V11: MiB to keep free under memory.high")
+    ap.add_argument("--heap-wait", type=float, default=0,
+                    help="V19: with --kv-prio cheap, a heavy unit held this many s by its own JVM's heap may take that heap's "
+                         "cache beyond its cold tail (as much as the unit needs); 0 = never")
     ap.add_argument("--kv-min", type=int, default=32, help="V11: MiB of host tier always left to a unit")
     ap.add_argument("--kv-max", type=int, default=4096, help="V11: largest budget (heap + host tier) given")
     ap.add_argument("--kv-step", type=int, default=64, help="V11: MiB a budget grows per tick when memory is free")
@@ -409,6 +412,8 @@ def admit(a, alive, out, t):
             PAR[:] = keep
     for n in order:
         v = next(x for x in alive if x["name"] == n)
+        if int(st[n]["heavy_queued"]) == 0:
+            HELDAT.pop(n, None)       # V19: nothing waiting: the next hold starts a new wait
         if a.admit_need:
             need = int(int(st[n].get("heavy_head_need_mib", 0)) * a.admit_factor) + a.admit_margin
             give = 1 if int(st[n]["heavy_queued"]) > 0 and budget >= need else 0
@@ -422,7 +427,10 @@ def admit(a, alive, out, t):
                 if over > 0:
                     give = 0
                     out.write(f"{t:.1f},admit-heapfull,{n},,{st[n]['live_after_gc_mib']},{held},{raw},,{st[n]['heap_max_mib']}\n")
-                    heap_shrink(a, n, st[n], int(over) + 32, alive, out, t)
+                    HELDAT.setdefault(n, time.time())
+                    heap_shrink(a, n, st[n], int(over) + 32, alive, out, t, time.time() - HELDAT[n])
+                else:
+                    HELDAT.pop(n, None)
             if give and a.admit_serial and (RES or any(int(st[x]["heavy_running"]) > 0 for x in st)):
                 give = 0      # V9b: one heavy unit in the whole cgroup at a time, until it has finished
             if give and time.time() < STALL[1]:
@@ -585,7 +593,9 @@ def price(d):
             return float("inf") if v < 0 else v
     return float("inf")
 
-def heap_shrink(a, n, d, over, alive, out, t):
+HELDAT = {}   # V19: JVM -> when its head heavy unit was first held by its own heap (cleared once it fits)
+
+def heap_shrink(a, n, d, over, alive, out, t, waited=0.0):
     """V13: a heavy unit does not fit the JVM's own heap, and part of that heap is an elastic cache: ask the JVM to
     give that part back (services first: all that is needed; cheap: only the cache's cold tail).
     V15b: services first also takes the cold tail first, and the rest only once the tail is gone and the batch still
@@ -599,6 +609,10 @@ def heap_shrink(a, n, d, over, alive, out, t):
     take = min(over, cheap or 0)
     if a.kv_prio == "services" and take < 16:
         take = min(over, size)
+    kind = "heapshrink"
+    if a.kv_prio == "cheap" and a.heap_wait > 0 and waited >= a.heap_wait and take < 16:
+        take = min(over, size)        # V19: the unit has waited long enough: its wait outweighs the cache's misses
+        kind = "heapshrink-wait"
     if take < 16:
         return
     new = max(fixed + a.kv_min, fixed + size - take)
@@ -611,7 +625,7 @@ def heap_shrink(a, n, d, over, alive, out, t):
     KVB[n] = new
     rss0 = next((v["rss"] for v in alive if v["name"] == n), 0)
     PEND[n] = (time.time(), rss0, fixed + size - new)
-    out.write(f"{t:.1f},heapshrink,{n},,{over},{new},{size},{fixed},{take}\n")
+    out.write(f"{t:.1f},{kind},{n},,{over},{new},{size},{fixed},{take}\n")
 
 def _alive(pid):
     try:

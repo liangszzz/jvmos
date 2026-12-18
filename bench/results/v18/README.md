@@ -35,6 +35,7 @@ node without it, with its parameters set well. V18 tests exactly that.
 | adm300 | 38.0 ± 0 | 0.817 ± 0.001 | 48 ± 1 | 299 | 0 |
 | kv-cheap | 40.0 ± 0 | 0.771 ± 0.004 | 60 ± 1 | 217 ± 7 | 0 |
 | kv-svc | 40.0 ± 0 | 0.559 ± 0.014 | 117 ± 5 | 58 ± 11 | 0 |
+| kv-cheap-wait (V19 holdout) | 40.0 ± 0 | 0.762 ± 0.020 | 63 ± 5 | 210 ± 18 | 0 |
 
 Per phase:
 - **Slow product reads** (≥ 5 ms, a database read, ≈ the miss ratio) are flat across A1 / B / A2 for every static and
@@ -48,6 +49,9 @@ Per phase:
 
 The AI's returning-turn p95 varies too much between runs to rank the cells (sd 1.5–20 s). Columns not shown are in
 `table.md`.
+
+`kv-cheap-wait` is `kv-cheap` with `--heap-wait 10`, a mechanism added in V19 and run here afterwards as a
+holdout (`bench/results/v19/README.md`). It did not hurt: every batch ran, hit ratio within noise of `kv-cheap`.
 
 ## Findings
 1. **Admission (0.1) is what makes the node safe.**

@@ -24,7 +24,7 @@ import java.util.concurrent.*;
  *            (drawn from a separate random stream: the other schedules are the same with or without it)
  * Env: SEED (1), ITEMS_RPS (40), REPORT_RPS (5), BATCH_GAP (30), PERIOD (60), PRODUCT_RPS (0), KEYS (200000), ZIPF (0.9)
  * V18 phase shift: within [B_START, B_END) s the batch gap is BATCH_GAP_B and the product rate PRODUCT_RPS_B
- *   (unset: no phase B, the schedule is the same as before)
+ *   (unset: no phase B, the schedule is the same as before); V19: batch sizes in phase B from [BATCH_MB_MIN_B, BATCH_MB_MAX_B]
  * Output: OUT_PREFIX.req.csv (t_s,vm,kind,latency_ms,status) and a summary on stdout.
  */
 public class LoadGen {
@@ -46,6 +46,7 @@ public class LoadGen {
         double batchGap = env("BATCH_GAP", 30), period = env("PERIOD", 60);
         double bStart = env("B_START", -1), bEnd = env("B_END", -1);
         double batchGapB = env("BATCH_GAP_B", batchGap);
+        int mbMinB = (int) env("BATCH_MB_MIN_B", 150), mbMaxB = (int) env("BATCH_MB_MAX_B", 350);
 
         // ---- schedule (thinning of a Poisson process for the sinusoidal rates) ----
         var sched = new ArrayList<Req>();
@@ -63,7 +64,8 @@ public class LoadGen {
             }
             double t = 3 + rnd.nextDouble() * batchGap;      // first batch somewhere in the first gap
             while (t < dur - 10) {
-                int mb = 150 + rnd.nextInt(201), secs = 4 + rnd.nextInt(5);
+                boolean inB = t >= bStart && t < bEnd;
+                int mb = inB ? mbMinB + rnd.nextInt(mbMaxB - mbMinB + 1) : 150 + rnd.nextInt(201), secs = 4 + rnd.nextInt(5);
                 sched.add(new Req(t, vm, "batch", "/api/batch?mb=" + mb + "&secs=" + secs));
                 t += -Math.log(1 - rnd.nextDouble()) * (t >= bStart && t < bEnd ? batchGapB : batchGap);
             }

@@ -18,6 +18,7 @@ cell() {   # tag -> v15.sh POLICY and env
     static*) echo "none CACHEMB=${1#static} HOSTMB=128";;
     adm*)    echo "fixed CACHEMB=${1#adm} HOSTMB=128";;
     kv-cheap) echo "kv KVPRIO=cheap";;
+    kv-cheap-wait) echo "kv KVPRIO=cheap HEAPWAIT=10";;
     kv-svc)   echo "kv KVPRIO=services";;
   esac
 }

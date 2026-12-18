@@ -1,0 +1,8 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| kv-cheap-wait | 0.0 | 2319 / 2932 | 51 / 57 | 0.746 | 116 | 215 | 344 | 0.68 / 5.91 | 27 | 0 | 142 | 512 | 13.968 | 0.57 | 0 |
+[a]
+items: n=72150 err=0 p50=0 p95=1 p99=4 max=442 ms
+report: n=9044 err=0 p50=8 p95=14 p99=22 max=462 ms
+batch: n=51 err=6 p50=13912 p95=53820 p99=55336 max=55336 ms
+product: n=322811 err=0 p50=0 p95=7 p99=10 max=693 ms
