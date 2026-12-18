@@ -1,0 +1,79 @@
+# jvmos
+
+**Let the platform see what only the JVM knows.**
+
+On a shared node, memory is decided by parties that do not understand the application. The kernel and cgroups see
+RSS; Kubernetes sees requests and limits; an inference server sees stateless requests. The JVM knows more:
+- which memory is held by work in flight;
+- how much a heavy unit of work needs before it starts, and whether its own heap has room for it;
+- when a conversation ends;
+- what an application cache or an AI runtime's KV cache costs to give back.
+
+jvmos passes these signals to a node agent. The agent uses them to:
+- **admit** heavy work instead of letting the node stall;
+- **reclaim** memory at the right time;
+- **share elastic memory** (caches, AI KV) under one budget, cheapest first.
+
+> **Status: experimental research prototype (0.2.1).** One node, synthetic loads, no external users yet. Read the
+> measured results below before relying on any of it.
+
+## What has been measured
+
+All experiments run on one node under a cgroup memory limit, each cell 3–5 times. Reports are under
+`bench/results/*/README.md`; the full design and every conclusion are in `docs/jvm-runtime-os-design-v4.md` (Chinese).
+
+| claim | result | evidence |
+|---|---|---|
+| **Admission keeps the node safe** | Without jvmos, a static 300 MiB cache lost 6 of 40 batches on average (heap OOM) and once stalled the node for 1 956 s. With jvmos admission, the same settings run every batch, or fail cleanly with 0 stall | V18 |
+| **Elastic caches vs a tuned static size** | Under a load whose right size does not change, elastic caches only save the tuning: hit ratio 0.771 vs 0.791 for the best static size | V18 |
+| **Elastic memory vs the same split, fixed** | With an AI runtime whose KV demand grows during the run, the elastic budget beats a static setting with its own mean split: AI p95 9.0 vs 40.2 s, batches 47.4 vs 45.0, hit ratio 0.761 vs 0.757 | V19b |
+| Open | A static setting with a much larger AI bound may match it; this is being tested (V19c) | — |
+| **KV SSD tier** | Returning-turn TTFT p50 75 s → 0.73 s, batches unchanged, on CPU with 80 users | V14 |
+| **"Services first" pricing** | Worse than no jvmos with a small cache (0.559 vs 0.643). Do not use it | V18 |
+
+In short: admission is the part with clear value today. Elastic memory has one positive result, under a load where
+one component's demand grows over time; whether it beats every static setting is not yet known.
+
+## What is in it
+
+| path | what |
+|---|---|
+| `product/` | the release: Maven modules `jvmos-agent`, `jvmos-spring-boot-starter`, `jvmos-ai`, `jvmos-ai-spring`, `jvmos-ai-langchain4j`; the node agent's image and Helm chart. See [`product/README.md`](product/README.md) |
+| `agent/` | the in-JVM agent (control channel: `STAT`, `RECLAIM`, `ADMIT`, `MEMBUDGET`, `DCMD`) and the application hints |
+| `broker/` | the node agent (one Python file, standard library only) |
+| `v7/` | the embedded AI runtime: llama.cpp through FFM, KV host tier, conversation lifecycle |
+| `bench/` | experiments (E8–E13, V0–V19c): load generator, scripts, raw results and a report per experiment |
+| `k8s/` | Kubernetes experiments K1–K3b |
+| `docs/` | design documents (Chinese). `jvm-kernel-alternative.md` keeps the earlier JVM-as-kernel line (`v5/`, `v6/`, `kernel/`, `init/`), shelved |
+
+## Quick start
+
+Build (JDK 25, Maven 3.9):
+```
+cd product && mvn -q package
+```
+
+A Spring Boot service:
+```xml
+<dependency><groupId>io.jvmos</groupId><artifactId>jvmos-spring-boot-starter</artifactId><version>0.2.1</version></dependency>
+```
+```java
+@HeavyWork(needMib = 200)               // admitted by the node before it runs
+@GetMapping("/api/export") String export() { ... }
+```
+Without a node agent, every request is admitted and the service runs as before.
+
+The node agent on Kubernetes:
+```
+helm install jvmos-nodeagent product/k8s/helm/jvmos-nodeagent -n jvmos-system --create-namespace
+```
+
+The artifacts are not yet published to a Maven repository or an image registry. Build them from source
+(`mvn install`, `product/k8s/image/Dockerfile`).
+
+## Reproducing the experiments
+The benchmarks expect a Linux node with cgroup v2, systemd, llama.cpp under `/data/src` and the models under
+`/data/models`. See [`DEVELOPMENT.md`](DEVELOPMENT.md) for the node layout and the run loop.
+
+## License
+Apache License 2.0, see [`LICENSE`](LICENSE).
