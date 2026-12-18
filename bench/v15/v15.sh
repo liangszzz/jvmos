@@ -27,6 +27,11 @@ cleanup() {
   [ -d $CG ] && sudo systemctl set-property --runtime $SLICE MemoryHigh=infinity >/dev/null 2>&1
 }
 cleanup
+# The model file's page cache is charged to the cgroup that first reads it. If an earlier run's AI read it, it stays
+# charged to the slice (~0.66 GiB for 0.5B) and every later run has that much less room (seen in V19b, 2026-12-18).
+# Evict it and read it back from here, outside the slice, so every run starts the same way.
+python3 -c "import os,sys;fd=os.open(sys.argv[1],os.O_RDONLY);os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)" "$MODEL"
+cat "$MODEL" > /dev/null
 find $RES -maxdepth 1 -name "$TAG.*" ! -name "$TAG.summary" -delete
 MODE=fixed; [ "$POLICY" = kv ] && MODE=elastic
 CMB=${CACHEMB:-400}
