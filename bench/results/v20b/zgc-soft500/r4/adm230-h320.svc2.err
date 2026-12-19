@@ -1,0 +1,18 @@
+[jvmos-agent] listening on 19102
+Exception in thread "pool-1-thread-44" Exception in thread "pool-1-thread-57" java.lang.OutOfMemoryError: Java heap space
+[jvmos-agent] java.lang.IllegalArgumentException: Self-suppression not permitted
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-13" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-64" Exception in thread "pool-1-thread-39" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-23" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "HTTP-Dispatcher" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-27" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-1" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-28" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-61" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-2" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-53" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-21" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-47" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-19" java.lang.OutOfMemoryError: Java heap space

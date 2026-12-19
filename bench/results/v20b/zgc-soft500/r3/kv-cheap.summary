@@ -1,0 +1,11 @@
+/data/jvmos/bench/v15/v15.sh: line 93: [: -gt: unary operator expected
+/data/jvmos/bench/v15/v15.sh: line 93: [: -gt: unary operator expected
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| kv-cheap | 502.7 | 2891 / 3254 | 27 / 57 | 0.605 | 40 | 174 | 225 | 0.97 / 11.61 | 31 | 0 | 132 | 535 | 13.908 | 5.17 | 0 |
+[a]
+unfinished: 20
+items: n=46451 err=25698 p50=0 p95=1 p99=79 max=87410 ms
+report: n=5799 err=3245 p50=11 p95=19 p99=56 max=58848 ms
+batch: n=27 err=30 p50=15243 p95=51448 p99=55050 max=55050 ms
+product: n=176982 err=145810 p50=0 p95=7 p99=275 max=87589 ms

@@ -1,0 +1,63 @@
+[jvmos-agent] listening on 19101
+Exception in thread "pool-1-thread-35" java.lang.OutOfMemoryError: Java heap space
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-50"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-26"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-32"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-20"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-36"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-38"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-6"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-25"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-35"
+Exception in thread "pool-1-thread-1" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-42"
+Exception in thread "pool-1-thread-42" Exception in thread "pool-1-thread-9" Exception in thread "pool-1-thread-57" Exception in thread "pool-1-thread-63" Exception in thread "pool-1-thread-39" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-12" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-51" Exception in thread "pool-1-thread-29" Exception in thread "pool-1-thread-31" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-21" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-58" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-28" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-14" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-30" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-44" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-46" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-27" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-45" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-2" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-8" Exception in thread "pool-1-thread-60" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-47" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-52" Exception in thread "pool-1-thread-33" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-49" Exception in thread "pool-1-thread-17" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-5" Exception in thread "pool-1-thread-13" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-34" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-53" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-15" Exception in thread "pool-1-thread-3" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-61" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-24" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "jvmos-agent" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-37" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-10" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-55" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-98" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-99" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space

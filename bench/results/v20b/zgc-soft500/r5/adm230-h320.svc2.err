@@ -1,0 +1,93 @@
+[jvmos-agent] listening on 19102
+Exception in thread "pool-1-thread-34" Exception in thread "pool-1-thread-14" java.lang.OutOfMemoryError: Java heap space
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:741)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-13" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-17" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-16" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "jvmos-agent" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "HTTP-Dispatcher" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-60" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-27" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-15" java.lang.OutOfMemoryError: Java heap space
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:741)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-35" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-3" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-22" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-61" java.lang.OutOfMemoryError: Java heap space
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:741)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-10" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-40" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-42" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-23" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-36" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-32" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-62" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-4" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-43" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-59" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-54" java.lang.OutOfMemoryError: Java heap space
+	at java.base/sun.util.resources.cldr.TimeZoneNames.getContents(TimeZoneNames.java:77)
+	at java.base/sun.util.resources.OpenListResourceBundle.loadLookup(OpenListResourceBundle.java:137)
+	at java.base/sun.util.resources.OpenListResourceBundle.loadLookupTablesIfNecessary(OpenListResourceBundle.java:128)
+	at java.base/sun.util.resources.OpenListResourceBundle.handleKeySet(OpenListResourceBundle.java:96)
+	at java.base/java.util.ResourceBundle.containsKey(ResourceBundle.java:2260)
+	at java.base/sun.util.locale.provider.LocaleResources.getTimeZoneNames(LocaleResources.java:341)
+	at java.base/sun.util.locale.provider.TimeZoneNameUtility.explicitDstOffset(TimeZoneNameUtility.java:183)
+	at java.base/java.time.format.DateTimeFormatterBuilder$ZoneTextPrinterParser.format(DateTimeFormatterBuilder.java:4509)
+	at java.base/java.time.format.DateTimeFormatterBuilder$CompositePrinterParser.format(DateTimeFormatterBuilder.java:2538)
+	at java.base/java.time.format.DateTimeFormatter.formatTo(DateTimeFormatter.java:1905)
+	at java.base/java.time.format.DateTimeFormatter.format(DateTimeFormatter.java:1879)
+	at jdk.httpserver/sun.net.httpserver.ExchangeImpl.sendResponseHeaders(ExchangeImpl.java:218)
+	at jdk.httpserver/sun.net.httpserver.HttpExchangeImpl.sendResponseHeaders(HttpExchangeImpl.java:85)
+	at V13Svc.reply(V13Svc.java:139)
+	at V13Svc.lambda$main$3(V13Svc.java:86)
+	at V13Svc$$Lambda/0x00000000560db890.handle(Unknown Source)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at JvmosHints$1.doFilter(JvmosHints.java:239)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-6" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-49" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-38" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-44" Exception in thread "pool-1-thread-12" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-57" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-18" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-53" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-1" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-25" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-33" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-41" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-8" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-9" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-30" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-11" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-7" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-63" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-29" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-64" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-2" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-52" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-46" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-37" java.lang.OutOfMemoryError: Java heap space

@@ -1,0 +1,33 @@
+[jvmos-agent] listening on 19101
+Exception in thread "HTTP-Dispatcher" Exception in thread "jvmos-agent" Exception in thread "jvmos-zgc-soft" java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.HashMap.newNode(HashMap.java:1910)
+	at java.base/java.util.HashMap.putVal(HashMap.java:649)
+	at java.base/java.util.HashMap.put(HashMap.java:619)
+	at java.base/java.util.HashSet.add(HashSet.java:230)
+	at java.base/java.util.Collections$SynchronizedCollection.add(Collections.java:2332)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl.requestStarted(ServerImpl.java:1049)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Dispatcher.run(ServerImpl.java:575)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.io.BufferedWriter.<init>(BufferedWriter.java:106)
+	at java.base/java.io.BufferedWriter.<init>(BufferedWriter.java:118)
+	at java.base/java.io.PrintWriter.<init>(PrintWriter.java:167)
+	at JvmosAgent.serve(JvmosAgent.java:47)
+	at JvmosAgent.lambda$premain$0(JvmosAgent.java:34)
+	at JvmosAgent$$Lambda/0x00000000a1040c68.run(Unknown Source)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-7" Exception in thread "pool-1-thread-10" Exception in thread "pool-1-thread-35" Exception in thread "pool-1-thread-58" Exception in thread "pool-1-thread-20" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-33" java.lang.OutOfMemoryError: Java heap space
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:741)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-36" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space

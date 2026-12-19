@@ -1,0 +1,35 @@
+[jvmos-agent] listening on 19101
+Exception in thread "jvmos-agent" java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.nio.HeapByteBuffer.<init>(HeapByteBuffer.java:75)
+	at java.base/java.nio.ByteBuffer.allocate(ByteBuffer.java:398)
+	at java.base/sun.nio.cs.StreamDecoder.<init>(StreamDecoder.java:248)
+	at java.base/sun.nio.cs.StreamDecoder.<init>(StreamDecoder.java:236)
+	at java.base/sun.nio.cs.StreamDecoder.forInputStreamReader(StreamDecoder.java:85)
+	at java.base/java.io.InputStreamReader.<init>(InputStreamReader.java:122)
+	at JvmosAgent.serve(JvmosAgent.java:46)
+	at JvmosAgent.lambda$premain$0(JvmosAgent.java:34)
+	at JvmosAgent$$Lambda/0x000000002f040c68.run(Unknown Source)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-11" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-7" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "HTTP-Dispatcher" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-6"
+Exception in thread "pool-1-thread-6" Exception in thread "pool-1-thread-31" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-47"
+Exception in thread "pool-1-thread-47" Exception in thread "pool-1-thread-60" Exception in thread "jvmos-zgc-soft" Exception in thread "pool-1-thread-12" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-14" Exception in thread "pool-1-thread-63" Exception in thread "pool-1-thread-35" Exception in thread "pool-1-thread-26" Exception in thread "pool-1-thread-44" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-9" Exception in thread "pool-1-thread-1" Exception in thread "pool-1-thread-30" Exception in thread "pool-1-thread-18" Exception in thread "pool-1-thread-22" Exception in thread "pool-1-thread-2" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space

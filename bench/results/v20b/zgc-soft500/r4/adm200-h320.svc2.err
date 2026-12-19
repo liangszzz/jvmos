@@ -1,0 +1,96 @@
+[jvmos-agent] listening on 19102
+Exception in thread "pool-1-thread-36" java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.lang.StringLatin1.toChars(StringLatin1.java:78)
+	at java.base/java.lang.String.toCharArray(String.java:4413)
+	at jdk.httpserver/com.sun.net.httpserver.Headers.normalize(Headers.java:152)
+	at jdk.httpserver/com.sun.net.httpserver.Headers.add(Headers.java:240)
+	at jdk.httpserver/sun.net.httpserver.Request.headers(Request.java:259)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:792)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-54" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-29" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-25" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-23" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-11" java.lang.OutOfMemoryError: Java heap space
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:741)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-48" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "HTTP-Dispatcher" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-45" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-58" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-40" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-31" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-14" Exception in thread "pool-1-thread-24" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-47" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-22"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-21"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-17"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-61"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-49"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-32"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-59"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-64"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-57"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-34"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-28"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-44"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-62"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-15"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-26"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-1"
+Exception in thread "pool-1-thread-53" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-3" Exception in thread "ForkJoinPool.commonPool-worker-2" [jvmos-agent] java.lang.IllegalArgumentException: Self-suppression not permitted
+Exception in thread "pool-1-thread-12" Exception in thread "pool-1-thread-56" Exception in thread "pool-1-thread-50" Exception in thread "pool-1-thread-39" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-33" Exception in thread "pool-1-thread-63" Exception in thread "pool-1-thread-10" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-6" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-8" java.lang.OutOfMemoryError: Java heap space
+	at jdk.httpserver/sun.net.httpserver.LeftOverInputStream.skip(LeftOverInputStream.java:113)
+	at jdk.httpserver/sun.net.httpserver.LeftOverInputStream.drain(LeftOverInputStream.java:137)
+	at jdk.httpserver/sun.net.httpserver.LeftOverInputStream.close(LeftOverInputStream.java:70)
+	at jdk.httpserver/sun.net.httpserver.FixedLengthOutputStream.close(FixedLengthOutputStream.java:94)
+	at jdk.httpserver/sun.net.httpserver.PlaceholderOutputStream.close(ExchangeImpl.java:486)
+	at V13Svc.reply(V13Svc.java:140)
+	at V13Svc.lambda$main$1(V13Svc.java:84)
+	at V13Svc$$Lambda/0x00000000550db698.handle(Unknown Source)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at JvmosHints$1.doFilter(JvmosHints.java:239)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space

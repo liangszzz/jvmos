@@ -1,0 +1,10 @@
+/data/jvmos/bench/v15/v15.sh: line 93: [: -gt: unary operator expected
+/data/jvmos/bench/v15/v15.sh: line 93: [: -gt: unary operator expected
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| adm200-h128 | 0.0 | 2482 / 2925 | 41 / 57 | 0.730 | 116 | 199 | 296 | 2.01 / 38.78 | 55 | 0 | 96 | 556 | 13.665 | 0.77 | 0 |
+[a]
+items: n=72141 err=9 p50=0 p95=1 p99=5 max=2348 ms
+report: n=9042 err=2 p50=11 p95=18 p99=29 max=2297 ms
+batch: n=41 err=16 p50=14284 p95=44903 p99=54380 max=54380 ms
+product: n=322805 err=6 p50=0 p95=7 p99=10 max=30356 ms

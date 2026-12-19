@@ -1,0 +1,84 @@
+[jvmos-agent] listening on 19101
+Exception in thread "pool-1-thread-6" java.lang.OutOfMemoryError: Java heap space
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "main"
+Exception in thread "pool-1-thread-39" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-20"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-25"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-60"
+Exception in thread "pool-1-thread-19" Exception in thread "pool-1-thread-14" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-22" Exception in thread "pool-1-thread-53" Exception in thread "pool-1-thread-47" Exception in thread "HTTP-Dispatcher" Exception in thread "pool-1-thread-34" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-36" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "jvmos-agent" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-54" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-4" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+	at java.base/jdk.internal.util.ReferencedKeyMap.lookupKey(ReferencedKeyMap.java:170)
+	at java.base/jdk.internal.util.ReferencedKeyMap.getNoCheckStale(ReferencedKeyMap.java:209)
+	at java.base/jdk.internal.util.ReferencedKeyMap.get(ReferencedKeyMap.java:202)
+	at java.base/java.util.Map.computeIfAbsent(Map.java:1065)
+	at java.base/java.util.ResourceBundle$Control.getCandidateLocales(ResourceBundle.java:2830)
+	at java.base/sun.util.locale.provider.LocaleServiceProviderPool.getLookupLocales(LocaleServiceProviderPool.java:349)
+	at java.base/sun.util.locale.provider.LocaleServiceProviderPool.getLocalizedObjectImpl(LocaleServiceProviderPool.java:278)
+	at java.base/sun.util.locale.provider.LocaleServiceProviderPool.getLocalizedObject(LocaleServiceProviderPool.java:245)
+	at java.base/sun.util.locale.provider.TimeZoneNameUtility.retrieveDisplayNamesImpl(TimeZoneNameUtility.java:209)
+	at java.base/sun.util.locale.provider.TimeZoneNameUtility.retrieveDisplayNames(TimeZoneNameUtility.java:120)
+	at java.base/java.time.format.DateTimeFormatterBuilder$ZoneTextPrinterParser.getDisplayName(DateTimeFormatterBuilder.java:4469)
+	at java.base/java.time.format.DateTimeFormatterBuilder$ZoneTextPrinterParser.format(DateTimeFormatterBuilder.java:4524)
+	at java.base/java.time.format.DateTimeFormatterBuilder$CompositePrinterParser.format(DateTimeFormatterBuilder.java:2538)
+	at java.base/java.time.format.DateTimeFormatter.formatTo(DateTimeFormatter.java:1905)
+	at java.base/java.time.format.DateTimeFormatter.format(DateTimeFormatter.java:1879)
+	at jdk.httpserver/sun.net.httpserver.ExchangeImpl.sendResponseHeaders(ExchangeImpl.java:218)
+	at jdk.httpserver/sun.net.httpserver.HttpExchangeImpl.sendResponseHeaders(HttpExchangeImpl.java:85)
+	at V13Svc.reply(V13Svc.java:139)
+	at V13Svc.lambda$main$1(V13Svc.java:84)
+	at V13Svc$$Lambda/0x000000005c0ddf28.handle(Unknown Source)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at JvmosHints$1.doFilter(JvmosHints.java:239)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Exception in thread "pool-1-thread-37" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-45" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-32" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-21" Exception in thread "pool-1-thread-1" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-43" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-30" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-48" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-13" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-29" Exception in thread "pool-1-thread-28" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-18" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-24" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-15" Exception in thread "pool-1-thread-33" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-62" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-58" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-61" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-55" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-10" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-23" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-59" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-40" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-17" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:741)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.runWith(Thread.java:1487)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "HttpClient-1-SelectorManager" java.lang.OutOfMemoryError: Java heap space

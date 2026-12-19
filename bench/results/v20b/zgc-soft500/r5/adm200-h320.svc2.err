@@ -1,0 +1,57 @@
+[jvmos-agent] listening on 19102
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "jvmos-zgc-soft"
+Exception in thread "pool-1-thread-41" Exception in thread "pool-1-thread-36" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-12"
+java.lang.OutOfMemoryError: Java heap space
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-41"
+Exception in thread "pool-1-thread-13" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-39" Exception in thread "pool-1-thread-25" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-10"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-11"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-29"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-28"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-47"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-33"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-21"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-27"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-54"
+Exception in thread "pool-1-thread-9" Exception in thread "pool-1-thread-20" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-55"
+Exception in thread "pool-1-thread-17" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-9"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-58"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-57"
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-46"
+Exception in thread "pool-1-thread-16" Exception in thread "pool-1-thread-45" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-34" java.lang.OutOfMemoryError: Java heap space
+[jvmos-agent] java.lang.IllegalArgumentException: Self-suppression not permitted
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-48" Exception in thread "pool-1-thread-14" Exception in thread "pool-1-thread-37" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-6" Exception in thread "pool-1-thread-24" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-32" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-35" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-44" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-42" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "HTTP-Dispatcher" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-43" Exception in thread "pool-1-thread-15" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space

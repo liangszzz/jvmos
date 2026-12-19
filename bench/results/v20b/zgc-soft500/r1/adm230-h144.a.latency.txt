@@ -1,0 +1,5 @@
+unfinished: 10
+items: n=39111 err=33036 p50=0 p95=1 p99=233 max=58976 ms
+report: n=4848 err=4196 p50=11 p95=19 p99=35 max=36118 ms
+batch: n=19 err=38 p50=8308 p95=50025 p99=50025 max=50025 ms
+product: n=164470 err=158334 p50=0 p95=7 p99=12 max=58957 ms

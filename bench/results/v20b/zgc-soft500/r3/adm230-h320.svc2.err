@@ -1,0 +1,84 @@
+[jvmos-agent] listening on 19102
+Exception in thread "pool-1-thread-24" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-21"
+Exception in thread "pool-1-thread-56" 
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "jvmos-zgc-soft"
+java.lang.OutOfMemoryError: Java heap space
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "HTTP-Dispatcher"
+Exception in thread "pool-1-thread-58" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-57" java.lang.OutOfMemoryError: Java heap space
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "pool-1-thread-24"
+Exception in thread "pool-1-thread-51" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-62" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-12" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-34" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-3" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-16" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-61" java.lang.OutOfMemoryError: Java heap space
+[jvmos-agent] java.lang.IllegalArgumentException: Self-suppression not permitted
+Exception in thread "pool-1-thread-63" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-54" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-26" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-39" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-27" Exception in thread "pool-1-thread-55" java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.lang.invoke.MethodType.makeImpl(MethodType.java:393)
+	at java.base/java.lang.invoke.MethodType.methodType(MethodType.java:375)
+	at java.base/java.lang.invoke.MemberName.getMethodType(MemberName.java:146)
+	at java.base/java.lang.invoke.DirectMethodHandle.makeAllocator(DirectMethodHandle.java:139)
+	at java.base/java.lang.invoke.DirectMethodHandle.make(DirectMethodHandle.java:132)
+	at java.base/java.lang.invoke.MethodHandles$Lookup.getDirectConstructorCommon(MethodHandles.java:3967)
+	at java.base/java.lang.invoke.MethodHandles$Lookup.getDirectConstructor(MethodHandles.java:3960)
+	at java.base/java.lang.invoke.MethodHandles$Lookup.unreflectConstructor(MethodHandles.java:3351)
+	at java.base/java.lang.invoke.MethodHandleImpl$1.unreflectConstructor(MethodHandleImpl.java:1602)
+	at java.base/jdk.internal.reflect.MethodHandleAccessorFactory.newConstructorAccessor(MethodHandleAccessorFactory.java:106)
+	at java.base/jdk.internal.reflect.ReflectionFactory.newConstructorAccessor(ReflectionFactory.java:138)
+	at java.base/java.lang.reflect.Constructor.acquireConstructorAccessor(Constructor.java:546)
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:496)
+	at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:483)
+	at java.base/java.util.ResourceBundle$ResourceBundleProviderHelper.newResourceBundle(ResourceBundle.java:3522)
+	at java.base/java.util.ResourceBundle$1.newResourceBundle(ResourceBundle.java:408)
+	at java.base/sun.util.resources.Bundles.findBundleOf(Bundles.java:207)
+	at java.base/sun.util.resources.Bundles.loadBundleOf(Bundles.java:143)
+	at java.base/sun.util.resources.Bundles.of(Bundles.java:104)
+	at java.base/sun.util.resources.LocaleData.getBundle(LocaleData.java:179)
+	at java.base/sun.util.resources.LocaleData.getTimeZoneNames(LocaleData.java:111)
+	at java.base/sun.util.locale.provider.LocaleResources.getTimeZoneNames(LocaleResources.java:338)
+	at java.base/sun.util.locale.provider.TimeZoneNameUtility.explicitDstOffset(TimeZoneNameUtility.java:183)
+	at java.base/java.time.format.DateTimeFormatterBuilder$ZoneTextPrinterParser.format(DateTimeFormatterBuilder.java:4509)
+	at java.base/java.time.format.DateTimeFormatterBuilder$CompositePrinterParser.format(DateTimeFormatterBuilder.java:2538)
+	at java.base/java.time.format.DateTimeFormatter.formatTo(DateTimeFormatter.java:1905)
+	at java.base/java.time.format.DateTimeFormatter.format(DateTimeFormatter.java:1879)
+	at jdk.httpserver/sun.net.httpserver.ExchangeImpl.sendResponseHeaders(ExchangeImpl.java:218)
+	at jdk.httpserver/sun.net.httpserver.HttpExchangeImpl.sendResponseHeaders(HttpExchangeImpl.java:85)
+	at V13Svc.reply(V13Svc.java:139)
+	at V13Svc.lambda$main$3(V13Svc.java:86)
+	at V13Svc$$Lambda/0x000000006c0de378.handle(Unknown Source)
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-22" Exception in thread "pool-1-thread-33" Exception in thread "pool-1-thread-31" Exception in thread "pool-1-thread-11" Exception in thread "pool-1-thread-32" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-28" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-20" Exception in thread "pool-1-thread-23" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-5" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-41" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-7" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-6" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-45" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-53" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-15" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-17" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-30" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-10" Exception in thread "pool-1-thread-44" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-2" java.lang.OutOfMemoryError: Java heap space
+java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-9" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-35" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-18" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-25" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "pool-1-thread-52" java.lang.OutOfMemoryError: Java heap space
+Exception in thread "HttpClient-1-SelectorManager" java.lang.OutOfMemoryError: Java heap space
