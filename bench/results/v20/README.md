@@ -3,6 +3,16 @@
 Every run up to V19c used G1. V20 runs the same load, limit and cells on ZGC (JDK 25, generational ZGC) and asks two
 questions: does what V18–V19c found hold on ZGC, and how does ZGC compare with G1 cell for cell?
 
+> **Correction (V20b, 2026-12-19).** Three things below need a qualification:
+> - **Service-heap OOMs** ("Java heap space" in the services' stderr) occurred in 6 of these 25 runs, none on G1.
+>   The table and findings did not count them.
+> - **The ~500 MiB heap commit in finding 2 is a mean.** During batches, service heaps peak near `-Xmx` (900 MiB)
+>   on both GCs.
+> - **The wasted RECLAIMs in finding 3 include 32 a run on the AI.** The AI's memory is off-heap KV, so a RECLAIM
+>   on it is wasted on G1 too. On the services alone: G1 12.0 worked and 8.8 wasted a run, ZGC 0 and 80.8.
+>
+> See `../v20b/README.md`.
+
 ## Setup
 - Same load (A1 / batch window B / A2, 600 s), limit (3040M) and admission as V19–V19c; `bench/v20/v20.sh`.
 - `bench/v15/v15.sh` has a GC switch: `GC=g1` (default, as before) or `GC=zgc`, which runs the services and the AI

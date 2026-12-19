@@ -89,7 +89,7 @@ while kill -0 $LA 2>/dev/null || kill -0 $AIPID 2>/dev/null; do
   # process is throttled too hard to exit. So lift MemoryHigh, TERM the AI, and KILL it 30 s later. The run is then
   # marked in $TAG.watchdog and its numbers stop at the deadline.
   # A load generator stuck the same way gets 300 s more, then goes too.
-  el=$(echo "$(date +%s.%N) - $t0" | bc | cut -d. -f1)
+  el=$(echo "$(date +%s.%N) - $t0" | bc | cut -d. -f1); el=${el:-0}  # bc prints .5, not 0.5
   if { ! kill -0 $LA 2>/dev/null || [ $el -gt $(( DUR + ${AIGRACE:-900} + 300 )) ]; } && [ $el -gt $(( DUR + ${AIGRACE:-900} )) ]; then
     if [ -z "${WD:-}" ]; then WD=$(date +%s)
       echo "ai did not finish: stopped at $el s" >> $RES/$TAG.ai.log; echo "watchdog $el s" > $RES/$TAG.watchdog
