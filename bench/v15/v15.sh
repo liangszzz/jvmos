@@ -84,8 +84,18 @@ PRODUCT_RPS=${PRODUCT_RPS:-150} KEYS=${KEYS:-200000} ZIPF=${ZIPF:-0.9} taskset -
 echo "t_s,cg_current_mib,cg_stall_ms,ai_cg_mib,ai_file_mib,ai_io_some_ms" > $RES/$TAG.csv
 io0=$(sed -n 's/^some .*total=//p' $AICG/io.pressure 2>/dev/null); io0=${io0:-0}; t0=$(date +%s.%N)
 while kill -0 $LA 2>/dev/null || kill -0 $AIPID 2>/dev/null; do
-  if ! kill -0 $LA 2>/dev/null && [ $(echo "$(date +%s.%N) - $t0 > $DUR + ${AIGRACE:-900}" | bc) = 1 ]; then
-    echo "ai did not finish: stopped at $(echo "$(date +%s.%N) - $t0" | bc | cut -d. -f1) s" >> $RES/$TAG.ai.log; kill $AIPID; fi
+  # Watchdog: the AI gets AIGRACE s after the load ends. A plain kill is not enough when the slice sits above
+  # MemoryHigh with memory it cannot reclaim (ZGC shmem, no swap; V20b r1 froze for 6000 s, 2026-12-19): every
+  # process is throttled too hard to exit. So lift MemoryHigh, TERM the AI, and KILL it 30 s later. The run is then
+  # marked in $TAG.watchdog and its numbers stop at the deadline.
+  # A load generator stuck the same way gets 300 s more, then goes too.
+  el=$(echo "$(date +%s.%N) - $t0" | bc | cut -d. -f1)
+  if { ! kill -0 $LA 2>/dev/null || [ $el -gt $(( DUR + ${AIGRACE:-900} + 300 )) ]; } && [ $el -gt $(( DUR + ${AIGRACE:-900} )) ]; then
+    if [ -z "${WD:-}" ]; then WD=$(date +%s)
+      echo "ai did not finish: stopped at $el s" >> $RES/$TAG.ai.log; echo "watchdog $el s" > $RES/$TAG.watchdog
+      sudo systemctl set-property --runtime $SLICE MemoryHigh=infinity >/dev/null 2>&1; kill $AIPID $LA 2>/dev/null
+    elif [ $(( $(date +%s) - WD )) -ge 30 ]; then kill -9 $AIPID $LA 2>/dev/null; fi
+  fi
   io=$(sed -n 's/^some .*total=//p' $AICG/io.pressure 2>/dev/null); fl=$(sed -n 's/^file //p' $AICG/memory.stat 2>/dev/null)
   printf '%.1f,%d,%d,%d,%d,%d\n' $(echo "$(date +%s.%N) - $t0" | bc) $(( $(cat $CG/memory.current) >> 20 )) $(( ($(stall) - stall0) / 1000 )) \
     $(( $(cat $AICG/memory.current 2>/dev/null || echo 0) >> 20 )) $(( ${fl:-0} >> 20 )) $(( (${io:-0} - io0) / 1000 )) >> $RES/$TAG.csv
