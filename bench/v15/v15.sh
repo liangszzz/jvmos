@@ -14,6 +14,7 @@
 #      PRICEUNIT (rate | oneoff: the V13-V15 sort, control)  HEAPWAIT (0; V19: s a held batch waits before its heap's cache gives beyond the cold tail)
 #      DROPCACHE=1 (drop the page cache once the AI is loaded: the mmapped model file is charged to the slice)
 #      KVFLOOR (V21: MiB, --kv-ai-floor: the AI cap never goes below this much host tier unless the slice stalls)
+#      AIPEAKS (V22: S:E[,S:E...] windows with AIPEAKUSERS (40) more AI users, arriving over AIPEAKRAMP s (30))
 # CPUs: AI 0-5 (6 threads), database 6-7, services 8-13, load generator + broker 14-15.
 set -uo pipefail
 JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
@@ -62,7 +63,7 @@ SSDARGS=""; [ -n "${SSD:-}" ] && { rm -rf $SSD; mkdir -p $SSD; SSDARGS="ssd=$SSD
 MALLOC_MMAP_THRESHOLD_=65536 sh -c "echo \$\$ | sudo tee $AICG/cgroup.procs >/dev/null; exec taskset -c 0-5 $JAVA_HOME/bin/java -Xmx512m $GCF \
   -javaagent:$O12/jvmos-agent.jar=$AIPORT --enable-native-access=ALL-UNNAMED -cp $O12/classes:$O12/jvmos-agent.jar V12App \
   lib=$LIB model=$MODEL ngl=${NGL:-0} evict=return users=${AIUSERS:-40} duration=$DUR \
-  ramp=120 thinkmin=${THINKMIN:-30} thinkmax=${THINKMAX:-90} threads=${AITHREADS:-6} slots=8 slotctx=1024 maxtokens=32 ctxwords=220 qmin=15 qspan=15 hostbudget=${HOSTMB:-8192} $SSDARGS \
+  ramp=120 thinkmin=${THINKMIN:-30} thinkmax=${THINKMAX:-90} threads=${AITHREADS:-6} slots=8 slotctx=1024 maxtokens=32 ctxwords=220 qmin=15 qspan=15 hostbudget=${HOSTMB:-8192} $SSDARGS${AIPEAKS:+ peaks=$AIPEAKS peakusers=${AIPEAKUSERS:-40} peakramp=${AIPEAKRAMP:-30}} \
   out=$RES/$TAG.ai" > $RES/$TAG.ai.log 2>&1 &
 AIPID=$!
 VMS=""

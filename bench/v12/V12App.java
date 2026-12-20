@@ -80,17 +80,26 @@ public class V12App {
         });
         List<Thread> ts = new ArrayList<>();
         AtomicInteger userIds = new AtomicInteger();
-        for (int u = 0; u < users; u++) {
-            double arrive = ramp * (double) u / users;
+        List<double[]> specs = new ArrayList<>();                    // per slot: arrive s, end s, peak (0 / 1)
+        for (int u = 0; u < users; u++) specs.add(new double[]{ramp * (double) u / users, end, 0});
+        // V22: periodic peaks. peaks=S:E[,S:E...] adds peakusers users (40) in each window, arriving over its first
+        // peakramp s (30). At E they stop thinking, end their conversations (their KV is freed) and leave.
+        if (!s("peaks", "").isEmpty()) for (String w : s("peaks", "").split(",")) {
+            double ps = Double.parseDouble(w.split(":")[0]), pe = Math.min(end, Double.parseDouble(w.split(":")[1]));
+            int pu = i("peakusers", 40), pr = i("peakramp", 30);
+            for (int u = 0; u < pu; u++) specs.add(new double[]{ps + pr * (double) u / pu, pe, 1});
+        }
+        for (double[] sp : specs) {
+            double arrive = sp[0], uend = sp[1]; int peak = (int) sp[2];
             ts.add(Thread.ofVirtual().start(() -> {
                 Random r = new Random(userIds.get() * 7919L + 1);
                 try { Thread.sleep((long) (arrive * 1000)); } catch (InterruptedException x) { return; }
-                while ((System.nanoTime() - t0) / 1e9 < end) {          // one user after another in this slot
+                while ((System.nanoTime() - t0) / 1e9 < uend) {         // one user after another in this slot
                     int uid = userIds.incrementAndGet();
                     r = new Random(uid * 7919L + 1);
                     List<JvmosConversations.Msg> h = new ArrayList<>(List.of(new JvmosConversations.Msg("system", system)));
                     try {
-                        for (int k = 0; k < turns && (System.nanoTime() - t0) / 1e9 < end; k++) {
+                        for (int k = 0; k < turns && (System.nanoTime() - t0) / 1e9 < uend; k++) {
                             StringBuilder q = new StringBuilder("User ").append(uid).append(", question ").append(k + 1).append(':');
                             if (k == 0 && i("ctxwords", 0) > 0) {   // the first message carries pasted context (a document, a log)
                                 q.append(" Here is my context:");
@@ -104,8 +113,10 @@ public class V12App {
                                     .get(300, TimeUnit.SECONDS);
                             long te = System.nanoTime(); if (first[0] == 0) first[0] = te;
                             h.add(new JvmosConversations.Msg("assistant", reply));
-                            rec.add(String.format(Locale.ROOT, "%.2f,%d,%d,%.1f,%.1f", (ts0 - t0) / 1e9, uid, k, (first[0] - ts0) / 1e6, (te - ts0) / 1e6));
-                            Thread.sleep((long) ((thinkMin + r.nextDouble() * (thinkMax - thinkMin)) * 1000));
+                            rec.add(String.format(Locale.ROOT, "%.2f,%d,%d,%.1f,%.1f,%d", (ts0 - t0) / 1e9, uid, k, (first[0] - ts0) / 1e6, (te - ts0) / 1e6, peak));
+                            double think = thinkMin + r.nextDouble() * (thinkMax - thinkMin);
+                            if (peak == 1) think = Math.min(think, Math.max(0, uend - (System.nanoTime() - t0) / 1e9));
+                            Thread.sleep((long) (think * 1000));
                         }
                     } catch (Exception e) { failed.incrementAndGet(); if (failed.get() <= 5) System.err.println("user " + uid + ": " + e); }
                     finally { core.end(h); }
@@ -121,7 +132,7 @@ public class V12App {
                 userIds.get(), r.size(), failed.get(), V7Bench.pct(first, 50), V7Bench.pct(first, 95), V7Bench.pct(later, 50), V7Bench.pct(later, 95), V7Bench.pct(later, 99),
                 budget.get(), V8Bench.peakRssMib(), core.stats());
         System.out.println(line);
-        Files.writeString(Path.of(out + ".turns.csv"), "t_s,user,turn,ttft_ms,e2e_ms\n" + String.join("\n", rec) + "\n");
+        Files.writeString(Path.of(out + ".turns.csv"), "t_s,user,turn,ttft_ms,e2e_ms,peak\n" + String.join("\n", rec) + "\n");
         synchronized (tl) { Files.writeString(Path.of(out + ".timeline.csv"), tl); }
         core.close();
         System.exit(0);
