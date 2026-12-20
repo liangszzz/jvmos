@@ -142,6 +142,9 @@ def main():
     ap.add_argument("--heap-wait", type=float, default=0,
                     help="V19: with --kv-prio cheap, a heavy unit held this many s by its own JVM's heap may take that heap's "
                          "cache beyond its cold tail (as much as the unit needs); 0 = never")
+    ap.add_argument("--kv-ai-floor", action="store_true",
+                    help="V21: with --kv-prio ai or cheap, the AI's cap stays at least at what it holds (and may grow) "
+                         "while free memory is above --kv-free, whatever heavy units are queued")
     ap.add_argument("--kv-min", type=int, default=32, help="V11: MiB of host tier always left to a unit")
     ap.add_argument("--kv-max", type=int, default=4096, help="V11: largest budget (heap + host tier) given")
     ap.add_argument("--kv-step", type=int, default=64, help="V11: MiB a budget grows per tick when memory is free")
@@ -498,11 +501,25 @@ def kv_budget(a, st, alive, out, t, free):
             # it, its turns slow, its spare compute (so its cheap part) goes to 0, and nothing is ever taken (the 7B
             # busy-GPU AI-first run thrashed for hours). Then the broker takes what is needed, as services first.
             stalling = STALL[1] > now
-            lim = deficit if stalling else cheap
-            take = min(max(deficit, 0), lim) if deficit > 32 else 0
-            new = min(a.kv_max, heap + host - take if take else heap + host + a.kv_step)
-            new = max(heap + a.kv_min, new)
-            deficit -= take
+            if a.kv_ai_floor and not stalling and "kv_host_mib" in st[n]:   # the AI only; caches as before
+                # V21: a queued heavy unit does not shrink or freeze the AI while the slice has headroom. Without
+                # this the deficit (--kv-free + the next unit's need x admit-factor) stayed positive through the
+                # batch window although 400-900 MiB were free; the AI's cap was cut to its cheap part or held a few
+                # MiB above its use, and it dropped conversations (V19c kv-cheap: ~35 recomputes, AI p95 9.3 s vs
+                # 1.4 s with a static 320 MiB bound). Here the AI's cap never goes below what it holds unless free
+                # memory is under --kv-free, and it grows by up to --kv-step while free memory stays above it.
+                # Admission still decides when the heavy unit runs; the services' caches still pay the deficit.
+                short = a.kv_free - (free - held)
+                take = min(short, cheap) if short > 32 else 0
+                new = heap + host - take if take else heap + host + max(0, min(a.kv_step, -short))
+                new = max(heap + a.kv_min, min(a.kv_max, new))
+                deficit -= take
+            else:
+                lim = deficit if stalling else cheap
+                take = min(max(deficit, 0), lim) if deficit > 32 else 0
+                new = min(a.kv_max, heap + host - take if take else heap + host + a.kv_step)
+                new = max(heap + a.kv_min, new)
+                deficit -= take
         elif plan is not None:
             if plan.get(n, 0) < 16:
                 continue
