@@ -191,6 +191,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 - 校验：IP 头和 TCP/ICMP 校验和都验证；ICMP 回显应答；连接表上限 4096，半开连接上限 256，空闲 120 s 回收。
 - HTTP：管线化请求按序回答；发送缓冲超过 1 MiB 时暂停解析，等发送排空；`Connection: close` 与对端半关闭都在发完响应后关闭；请求头超过 8 KiB 返回 431。
 - **测试**：`formc/test/run-tcp-tests.sh clean|lossy` 把 NetStack 接到一个 tap 设备上，在临时网络命名空间（`unshare -n`，脚本结束即消失）里让 Linux 自己的 TCP 栈当对端。`lossy` 用 `tc netem`（延迟 5±2 ms、丢包 2 %、乱序 10 %、重复 0.5 %、损坏 0.1 %）再加 Java 侧的丢包 2 %、乱序 3 %、重复 0.5 %。两种模式各 14/11 项全部通过：1 500 个 keep-alive 请求、管线化、逐字节发送请求、半关闭、32 MiB 下载（干净链路 105 MiB/s，有损链路 8 MiB 完整、1.1 MiB/s）、客户端 4 KiB 接收缓冲加停读 1.5 s（零窗口探测）、200 并发连接、RST、431、连接表回收。
+- **主动连接**：`NetStack.connect(ip, port, Listener)`，回调 `connected/data/peerClosed/closed`（都在包循环线程上，不能阻塞），再配 `send/close/abort`。包含 ARP 请求与应答、ARP 缓存、按子网掩码和网关（`mask`/`gw`）选下一跳；SYN 带 MSS 和窗口缩放，收到 SYN-ACK 后协商；SYN 和 ARP 丢了按 RTO 指数退避重试，5 次后以 `closed(error)` 结束；对端 RST（端口关闭）以 `closed(error)` 结束。测试（`tcp_client_tests.py`，Linux 上的 Python 当服务端）：下载 0/100 B/20 MiB、上传 10 MiB 并校验内容、40 个并发外连、连关闭的端口、连不存在的主机；干净链路 7/7，有损链路 7/7（干净链路下载约 83 MiB/s、上传约 129 MiB/s）。
 - 在 jkern 里（QEMU 用户态网络）吞吐没有退步：1 / 8 / 32 连接约 15 k / 52 k / 66 k rps，错误数为 0。
 
 ### 资源配额（`Quotas.java`、平台调用 1004/1005）
@@ -216,7 +217,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 
 - SMP 用一把巨锁（见下一节），内核代码在多个 CPU 上仍是串行的，只有用户代码和 LKL 内部在并行。设备中断固定发给 CPU 0。最多 8 个 CPU（`MAX_CPUS`）；CPU 的 x2APIC ID 假定等于序号（QEMU 默认拓扑如此）。
 - 形态 B 的 HTTP 服务在多 CPU 下反而更慢，原因见 SMP 一节。
-- 形态 C 的 TCP 只做服务端被动打开（没有主动连接），没有 SACK、时间戳、延迟 ACK，IP 分片直接丢弃，仅 IPv4。见下一节。
+- 形态 C 的 TCP 没有 SACK、时间戳、延迟 ACK，IP 分片直接丢弃，仅 IPv4。主动连接只有 `NetStack` 层的异步 API，还没有开放给应用的能力对象。见下一节。
 - 形态 C 的资源配额只能**限制**，不能做到堆的硬分区：所有应用共用一个 Java 堆；失控的 worker 线程无法被终止（Java 没有 `Thread.stop`），只能冻结并放弃，其已分配的内存不会回收。
 - 形态 C 仍用 LKL 提供 ext4 根文件系统（JVM 自身的文件）。只有网络路径是 Java。
 - 文件 mmap 按需读入但仍是每进程私有副本（不与 LKL 页缓存共享页面）。没有 vDSO（时钟走 syscall）。`flock` 返回 ENOSYS（hsperfdata 警告）。

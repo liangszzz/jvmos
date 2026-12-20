@@ -34,6 +34,7 @@ final class NetStack {
     static final long MIN_RTO = 200_000_000L, MAX_RTO = 60_000_000_000L, INIT_RTO = 1_000_000_000L;
     static final long TIME_WAIT_NS = 2_000_000_000L, IDLE_NS = 120_000_000_000L;
 
+    static final int SYN_SENT = 9;
     static final int SYN_RCVD = 1, ESTAB = 2, CLOSE_WAIT = 3, LAST_ACK = 4, FIN_WAIT_1 = 5, FIN_WAIT_2 = 6, CLOSING = 7, TIME_WAIT = 8;
     static final int FIN = 1, SYN = 2, RST = 4, PSH = 8, ACK = 16;
 
@@ -51,11 +52,25 @@ final class NetStack {
 
     NetStack(Link link, byte[] mac, int ip, LongSupplier clock) { this.link = link; this.mac = mac; this.ip = ip; this.clock = clock; }
 
+    /** Callbacks of an outgoing connection; they run on the packet loop and must not block. */
+    interface Listener {
+        void connected(Conn c);
+        void data(Conn c, byte[] d, int n);
+        /** The peer sent FIN: no more data will arrive; call {@link #close} when done sending. */
+        void peerClosed(Conn c);
+        /** The connection is gone (reset, refused, timed out, or fully closed). */
+        void closed(Conn c, boolean error);
+    }
+
+    int mask = 0xffffff00, gw; // next hop for off-link destinations
+    private final Map<Integer, byte[]> arpCache = new HashMap<>();
+    private int nextPort = 49152;
+
     static final class Ooo { final int seq; final byte[] data; Ooo(int s, byte[] d) { seq = s; data = d; } }
 
     static final class Conn {
         final int rip, rport, lport; final long key; final byte[] rmac = new byte[6];
-        Kernel.Service svc;
+        Kernel.Service svc; Listener listener; boolean macKnown = true, error, closedNotified;
         int state;
         // send side
         int iss, sndUna, sndNxt, sndMax, sndWnd, sndWscale, rcvWscale, mss = 536;
@@ -112,7 +127,11 @@ final class NetStack {
     }
 
     private void arp(int len) {
-        if (len < 42 || u16(rxf, 20) != 1 || i32(rxf, 38) != ip) return; // request for us
+        if (len < 42 || u16(rxf, 14) != 1 || u16(rxf, 16) != 0x0800) return;
+        int op = u16(rxf, 20), sip = i32(rxf, 28), tip = i32(rxf, 38);
+        if (op == 2 || (op == 1 && tip == ip)) arpCache.put(sip, java.util.Arrays.copyOfRange(rxf, 22, 28)); // learn
+        if (op == 2) { resolvePending(); return; }
+        if (op != 1 || tip != ip) return;
         byte[] f = txf;
         System.arraycopy(rxf, 22, f, 0, 6); // dst = sender mac
         System.arraycopy(mac, 0, f, 6, 6);
@@ -120,6 +139,79 @@ final class NetStack {
         System.arraycopy(mac, 0, f, 22, 6); p32(f, 28, ip);
         System.arraycopy(rxf, 22, f, 32, 10); // target = sender mac + ip
         link.send(f, 42);
+    }
+
+    private void arpRequest(int target) {
+        byte[] f = txf;
+        java.util.Arrays.fill(f, 0, 6, (byte) 0xff);
+        System.arraycopy(mac, 0, f, 6, 6);
+        p16(f, 12, 0x0806); p16(f, 14, 1); p16(f, 16, 0x0800); f[18] = 6; f[19] = 4; p16(f, 20, 1);
+        System.arraycopy(mac, 0, f, 22, 6); p32(f, 28, ip);
+        java.util.Arrays.fill(f, 32, 38, (byte) 0); p32(f, 38, target);
+        link.send(f, 42);
+    }
+
+    private int nextHop(int dst) { return ((dst ^ ip) & mask) == 0 ? dst : gw; }
+
+    /** Fill in the peer's MAC from the ARP cache, or ask for it. */
+    private boolean resolve(Conn c) {
+        if (c.macKnown) return true;
+        int hop = nextHop(c.rip);
+        byte[] m = hop == 0 ? null : arpCache.get(hop);
+        if (m == null) { if (hop != 0) arpRequest(hop); return false; }
+        System.arraycopy(m, 0, c.rmac, 0, 6);
+        c.macKnown = true;
+        return true;
+    }
+
+    private void resolvePending() {
+        long now = clock.getAsLong();
+        for (Conn c : new ArrayList<>(conns.values()))
+            if (c.state == SYN_SENT && !c.macKnown && resolve(c)) { tx(c, SYN, c.iss, null, 0, 0, 1); c.rttTime = now; }
+    }
+
+    // ---------------------------------------------------------------- active open
+    /** Open a connection to {@code dst:port}. Returns null if the connection table is full. */
+    Conn connect(int dst, int port, Listener l) {
+        if (conns.size() >= MAX_CONNS) return null;
+        long now = clock.getAsLong();
+        int lport, tries = 0;
+        long key;
+        do {
+            lport = nextPort++; if (nextPort > 65535) nextPort = 49152;
+            key = ((long) dst << 32) | ((long) port << 16) | lport;
+        } while (conns.containsKey(key) && ++tries < 20000);
+        if (tries >= 20000) return null;
+        Conn c = new Conn(dst, port, lport, key);
+        c.listener = l; c.macKnown = false;
+        c.iss = c.sndUna = (int) (now * 7919 + key); c.sndNxt = c.sndMax = c.iss + 1;
+        c.mss = 536; c.cwnd = INIT_CWND_SEGS * c.mss; c.ssthresh = Integer.MAX_VALUE >> 1;
+        c.state = SYN_SENT; c.lastActivity = now;
+        c.rtoDeadline = now + INIT_RTO;
+        conns.put(key, c); connsOpened++;
+        if (resolve(c)) { tx(c, SYN, c.iss, null, 0, 0, 1); c.rttTime = now; }
+        return c;
+    }
+
+    /** Queue data on an outgoing (or any) connection and send what the windows allow. */
+    void send(Conn c, byte[] d, int off, int len) {
+        if (c.finQueued || conns.get(c.key) != c) return;
+        c.snd.add(d, off, len);
+        output(c, clock.getAsLong());
+    }
+
+    /** Send FIN after the queued data. */
+    void close(Conn c) {
+        if (conns.get(c.key) != c) return;
+        c.finQueued = true;
+        output(c, clock.getAsLong());
+    }
+
+    void abort(Conn c) {
+        if (conns.get(c.key) != c) return;
+        c.error = true;
+        rawRstConn(c);
+        remove(c);
     }
 
     private void ipv4(int len) {
@@ -191,6 +283,23 @@ final class NetStack {
             return;
         }
         c.lastActivity = now;
+
+        if (c.state == SYN_SENT) {
+            if (ackf && ack != c.iss + 1) { if (!rst) rawRst(src, rxf, dport, sport, ack, 0, false); return; }
+            if (rst) { if (ackf) { c.error = true; remove(c); } return; }
+            if (!syn || !ackf) return;
+            c.irs = seq; c.rcvNxt = seq + 1; c.wsOk = false;
+            parseSynOptions(c, t + 20, doff - 20);
+            c.sndUna = ack; c.sndWnd = win;
+            c.cwnd = INIT_CWND_SEGS * c.mss;
+            if (c.rttTime != 0) rttSample(c, now - c.rttTime);
+            c.rttTime = 0; c.rtoCount = 0; c.rtoDeadline = 0; c.rto = Math.max(MIN_RTO, c.rto);
+            c.state = ESTAB;
+            tx(c, ACK, c.sndNxt, null, 0, 0, 0);
+            c.listener.connected(c);
+            output(c, now);
+            return;
+        }
 
         if (rst) {
             int wnd = advWnd(c);
@@ -336,6 +445,7 @@ final class NetStack {
             default -> { }
         }
         c.closeAfterResponse = true; // nothing more will arrive: answer what is buffered, then close
+        if (c.listener != null) c.listener.peerClosed(c);
     }
 
     private void enterTimeWait(Conn c, long now) { c.state = TIME_WAIT; c.twDeadline = now + TIME_WAIT_NS; c.rtoDeadline = 0; c.snd.drop(c.snd.n); }
@@ -343,6 +453,10 @@ final class NetStack {
     // ---------------------------------------------------------------- HTTP
     /** Parse and answer complete requests, as long as the send buffer has room. */
     private void parseRequests(Conn c) {
+        if (c.listener != null) { // outgoing connection: hand the bytes to the application
+            if (c.in.n > 0) { byte[] d = java.util.Arrays.copyOfRange(c.in.b, c.in.head, c.in.head + c.in.n); int n = d.length; c.in.drop(n); c.listener.data(c, d, n); }
+            return;
+        }
         while (!c.closeAfterResponse || c.in.n > 0) {
             if (c.finQueued || c.snd.n > SND_BUF_MAX) break;
             int end = find(c.in.b, c.in.head, c.in.n);
@@ -440,11 +554,16 @@ final class NetStack {
             if (c.state == TIME_WAIT) { if (now >= c.twDeadline) remove(c); continue; }
             if (now - c.lastActivity > IDLE_NS) { rawRstConn(c); remove(c); continue; }
             if (c.rtoDeadline != 0 && now >= c.rtoDeadline) {
-                if (++c.rtoCount > (c.state == SYN_RCVD ? 5 : 12)) { rawRstConn(c); remove(c); continue; }
+                if (++c.rtoCount > (c.state == SYN_RCVD || c.state == SYN_SENT ? 5 : 12)) { c.error = true; if (c.state != SYN_SENT) rawRstConn(c); remove(c); continue; }
                 timeouts++;
                 c.rto = Math.min(MAX_RTO, c.rto * 2);
                 c.rttTime = 0; // Karn: no sample from retransmitted data
                 if (c.state == SYN_RCVD) { tx(c, SYN | ACK, c.iss, null, 0, 0, 1); retransmits++; c.rtoDeadline = now + c.rto; continue; }
+                if (c.state == SYN_SENT) { // the SYN (or the ARP request before it) was lost
+                    retransmits++; c.rtoDeadline = now + c.rto; c.rttTime = 0;
+                    if (resolve(c)) tx(c, SYN, c.iss, null, 0, 0, 1);
+                    continue;
+                }
                 int flight = c.sndNxt - c.sndUna;
                 c.ssthresh = Math.max(flight / 2, 2 * c.mss);
                 c.cwnd = c.mss; c.dupAcks = 0; c.inRecovery = false;
@@ -466,7 +585,8 @@ final class NetStack {
             if (c.state == SYN_RCVD) synRcvd--;
             connsClosed++;
             wantOut.remove(c);
-            c.svc.release();
+            if (c.svc != null) c.svc.release();
+            if (c.listener != null && !c.closedNotified) { c.closedNotified = true; c.listener.closed(c, c.error); }
         }
     }
 
@@ -491,7 +611,7 @@ final class NetStack {
         p16(f, t + 14, w16); p16(f, t + 16, 0); p16(f, t + 18, 0);
         if (synOpts != 0) {
             f[t + 20] = 2; f[t + 21] = 4; p16(f, t + 22, MSS);
-            if (c.wsOk) { f[t + 24] = 1; f[t + 25] = 3; f[t + 26] = 3; f[t + 27] = (byte) RCV_WSCALE; }
+            if (c.wsOk || c.state == SYN_SENT) { f[t + 24] = 1; f[t + 25] = 3; f[t + 26] = 3; f[t + 27] = (byte) RCV_WSCALE; }
             else { f[t + 24] = 1; f[t + 25] = 1; f[t + 26] = 1; f[t + 27] = 0; }
         }
         if (len > 0) System.arraycopy(data, off, f, t + 20 + opt, len);

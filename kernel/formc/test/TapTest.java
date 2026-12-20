@@ -50,6 +50,35 @@ public final class TapTest {
 
     static byte[] body(int n) { byte[] b = new byte[n]; for (int i = 0; i < n; i++) b[i] = (byte) ((i % 251) * 131 + 7); return b; }
 
+    // ---- outgoing connections, driven over HTTP by the test script: /dial/get/N, /dial/put/N, /dial/ip/PORT, /dial/result/ID
+    static final java.util.Map<Integer, String> dialResults = new java.util.concurrent.ConcurrentHashMap<>();
+    static int dialId;
+
+    static byte[] dial(NetStack net, String path) {
+        String[] p = path.split("/");
+        if (p.length >= 4 && p[2].equals("result")) { String r = dialResults.get(Integer.parseInt(p[3])); return (r == null ? "{\"state\":\"running\"}" : r).getBytes(); }
+        int id = ++dialId;
+        String mode = p[2]; int n = Integer.parseInt(p[3]);
+        int dst = NetStack.parseIp(p.length > 4 ? p[4] : "10.77.0.1"), port = p.length > 5 ? Integer.parseInt(p[5]) : 9000;
+        final long[] got = { 0 }; final boolean[] bad = { false };
+        NetStack.Conn c = net.connect(dst, port, new NetStack.Listener() {
+            public void connected(NetStack.Conn c) {
+                if (mode.equals("get")) { byte[] q = ("GET " + n + "\n").getBytes(); net.send(c, q, 0, q.length); }
+                else if (mode.equals("put")) { byte[] q = ("PUT " + n + "\n").getBytes(); net.send(c, q, 0, q.length); byte[] b = body(n); net.send(c, b, 0, b.length); }
+            }
+            public void data(NetStack.Conn c, byte[] d, int len) {
+                if (mode.equals("get")) { for (int i = 0; i < len; i++) if (d[i] != (byte) ((((got[0] + i) % 251) * 131) + 7)) bad[0] = true; }
+                got[0] += len;
+            }
+            public void peerClosed(NetStack.Conn c) { net.close(c); }
+            public void closed(NetStack.Conn c, boolean error) {
+                dialResults.put(id, "{\"state\":\"closed\",\"error\":" + error + ",\"got\":" + got[0] + ",\"bad\":" + bad[0] + "}");
+            }
+        });
+        if (c == null) return "{\"error\":\"table full\"}".getBytes();
+        return ("{\"id\":" + id + "}").getBytes();
+    }
+
     public static void main(String[] a) throws Throwable {
         String tap = System.getProperty("tap", "tap0");
         long duration = Long.getLong("duration", 60);
@@ -72,6 +101,7 @@ public final class TapTest {
             }
             return "{\"ok\":1}".getBytes();
         });
+        net.services.put(8081, path -> dial(net, path));
         System.out.println("TapTest ready on " + tap + " loss=" + loss + " reorder=" + reorder + " dup=" + dup);
         System.out.flush();
         long end = System.nanoTime() + duration * 1_000_000_000L, lastT = 0;

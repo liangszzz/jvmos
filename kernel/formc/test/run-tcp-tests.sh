@@ -23,6 +23,7 @@ sudo -n env T=$T JAVA=$JAVA FBC=$FBC MODE=$MODE unshare -n bash -c '
   for i in $(seq 100); do grep -q ready $T/server.log && break; sleep 0.1; done
   sleep 0.3
   rc=0; python3 $FBC/formc/test/tcp_tests.py $MODE || rc=$?
+  python3 $FBC/formc/test/tcp_client_tests.py $MODE || rc=$((rc+$?))
   kill $S 2>/dev/null || true; wait $S 2>/dev/null || true
   tail -3 $T/server.log
   exit $rc
