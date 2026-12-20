@@ -1,0 +1,8 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| adm230-h2048 | 0.0 | 4231 / 5680 | 50 / 57 | 0.762 | 115 | 229 | 2247 | 0.15 / 0.53 | 985 | 0 | 1773 | 3 | 0.098 | 0.79 | 0 |
+[a]
+items: n=72150 err=0 p50=0 p95=1 p99=3 max=823 ms
+report: n=9044 err=0 p50=6 p95=9 p99=15 max=1733 ms
+batch: n=50 err=7 p50=12234 p95=53965 p99=54878 max=54878 ms
+product: n=322811 err=0 p50=0 p95=6 p99=7 max=933 ms

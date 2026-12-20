@@ -1,0 +1,8 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| kv-floor2048 | 0.0 | 5611 / 6916 | 50 / 57 | 0.781 | 104 | 266 | 2255 | 0.10 / 0.35 | 431 | 0 | 3067 | 3 | 0.118 | 0.52 | 2 |
+[a]
+items: n=72150 err=0 p50=0 p95=1 p99=1 max=203 ms
+report: n=9044 err=0 p50=6 p95=8 p99=13 max=254 ms
+batch: n=50 err=7 p50=17447 p95=53762 p99=54409 max=54409 ms
+product: n=322811 err=0 p50=0 p95=6 p99=7 max=328 ms

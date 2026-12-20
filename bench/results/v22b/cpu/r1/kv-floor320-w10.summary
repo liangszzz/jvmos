@@ -1,0 +1,8 @@
+| run | stall s | cgroup mean / peak MiB | batches completed | hit ratio | DB req/s | cache MiB / svc | AI turns | AI returning TTFT p50 / p95 s | recomputed | SSD reads | AI host tier mean MiB | AI KV one-off ms/MiB | AI KV rate ms/s/MiB | cache rate ms/s/MiB | heap shrinks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| kv-floor320-w10 | 0.0 | 2333 / 2689 | 38 / 57 | 0.757 | 113 | 224 | 359 | 0.49 / 1.35 | 0 | 0 | 159 | 471 | 14.501 | 0.50 | 0 |
+[a]
+items: n=72150 err=0 p50=0 p95=1 p99=3 max=372 ms
+report: n=9044 err=0 p50=8 p95=13 p99=20 max=366 ms
+batch: n=38 err=19 p50=9990 p95=45426 p99=53746 max=53746 ms
+product: n=322811 err=0 p50=0 p95=7 p99=9 max=530 ms
