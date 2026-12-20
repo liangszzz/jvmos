@@ -181,6 +181,21 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
   3. 测量方法本身：QEMU 自己的线程也要 CPU，和 vCPU 抢同样的宿主核会让 4 vCPU 的尾延迟变差。
 - 仍然没做：每 CPU 运行队列、把设备中断分散到多个 CPU、缩小巨锁的范围（现在 5 秒约 320 万次加锁，争用很低）。
 
+## Spring Boot（目标：硬件启动后，所有资源交给 JVM，加载运行一个最小 Spring Boot web 项目）
+
+形态 B 已经满足这个目标：jkern 启动后只有 HotSpot 在 ring 0 管内存、线程和中断，从根盘里读 jar 并启动。
+
+- 项目：`sbmin/`（Spring Boot 4.2.0，`spring-boot-starter-webmvc`，Tomcat 11，一个 `GET /hello`）。构建：`cd sbmin && mvn -o package`（依赖已在本机 Maven 仓库）。
+- 镜像：`IMG=out/root-sb.ext4 SIZE=1200M JRE=out/jre-sb REJLINK=1 APP_JARS=sbmin/target/sbmin.jar MODULES=<Spring 需要的模块> rootfs/mkroot.sh`，模块清单同 `/data/jvmos/sbapp/build-sb.sh`（java.desktop、java.naming、java.sql、java.xml、jdk.unsupported 等）。
+- 运行：`DISK=out/root-sb.ext4 SMP=2 MEM=1G NET=user IP=10.0.2.15 NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080" ./run.sh -Xshare:auto -jar /app/sbmin.jar`。
+
+**第一次运行就能起来，但慢了 10 倍**：`Started Hello in 13.9 s`（宿主 Linux 上 1.4 s）。排查：
+1. `jk.stats=3` 每 5 秒有 2800 万到 6300 万次系统调用，新增的系统调用直方图显示全是 `clock_gettime`（228），再按线程分，全部来自 `SeedGenerator Thread`。
+2. 原因：根镜像里没有 `/dev/random` 和 `/dev/urandom`（`debugfs mknod` 在 `mke2fs -d` 之后没有生效，`/dev/null`、`/dev/zero` 也一样缺）。Java 的 `SecureRandom` 打不开 `/dev/random`，退回到 `ThreadedSeedGenerator`，用线程互相计时来攒熵，空转烧 CPU。
+3. 修法：平台层自己提供这四个伪设备（`syscall.c` 的 `dev_open/dev_read`）：`open` 时在 LKL 里占一个占位 fd，之后对这个 fd 的 read、pread、write、close 都由 jkern 处理，随机数用平台层的 `rnd64`（和 `getrandom` 同源）。不再依赖镜像里的设备节点。`RndTest` 里 `generateSeed` 从 2041 ms 降到 39 ms。
+
+修复后：`Started Hello in 3.4 s`（1 vCPU）、`1.77 s`（2 vCPU），启动到首个响应 4.6 s 和 2.6 s。负载（Java `HttpClient`，客户端本身是瓶颈，所以只看稳定性）：1、8、32 连接约 1.8 k、5.7 k、7.6 k rps，12 万个请求 0 错误，日志里没有 exception。
+
 ## 形态 C 的 TCP 与资源配额
 
 ### TCP（`NetStack.java`）

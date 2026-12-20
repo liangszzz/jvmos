@@ -200,6 +200,32 @@ void kmain(void *start_info)
 			kprintf("jkern-stats: syscalls %lu lkl %lu pf %lu irqs %lu switches %lu (per 5 s)\n",
 				c[0] - l[0], c[1] - l[1], c[2] - l[2], c[3] - l[3], c[4] - l[4]);
 			memcpy(l, c, sizeof l);
+			{ /* top system calls in this interval */
+				extern volatile u64 sc_hist[512];
+				static u64 hl[512];
+				for (int k = 0; k < 4; k++) {
+					int b = -1; u64 bd = 0;
+					for (int i = 0; i < 512; i++) { u64 d = sc_hist[i] - hl[i]; if (d > bd) { bd = d; b = i; } }
+					if (b < 0 || bd < 1000) break;
+					kprintf("jkern-top-syscall: nr %d count %lu\n", b, bd);
+					hl[b] = sc_hist[b];
+				}
+				for (int i = 0; i < 512; i++) hl[i] = sc_hist[i];
+				{ /* who calls clock_gettime */
+					extern volatile u64 clk_tid[1024];
+					static u64 tl[1024];
+					for (int k = 0; k < 3; k++) {
+						int b = -1; u64 bd = 0;
+						for (int i = 0; i < 1024; i++) { u64 d = clk_tid[i] - tl[i]; if (d > bd) { bd = d; b = i; } }
+						if (b < 0 || bd < 100000) break;
+						const char *nm = "?";
+						for (struct thread *t = all_threads; t; t = t->all_next) if (t->tid == b) nm = t->comm;
+						kprintf("jkern-clock-callers: tid %d (%s) %lu\n", b, nm, bd);
+						tl[b] = clk_tid[b];
+					}
+					for (int i = 0; i < 1024; i++) tl[i] = clk_tid[i];
+				}
+			}
 			if (smp_ncpu > 1) {
 				extern volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns;
 				static u64 sl[5];

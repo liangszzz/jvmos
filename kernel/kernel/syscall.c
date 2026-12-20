@@ -189,6 +189,42 @@ static void prefault_msg(u64 msg)
 	vm_prefault(*(u64 *)(msg + 32), *(u64 *)(msg + 40));  /* msg_control */
 }
 
+/* Pseudo devices served by the platform layer itself (no device nodes needed in the root image):
+   /dev/null, /dev/zero, /dev/random, /dev/urandom. An open reserves an fd number in LKL (any real file),
+   and reads and writes on that fd never reach LKL. */
+#ifndef LONG_MIN
+#define LONG_MIN (-9223372036854775807L - 1)
+#endif
+enum { DEV_NONE = 0, DEV_NULL, DEV_ZERO, DEV_RANDOM };
+static u8 fdkind[1024];
+static int dev_kind(const char *p)
+{
+	if (strncmp(p, "/dev/", 5)) return DEV_NONE;
+	p += 5;
+	if (!strcmp(p, "null")) return DEV_NULL;
+	if (!strcmp(p, "zero")) return DEV_ZERO;
+	if (!strcmp(p, "random") || !strcmp(p, "urandom")) return DEV_RANDOM;
+	return DEV_NONE;
+}
+static long dev_open(int dirfd, const char *path, long flags, long mode)
+{
+	int k = path ? dev_kind(path) : DEV_NONE;
+	if (!k) return LONG_MIN;
+	long fd = L4(openat, AT_FDCWD, "/etc/hostname", 0, 0); /* a placeholder fd */
+	if (fd >= 0 && fd < 1024) fdkind[fd] = k;
+	(void)dirfd; (void)flags; (void)mode;
+	return fd;
+}
+static long dev_read(int k, void *buf, long n)
+{
+	if (k == DEV_NULL) return 0;
+	if (k == DEV_ZERO) { memset(buf, 0, n); return n; }
+	u8 *p = buf;
+	for (long i = 0; i < n; i += 8) { u64 v = rnd64(); memcpy(p + i, &v, MIN(8, n - i)); }
+	return n;
+}
+
+volatile u64 sc_hist[512], clk_tid[1024];
 void syscall_dispatch(struct regs *r)
 {
 	if (r->rflags & 0x200) bkl_lock(); /* entered from unlocked code; ret_to_frame unlocks */
@@ -197,14 +233,15 @@ void syscall_dispatch(struct regs *r)
 	long ret;
 	struct thread *t = current;
 	t->uregs = r;
-	stat_syscalls++;
+	stat_syscalls++; if (nr < 512) sc_hist[nr]++;
+	if (nr == 228 && t->tid < 1024) clk_tid[t->tid]++;
 	if (nr < 512) nr_counts[nr]++;
 	switch (nr) {
 	/* ---------------- files and sockets: LKL ---------------- */
-	SYS(0) /* read */ vm_prefault(a1, a2); ret = a0 == 0 ? 0 : L3(read, a0, a1, a2); break;
-	SYS(1) /* write */ vm_prefault(a1, a2); if (a0 == 1 || a0 == 2) { console_write((void *)a1, a2); ret = a2; } else ret = L3(write, a0, a1, a2); break;
-	SYS(2) /* open */ ret = L4(openat, AT_FDCWD, a0, a1, a2); break;
-	SYS(3) /* close */ ret = a0 <= 2 ? 0 : L1(close, a0); break;
+	SYS(0) /* read */ vm_prefault(a1, a2); ret = a0 == 0 ? 0 : (a0 < 1024 && fdkind[a0]) ? dev_read(fdkind[a0], (void *)a1, a2) : L3(read, a0, a1, a2); break;
+	SYS(1) /* write */ vm_prefault(a1, a2); if (a0 == 1 || a0 == 2) { console_write((void *)a1, a2); ret = a2; } else if (a0 >= 0 && a0 < 1024 && fdkind[a0]) ret = a2; else ret = L3(write, a0, a1, a2); break;
+	SYS(2) /* open */ ret = dev_open(AT_FDCWD, (void *)a0, a1, a2); if (ret == LONG_MIN) ret = L4(openat, AT_FDCWD, a0, a1, a2); break;
+	SYS(3) /* close */ if (a0 >= 0 && a0 < 1024) fdkind[a0] = 0; ret = a0 <= 2 ? 0 : L1(close, a0); break;
 	SYS(4) /* stat */ ret = do_fstatat(AT_FDCWD, (void *)a0, (void *)a1, 0); break;
 	SYS(5) /* fstat */ ret = do_fstat(a0, (void *)a1); break;
 	SYS(6) /* lstat */ ret = do_fstatat(AT_FDCWD, (void *)a0, (void *)a1, 0x100); break;
@@ -216,7 +253,7 @@ void syscall_dispatch(struct regs *r)
 	}
 	SYS(8) /* lseek */ ret = L3(lseek, a0, a1, a2); break;
 	SYS(16) /* ioctl */ ret = (a0 <= 2 && a1 == 0x5401) ? E(ENOTTY) : L3(ioctl, a0, a1, a2); break;
-	SYS(17) /* pread64 */ vm_prefault(a1, a2); ret = L4(pread64, a0, a1, a2, a3); break;
+	SYS(17) /* pread64 */ vm_prefault(a1, a2); ret = (a0 >= 0 && a0 < 1024 && fdkind[a0]) ? dev_read(fdkind[a0], (void *)a1, a2) : L4(pread64, a0, a1, a2, a3); break;
 	SYS(18) /* pwrite64 */ vm_prefault(a1, a2); ret = L4(pwrite64, a0, a1, a2, a3); break;
 	SYS(19) /* readv */ prefault_iov(a1, a2); ret = a0 == 0 ? 0 : L3(readv, a0, a1, a2); break;
 	SYS(20) /* writev */ prefault_iov(a1, a2); ret = (a0 == 1 || a0 == 2) ? console_writev((void *)a1, a2) : L3(writev, a0, a1, a2); break;
@@ -276,7 +313,7 @@ void syscall_dispatch(struct regs *r)
 	SYS(217) /* getdents64 */ ret = L3(getdents64, a0, a1, a2); break;
 	SYS(232) /* epoll_wait */ ret = do_epoll_wait(a0, (void *)a1, a2, a3, NULL); break;
 	SYS(233) /* epoll_ctl */ ret = do_epoll_ctl(a0, a1, a2, (void *)a3); break;
-	SYS(257) /* openat */ ret = L4(openat, a0, a1, a2, a3); break;
+	SYS(257) /* openat */ ret = dev_open(a0, (void *)a1, a2, a3); if (ret == LONG_MIN) ret = L4(openat, a0, a1, a2, a3); break;
 	SYS(258) /* mkdirat */ ret = L3(mkdirat, a0, a1, a2); break;
 	SYS(259) /* mknodat */ ret = L4(mknodat, a0, a1, a2, a3); break;
 	SYS(260) /* fchownat */ ret = L5(fchownat, a0, a1, a2, a3, a4); break;

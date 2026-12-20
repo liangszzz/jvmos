@@ -7,17 +7,19 @@ OUT=$FBC/out
 ROOT=$OUT/rootfs
 IMG=${IMG:-$OUT/root.ext4}
 SIZE=${SIZE:-768M}
+JRE=${JRE:-$OUT/jre}   # jlink output dir (a separate one for a bigger module set)
+APP_JARS=${APP_JARS:-}  # extra jars copied to /app
 MODULES=${MODULES:-java.base,jdk.httpserver,java.logging,jdk.management}
 export PATH=$JAVA_HOME/bin:$PATH
 
 rm -rf "$ROOT"; mkdir -p "$ROOT"/{tmp,etc,dev,app,lib64,proc,data}
 chmod 1777 "$ROOT/tmp"
-if [ ! -d "$OUT/jre" ] || [ "${REJLINK:-0}" = 1 ]; then
-  rm -rf "$OUT/jre"
+if [ ! -d "$JRE" ] || [ "${REJLINK:-0}" = 1 ]; then
+  rm -rf "$JRE"
   jlink --add-modules "$MODULES" --strip-debug --no-header-files --no-man-pages \
-        --generate-cds-archive --output "$OUT/jre"
+        --generate-cds-archive --output "$JRE"
 fi
-cp -a "$OUT/jre" "$ROOT/jre"
+cp -a "$JRE" "$ROOT/jre"
 
 copy_deps() {
   ldd "$1" 2>/dev/null | grep -oE '/[^ ]+\.so[^ ]*' | while read -r lib; do
@@ -41,6 +43,7 @@ if [ -d "$FBC/apps" ]; then
   javac --release 25 -d "$OUT/app-classes" $(find "$FBC/apps" -name '*.java' -not -path '*/formc/*')
   cp -a "$OUT/app-classes/." "$ROOT/app/"
 fi
+[ -n "$APP_JARS" ] && cp $APP_JARS "$ROOT/app/"
 [ -d "$OUT/formc-root" ] && cp -a "$OUT/formc-root/." "$ROOT/"
 
 rm -f "$IMG"
