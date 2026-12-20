@@ -13,7 +13,7 @@
 #      V16 (7B on the GPU node): LIB MODEL NGL (0) AITHREADS (6) THINKMIN (30) THINKMAX (90)
 #      PRICEUNIT (rate | oneoff: the V13-V15 sort, control)  HEAPWAIT (0; V19: s a held batch waits before its heap's cache gives beyond the cold tail)
 #      DROPCACHE=1 (drop the page cache once the AI is loaded: the mmapped model file is charged to the slice)
-#      KVFLOOR=1 (V21: --kv-ai-floor, the AI is not shrunk or frozen for a queued batch while the slice has headroom)
+#      KVFLOOR (V21: MiB, --kv-ai-floor: the AI cap never goes below this much host tier unless the slice stalls)
 # CPUs: AI 0-5 (6 threads), database 6-7, services 8-13, load generator + broker 14-15.
 set -uo pipefail
 JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); . $JVMOS/env.sh; POLICY=$1 DUR=${2:-360}; TAG=${TAG:-$POLICY}
@@ -77,7 +77,7 @@ sleep 2
 stall() { sed -n 's/^some .*total=//p' $CG/memory.pressure; }
 stall0=$(stall)
 BARGS="--hint --max-held 32 --admit-need --admit-factor 1.4 --stall-guard 10 --agent-timeout 1 --admit-parallel"
-[ "$POLICY" = kv ] && BARGS="$BARGS --kv-budget --kv-free ${KVFREE:-300} --kv-min ${KVMIN:-32} --kv-prio ${KVPRIO:-cheap} --price-unit ${PRICEUNIT:-rate} --heap-wait ${HEAPWAIT:-0}${KVFLOOR:+ --kv-ai-floor}"
+[ "$POLICY" = kv ] && BARGS="$BARGS --kv-budget --kv-free ${KVFREE:-300} --kv-min ${KVMIN:-32} --kv-prio ${KVPRIO:-cheap} --price-unit ${PRICEUNIT:-rate} --heap-wait ${HEAPWAIT:-0}${KVFLOOR:+ --kv-ai-floor $KVFLOOR}"
 [ "$POLICY" != none ] && { taskset -c 14-15 python3 $JVMOS/broker/broker.py $VMS --vm v15ai:$AIPID:$AIPORT --cg $CG \
     --headroom ${HEADROOM:-500} $BARGS --log $RES/$TAG.events.csv > $RES/$TAG.broker.log 2>&1 & BPID=$!; }
 PRODUCT_RPS=${PRODUCT_RPS:-150} KEYS=${KEYS:-200000} ZIPF=${ZIPF:-0.9} taskset -c 14-15 \
