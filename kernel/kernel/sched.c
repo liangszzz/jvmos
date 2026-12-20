@@ -1,0 +1,506 @@
+/* threads, scheduler (uniprocessor, preemptive), timers, futex */
+#include "kernel.h"
+
+#define KSTACK_SIZE (64 * 1024)
+#define ISTACK_SIZE (16 * 1024)
+#define PFSTACK_SIZE (16 * 1024)
+#define STACK_PAGES ((KSTACK_SIZE + ISTACK_SIZE + PFSTACK_SIZE) / PAGE_SIZE)
+u64 timeslice_ns = 10000000UL; /* jk.slice= (us) */
+#define TIMESLICE_NS timeslice_ns
+
+struct percpu cpu0;
+struct thread *all_threads;
+int nr_threads;
+static int next_tid = 2;
+static struct thread *rq_head, *rq_tail;
+static struct thread *idle_thread;
+static struct thread *sleepers; /* sorted by wake_at */
+static struct ktimer *ktimers; /* sorted by deadline */
+static struct thread *zombie;
+extern u64 idle_poll_ns;
+volatile u64 stat_switches;
+size_t xsave_size = 512;
+u8 *fpu_init_state;
+static u64 xcr0;
+static bool need_resched;
+
+extern void switch_to(u64 *prev_ksp, u64 next_ksp);
+extern void kthread_trampoline(void);
+extern void uthread_trampoline(void);
+extern void ret_to_frame(void);
+void tss_set_ist(u64 ist1, u64 ist2);
+
+static inline void xsave(u8 *a) { __asm__ volatile("xsave64 (%0)" ::"r"(a), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)) : "memory"); }
+static inline void xrstor(u8 *a) { __asm__ volatile("xrstor64 (%0)" ::"r"(a), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)) : "memory"); }
+void fpu_save(u8 *a) { xsave(a); }
+void fpu_restore(u8 *a) { xrstor(a); }
+u64 fpu_xcr0(void) { return xcr0; }
+
+void xsave_area_init(void)
+{
+	u32 a, b, c, d;
+	cpuid(0xd, 0, &a, &b, &c, &d);
+	xcr0 = a & 0xe7; /* x87, SSE, AVX, AVX-512 (no MPX) */
+	xcr0 |= 3;
+	__asm__ volatile("xsetbv" ::"c"(0), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)));
+	cpuid(0xd, 0, &a, &b, &c, &d);
+	xsave_size = b;
+	if (xsave_size > PAGE_SIZE) panic("xsave area too big: %lu", xsave_size);
+	fpu_init_state = (u8 *)pmm_alloc_zero();
+	u32 mxcsr = 0x1f80;
+	__asm__ volatile("fninit; ldmxcsr %0" ::"m"(mxcsr));
+	xsave(fpu_init_state);
+}
+
+static struct thread *thread_alloc(const char *name)
+{
+	struct thread *t = kzalloc(sizeof *t);
+	u64 base = pmm_alloc_contig(STACK_PAGES);
+	t->stack_base = (void *)base; t->stack_size = STACK_PAGES * PAGE_SIZE;
+	t->kstack_top = base + KSTACK_SIZE;
+	t->istack_top = base + KSTACK_SIZE + ISTACK_SIZE;
+	t->pfstack_top = base + KSTACK_SIZE + ISTACK_SIZE + PFSTACK_SIZE;
+	t->fpu = (u8 *)pmm_alloc();
+	memcpy(t->fpu, fpu_init_state, xsave_size);
+	t->name = name;
+	strcpy(t->comm, name ? name : "?");
+	t->state = T_BLOCKED;
+	u64 f = irq_save();
+	t->tid = next_tid++;
+	t->all_next = all_threads; all_threads = t; nr_threads++;
+	irq_restore(f);
+	return t;
+}
+
+static void rq_push(struct thread *t)
+{
+	t->next_run = NULL;
+	if (rq_tail) rq_tail->next_run = t; else rq_head = t;
+	rq_tail = t;
+}
+static struct thread *rq_pop(void)
+{
+	struct thread *t = rq_head;
+	if (t) { rq_head = t->next_run; if (!rq_head) rq_tail = NULL; }
+	return t;
+}
+
+static void idle_fn(void *a)
+{
+	(void)a;
+	for (;;) {
+		cli();
+		if (rq_head) { schedule(); continue; }
+		if (idle_poll_ns) {
+			/* poll with interrupts on before halting: an interrupt that wakes a
+			   thread preempts idle directly (sched_tick) without a HLT exit */
+			u64 until = now_ns() + idle_poll_ns;
+			sti();
+			while (!rq_head && now_ns() < until) cpu_relax();
+			cli();
+			if (rq_head) continue;
+		}
+		__asm__ volatile("sti; hlt" ::: "memory");
+	}
+}
+u64 idle_poll_ns;
+
+void sched_init(void)
+{
+	/* the boot context becomes thread "init" */
+	struct thread *t = thread_alloc("init");
+	t->tid = 0;
+	extern char boot_stack_top[];
+	pmm_free_contig((u64)t->stack_base, KSTACK_SIZE / PAGE_SIZE); /* keep IST parts */
+	t->kstack_top = (u64)boot_stack_top;
+	t->state = T_RUNNABLE;
+	t->last_run = 0;
+	cpu0.self = &cpu0;
+	cpu0.cur = t;
+	cpu0.kstack_top = t->kstack_top;
+	wrmsr(MSR_GS_BASE, (u64)&cpu0);
+	tss_set_ist(t->istack_top, t->pfstack_top);
+	idle_thread = thread_create_kernel("idle", idle_fn, NULL);
+	/* idle is not on the run queue */
+	u64 f = irq_save();
+	struct thread **pp = &rq_head; struct thread *prev = NULL;
+	while (*pp && *pp != idle_thread) { prev = *pp; pp = &(*pp)->next_run; }
+	if (*pp) { *pp = idle_thread->next_run; if (rq_tail == idle_thread) rq_tail = prev; }
+	irq_restore(f);
+}
+
+struct thread *thread_create_kernel(const char *name, void (*fn)(void *), void *arg)
+{
+	struct thread *t = thread_alloc(name);
+	u64 *sp = (u64 *)t->kstack_top;
+	*--sp = 0; /* alignment */
+	*--sp = (u64)kthread_trampoline;
+	*--sp = 0; /* rbp */
+	*--sp = (u64)fn; /* rbx */
+	*--sp = (u64)arg; /* r12 */
+	*--sp = 0; *--sp = 0; *--sp = 0; /* r13 r14 r15 */
+	t->ksp = (u64)sp;
+	t->kfn = fn; t->karg = arg;
+	u64 f = irq_save();
+	t->state = T_RUNNABLE;
+	rq_push(t);
+	irq_restore(f);
+	return t;
+}
+
+struct thread *thread_create_user(struct regs *frame, u64 fsbase)
+{
+	struct thread *t = thread_alloc("user");
+	t->is_user = true;
+	t->fsbase = fsbase;
+	struct regs *r = (struct regs *)(t->kstack_top - sizeof(struct regs));
+	*r = *frame;
+	u64 *sp = (u64 *)r;
+	*--sp = (u64)uthread_trampoline;
+	*--sp = 0; *--sp = 0; *--sp = 0; *--sp = 0; *--sp = 0; *--sp = 0;
+	t->ksp = (u64)sp;
+	return t; /* caller makes it runnable */
+}
+
+/* called on the new user thread's stack before ret_to_frame */
+void thread_first_run(void)
+{
+}
+
+static void reap_zombie(void)
+{
+	if (zombie && zombie != current) {
+		struct thread *z = zombie;
+		zombie = NULL;
+		if (z->tid != 1 || true) {
+			u64 base = (u64)z->stack_base;
+			if (z->kstack_top == base + KSTACK_SIZE) pmm_free_contig(base, STACK_PAGES);
+			else pmm_free_contig(base + KSTACK_SIZE, (ISTACK_SIZE + PFSTACK_SIZE) / PAGE_SIZE);
+			pmm_free((u64)z->fpu);
+			z->stack_base = NULL; z->fpu = NULL;
+		}
+	}
+}
+
+static void context_switch(struct thread *prev, struct thread *next)
+{
+	u64 now = now_ns();
+	prev->cpu_ns += now - prev->last_run;
+	next->last_run = now;
+	if (prev->is_user && prev->state != T_DEAD) {
+		xsave(prev->fpu);
+		__asm__ volatile("rdfsbase %0" : "=r"(prev->fsbase));
+	}
+	if (next->is_user) {
+		xrstor(next->fpu);
+		wrfsbase(next->fsbase);
+	}
+	cpu0.cur = next;
+	cpu0.kstack_top = next->kstack_top;
+	tss_set_ist(next->istack_top, next->pfstack_top);
+	stat_switches++;
+	switch_to(&prev->ksp, next->ksp);
+	/* back on prev */
+	reap_zombie();
+}
+
+void schedule(void)
+{
+	struct thread *prev = current;
+	struct thread *next = rq_pop();
+	need_resched = false;
+	if (!next) {
+		if (prev->state == T_RUNNABLE && prev != idle_thread) return;
+		next = idle_thread;
+	}
+	if (next == prev) return;
+	context_switch(prev, next);
+}
+
+void yield(void)
+{
+	u64 f = irq_save();
+	if (rq_head) { rq_push(current); schedule(); }
+	irq_restore(f);
+}
+
+void wake(struct thread *t, int reason)
+{
+	if (t->state != T_BLOCKED) return;
+	/* remove from wait queue and sleeper list */
+	if (t->waiting_on) {
+		struct waitq *q = t->waiting_on;
+		struct thread **pp = &q->head, *prev = NULL;
+		while (*pp && *pp != t) { prev = *pp; pp = &(*pp)->next_wait; }
+		if (*pp) { *pp = t->next_wait; if (q->tail == t) q->tail = prev; }
+		t->waiting_on = NULL;
+	}
+	if (t->wake_at) {
+		struct thread **pp = &sleepers;
+		while (*pp && *pp != t) pp = &(*pp)->timer_next;
+		if (*pp) *pp = t->timer_next;
+		t->wake_at = 0;
+	}
+	t->wake_reason = reason;
+	t->state = T_RUNNABLE;
+	rq_push(t);
+	if (current == idle_thread) need_resched = true;
+	else timer_program(now_ns() + TIMESLICE_NS);
+}
+
+static void sleeper_add(struct thread *t, u64 deadline)
+{
+	t->wake_at = deadline;
+	struct thread **pp = &sleepers;
+	while (*pp && (*pp)->wake_at <= deadline) pp = &(*pp)->timer_next;
+	t->timer_next = *pp; *pp = t;
+	if (sleepers == t) timer_program(deadline);
+}
+
+int block_on_timeout(struct waitq *q, u64 deadline)
+{
+	struct thread *t = current;
+	t->state = T_BLOCKED;
+	t->wake_reason = 0;
+	if (q) {
+		t->next_wait = NULL;
+		if (q->tail) q->tail->next_wait = t; else q->head = t;
+		q->tail = t;
+		t->waiting_on = q;
+	}
+	if (deadline) sleeper_add(t, deadline);
+	schedule();
+	return t->wake_reason;
+}
+void block_on(struct waitq *q) { block_on_timeout(q, 0); }
+void wake_one(struct waitq *q) { if (q->head) wake(q->head, 0); }
+void wake_all(struct waitq *q) { while (q->head) wake(q->head, 0); }
+
+/* Wakeup preemption for device-interrupt wakes (I/O-bound threads): the woken thread goes to the
+   front of the run queue and preempts the current thread when the interrupt returns, instead of
+   waiting for the current thread's timeslice to end. */
+volatile u64 stat_wake_preempt;
+void wake_preempt(struct thread *t)
+{
+	if (t->state != T_BLOCKED) return;
+	wake(t, 0);
+	struct thread **pp = &rq_head, *prev = NULL;
+	while (*pp && *pp != t) { prev = *pp; pp = &(*pp)->next_run; }
+	if (*pp && pp != &rq_head) {
+		*pp = t->next_run;
+		if (rq_tail == t) rq_tail = prev;
+		t->next_run = rq_head; rq_head = t;
+	}
+	need_resched = true;
+	stat_wake_preempt++;
+}
+void wake_all_preempt(struct waitq *q) { while (q->head) wake_preempt(q->head); }
+
+void sleep_until(u64 deadline)
+{
+	u64 f = irq_save();
+	while (now_ns() < deadline) {
+		if (block_on_timeout(NULL, deadline) == 2) break;
+	}
+	irq_restore(f);
+}
+
+void ktimer_arm(struct ktimer *t, u64 deadline)
+{
+	u64 f = irq_save();
+	if (t->armed) ktimer_cancel(t);
+	t->deadline = deadline; t->armed = true;
+	struct ktimer **pp = &ktimers;
+	while (*pp && (*pp)->deadline <= deadline) pp = &(*pp)->next;
+	t->next = *pp; *pp = t;
+	if (ktimers == t) timer_program(deadline);
+	irq_restore(f);
+}
+void ktimer_cancel(struct ktimer *t)
+{
+	u64 f = irq_save();
+	struct ktimer **pp = &ktimers;
+	while (*pp && *pp != t) pp = &(*pp)->next;
+	if (*pp) *pp = t->next;
+	t->armed = false;
+	irq_restore(f);
+}
+
+/* timer interrupt (irqs off) */
+void timers_check(u64 now)
+{
+	while (sleepers && sleepers->wake_at <= now) wake(sleepers, 1);
+	while (ktimers && ktimers->deadline <= now) {
+		struct ktimer *k = ktimers;
+		ktimers = k->next; k->armed = false;
+		k->fn();
+	}
+	u64 next = ~0UL;
+	if (sleepers) next = sleepers->wake_at;
+	if (ktimers && ktimers->deadline < next) next = ktimers->deadline;
+	if (rq_head && current != idle_thread) next = MIN(next, now + TIMESLICE_NS);
+	if (next != ~0UL) timer_program(next);
+}
+
+/* end of an interrupt: preempt if needed (irqs off) */
+void sched_tick(void)
+{
+	struct thread *t = current;
+	if (!rq_head) return;
+	if (t == idle_thread) { schedule(); return; }
+	if (need_resched || now_ns() - t->last_run >= TIMESLICE_NS) {
+		need_resched = false;
+		rq_push(t);
+		schedule();
+	}
+}
+void sched_kick(void) { need_resched = true; }
+
+void thread_exit_current(void)
+{
+	struct thread *t = current;
+	extern void lkl_tls_destroy(struct thread *t);
+	cli();
+	lkl_tls_destroy(t);
+	cli();
+	if (t->clear_child_tid) {
+		*(u32 *)t->clear_child_tid = 0;
+		futex_wake(t->clear_child_tid, 1, ~0u);
+	}
+	t->state = T_DEAD;
+	wake_all(&t->exitq);
+	reap_zombie();
+	zombie = t;
+	nr_threads--;
+	schedule();
+	panic("dead thread rescheduled");
+}
+
+struct thread *find_thread(int tid)
+{
+	for (struct thread *t = all_threads; t; t = t->all_next)
+		if (t->tid == tid && t->state != T_DEAD) return t;
+	return NULL;
+}
+
+void dump_threads(void)
+{
+	kprintf("threads (current %d):\n", current ? current->tid : -1);
+	for (struct thread *t = all_threads; t; t = t->all_next) {
+		if (t->state == T_DEAD) continue;
+		kprintf("  %3d %-15s %s%s cpu %lu ms wq %p futex %lx wake_in %ld ms sys %ld\n", t->tid, t->comm,
+			t->state == T_RUNNABLE ? "R" : "B", t->is_user ? " user" : "", t->cpu_ns / 1000000,
+			t->waiting_on, t->futex_addr, t->wake_at ? (long)(t->wake_at - now_ns()) / 1000000 : -1,
+			t->uregs ? (long)t->uregs->err : -1L);
+	}
+}
+
+/* ---------------- futex ---------------- */
+#define FUTEX_WAIT 0
+#define FUTEX_WAKE 1
+#define FUTEX_REQUEUE 3
+#define FUTEX_CMP_REQUEUE 4
+#define FUTEX_WAKE_OP 5
+#define FUTEX_WAIT_BITSET 9
+#define FUTEX_WAKE_BITSET 10
+#define FUTEX_PRIVATE 128
+#define FUTEX_CLOCK_REALTIME 256
+#define EAGAIN 11
+#define ETIMEDOUT 110
+#define EINTR 4
+#define ENOSYS 38
+
+#define FUTEX_BUCKETS 256
+static struct waitq futex_q[FUTEX_BUCKETS];
+static struct waitq *fq(u64 a) { return &futex_q[(a >> 2) * 2654435761u % FUTEX_BUCKETS]; }
+
+struct timespec { s64 sec, nsec; };
+
+long futex_wake(u64 uaddr, int n, u32 bitset)
+{
+	struct waitq *q = fq(uaddr);
+	int woken = 0;
+	struct thread *t = q->head;
+	while (t && woken < n) {
+		struct thread *nx = t->next_wait;
+		if (t->futex_addr == uaddr && (t->futex_bitset & bitset)) { wake(t, 0); woken++; }
+		t = nx;
+	}
+	return woken;
+}
+
+static long futex_requeue(u64 uaddr, int nwake, int nreq, u64 uaddr2)
+{
+	long n = futex_wake(uaddr, nwake, ~0u);
+	struct waitq *q = fq(uaddr), *q2 = fq(uaddr2);
+	struct thread *t = q->head;
+	while (t && nreq > 0) {
+		struct thread *nx = t->next_wait;
+		if (t->futex_addr == uaddr) {
+			/* move t from q to q2 */
+			struct thread **pp = &q->head, *prev = NULL;
+			while (*pp != t) { prev = *pp; pp = &(*pp)->next_wait; }
+			*pp = t->next_wait; if (q->tail == t) q->tail = prev;
+			t->next_wait = NULL;
+			if (q2->tail) q2->tail->next_wait = t; else q2->head = t;
+			q2->tail = t; t->waiting_on = q2; t->futex_addr = uaddr2;
+			nreq--; n++;
+		}
+		t = nx;
+	}
+	return n;
+}
+
+long sys_futex(u64 uaddr, int op, u32 val, u64 utime, u64 uaddr2, u32 val3)
+{
+	int cmd = op & 127;
+	switch (cmd) {
+	case FUTEX_WAIT:
+	case FUTEX_WAIT_BITSET: {
+		u32 bitset = cmd == FUTEX_WAIT ? ~0u : val3;
+		if (!bitset) return -22;
+		if (*(volatile u32 *)uaddr != val) return -EAGAIN;
+		u64 deadline = 0;
+		if (utime) {
+			struct timespec *ts = (void *)utime;
+			u64 ns = ts->sec * 1000000000UL + ts->nsec;
+			if (cmd == FUTEX_WAIT) deadline = now_ns() + ns;
+			else if (op & FUTEX_CLOCK_REALTIME) deadline = ns > wall_ns() ? now_ns() + (ns - wall_ns()) : now_ns();
+			else deadline = ns;
+			if (deadline == 0) deadline = 1;
+			if (deadline <= now_ns()) return -ETIMEDOUT;
+		}
+		struct thread *t = current;
+		t->futex_addr = uaddr; t->futex_bitset = bitset;
+		if (t->sigpending & ~t->sigmask) return -EINTR;
+		int r = block_on_timeout(fq(uaddr), deadline);
+		t->futex_addr = 0;
+		if (r == 1) return -ETIMEDOUT;
+		if (r == 2) return -EINTR;
+		return 0;
+	}
+	case FUTEX_WAKE:
+		return futex_wake(uaddr, val, ~0u);
+	case FUTEX_WAKE_BITSET:
+		return futex_wake(uaddr, val, val3);
+	case FUTEX_REQUEUE:
+		return futex_requeue(uaddr, val, (int)utime, uaddr2);
+	case FUTEX_CMP_REQUEUE:
+		if (*(volatile u32 *)uaddr != val3) return -EAGAIN;
+		return futex_requeue(uaddr, val, (int)utime, uaddr2);
+	case FUTEX_WAKE_OP: {
+		u32 opc = (val3 >> 28) & 7, cmp = (val3 >> 24) & 15;
+		u32 oparg = (val3 >> 12) & 0xfff, cmparg = val3 & 0xfff;
+		if ((val3 >> 31) & 1) oparg = 1u << oparg;
+		volatile u32 *p2 = (u32 *)uaddr2;
+		u32 old = *p2;
+		switch (opc) { case 0: *p2 = oparg; break; case 1: *p2 = old + oparg; break; case 2: *p2 = old | oparg; break; case 3: *p2 = old & ~oparg; break; case 4: *p2 = old ^ oparg; break; }
+		long n = futex_wake(uaddr, val, ~0u);
+		bool c = false;
+		switch (cmp) { case 0: c = old == cmparg; break; case 1: c = old != cmparg; break; case 2: c = (int)old < (int)cmparg; break; case 3: c = (int)old <= (int)cmparg; break; case 4: c = (int)old > (int)cmparg; break; case 5: c = (int)old >= (int)cmparg; break; }
+		if (c) n += futex_wake(uaddr2, (int)utime, ~0u);
+		return n;
+	}
+	}
+	return -ENOSYS;
+}

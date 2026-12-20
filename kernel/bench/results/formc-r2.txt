@@ -1,0 +1,6 @@
+config=formc run=r2 cpus=2,3 launch_to_first_response_ms=647
+idle_rss_mib=240
+conns=1 rps=21201 p50=46.5us p99=68.6us p999=190.9us max=20.1ms errors=0
+conns=8 rps=80913 p50=97.7us p99=147.4us p999=255.9us max=3.5ms errors=0
+conns=32 rps=94740 p50=327.8us p99=531.5us p999=1501.5us max=233.5ms errors=0
+rss_after_load_mib=252

@@ -1,0 +1,163 @@
+# formbc：形态 B 与形态 C 的可运行原型
+
+对应 `/data/jvmos/docs/jvm-runtime-os-design-v3.md` 的 4.3（形态 B：JVM 即内核）与 M8（形态 C：内核 Java 化、语言级隔离）。
+
+两者共用同一个自写裸机平台层 **jkern**：KVM 上的单 vCPU 客户机内核，ring 0 单地址空间。
+
+- **形态 B**：真实的 HotSpot（Temurin 25.0.5.1，经 `ld.so` 加载的普通 Linux 二进制）跑在 ring 0；文件系统、TCP/IP 和 virtio 驱动由链接进内核的 LKL（Linux 作为库）提供。
+- **形态 C**：同一平台上，**网络关键路径改用 Java 编写**，包括 virtio-net 驱动、以太网/ARP/IPv4/TCP 和 HTTP 分发。它通过 FFM 直接读写 MMIO 和 DMA 内存（恒等映射，虚拟地址即物理地址）。应用放在各自的模块层里，只拿到能力对象；**隔离由语言机制保证**（JPMS 强封装 + 受限本地访问）。
+
+```text
+            形态 B                                       形态 C
+  应用 (V6Server, java.net)                 app.items / app.evil（各自 ModuleLayer）
+  HotSpot（ring 0, glibc, ld.so）              │ 只能拿到 jkern.api.Caps（能力对象）
+     │ SYSCALL（CPL0→CPL0）                  jkern.kernel 模块（唯一允许 native access）
+  jkern 平台层（C+asm，约 3 000 行）              ├─ NetStack：Eth/ARP/IPv4/TCP/HTTP（Java）
+     ├─ 启动/分页/中断/调度/futex/信号           ├─ VirtioNet：virtio-mmio 驱动（Java, FFM）
+     ├─ x86_64 syscall → 自管 或 转发 LKL          │ FFM → syscall 1000–1003（DMA 内存、中断等待）
+  LKL（ring 0）：ext4 · TCP/IP · virtio      jkern 平台层（同左；LKL 仍负责 ext4 根文件系统）
+  ─────────────── QEMU microvm / KVM（1 vCPU，virtio-mmio，TAP + vhost-net）───────────────
+```
+
+## 目录
+
+| 路径 | 内容 |
+| --- | --- |
+| `kernel/` | jkern 平台层：`entry.S`（PVH 启动、32→64 位、ISR、SYSCALL 入口、上下文切换）、`mm.c`（物理页、VMA、按需分页、mmap/mprotect/mremap/brk）、`sched.c`（抢占式调度、futex、定时器）、`irq.c`（IDT/IST、IOAPIC、信号）、`time.c`（kvmclock、x2APIC TSC-deadline）、`lklhost.c`（LKL 宿主接口）、`syscall.c`（约 150 个 x86_64 系统调用）、`exec.c`（ELF 加载、auxv）、`javadev.c`（形态 C 的 Java 设备接口） |
+| `lkl/` | LKL 源码（`git clone --shared /data/src/lkl`，642b93a78），按 `-mgeneral-regs-only` 编译 |
+| `patches/lkl-x86-barriers.patch` | 给 LKL 加 x86 内存屏障（见“修复的问题”第 1 条） |
+| `rootfs/mkroot.sh` | 生成 ext4 根盘：jlink 出的 JRE（java.base、jdk.httpserver、java.logging、jdk.management）、glibc、`/app`、`/formc` |
+| `apps/` | 形态 B 的应用：`Hello.java`、`V6Server.java`（与 V6 相同的 HTTP 服务，仅加了 `-Dv6.debug` 诊断输出） |
+| `formc/` | 形态 C：`kernel/`（模块 `jkern.kernel`）、`apps/app.items`、`apps/app.evil`、`build.sh`、`aot.sh` |
+| `run.sh` | 启动 QEMU microvm。环境变量：`MEM NET IP STATS VERBOSE TRACE EXTRA PIDFILE PERSIST DISK JAVADEV` |
+| `bench/` | `bench-b.sh`、`bench-c.sh`、`bench-a.sh`（V6 测试框架，形态 A 1 vCPU 对照）、`results/` |
+
+## 构建与运行
+
+```bash
+cd /data/jvmos/formbc && . ../env.sh
+# LKL（一次性；patches/ 已应用在 lkl/ 里）
+(cd lkl && make ARCH=lkl -j16 KCFLAGS=-mgeneral-regs-only && \
+           make ARCH=lkl KCFLAGS=-mgeneral-regs-only install INSTALL_PATH=$PWD/../out/lkl)
+(cd kernel && make)                 # -> kernel/jkern.elf
+formc/build.sh && rootfs/mkroot.sh  # -> out/root.ext4
+
+./run.sh -cp /app Hello                                   # 形态 B：Hello World
+NET=jktap0 ./run.sh -cp /app V6Server jdk 8080            # 形态 B：HTTP 服务，10.98.0.2:8080
+JAVADEV=1 NET=jktap0 ./run.sh --module-path /formc/mods --enable-native-access=jkern.kernel \
+  --illegal-native-access=deny "-Djkern.grant=app.items=8080;app.evil=8081" \
+  -m jkern.kernel/jkern.kernel.Kernel                     # 形态 C
+formc/aot.sh                                              # 形态 C 的 AOT cache（在 jkern 内训练和生成）
+```
+
+内核命令行开关：
+
+- `jk.stats=1..4`：统计信息、线程转储、设备状态。
+- `jk.trace=1`：syscall 跟踪。
+- `jk.sigtrace=1`：信号跟踪。
+- `jk.javadev=net`：把第一个 virtio-net 交给 Java。
+- `jk.irqwd=<µs>`：LKL 中断看门狗间隔。
+- `jk.lklmem=`、`jk.lkllog=`、`jk.env=K=V`。
+
+## 实测结果
+
+测试环境：
+
+- 测试框架与 V6 相同：`V6Load`，每档 15 s、前 3 s 预热；服务端 QEMU 绑定宿主 CPU 2,3，负载发生器在 8–15。
+- 客户机为 **1 vCPU**、512 MiB 内存，TAP + vhost-net。
+- 每个配置跑两轮，取值范围列出。原始数据在 `bench/results/{jkern,formc,forma-1vcpu}-r{1,2}.txt`。
+
+| | 形态 A（jvmos microvm，Linux 客户机） | 形态 B（jkern + LKL） | **形态 C（jkern + Java 网络路径）** |
+| --- | --- | --- | --- |
+| 1 连接：rps / p50 / p99 | 7.3–10.2 k / 95 µs / 0.14–1.1 ms | 9.9–10.1 k / 97–98 µs / 121–132 µs | **21.2–22.3 k / 45–47 µs / 65–69 µs** |
+| 8 连接：rps / p99 | 37.0–39.1 k / 0.49–0.63 ms | 29.9–30.2 k / 0.41–0.45 ms | **80.9–81.0 k / 132–147 µs** |
+| 32 连接：rps / p99 | 46.0–51.9 k / 2.0–2.5 ms | 35.0–37.3 k / 1.6 ms | **94.7–95.3 k / 0.47–0.53 ms** |
+| 空闲 QEMU RSS | 166 MiB | 176 MiB（按需缺页前 238） | 192 MiB（按需缺页前 240） |
+| 启动到首个响应 | 287–367 ms | 382 ms（页缓存冷时 1.3 s） | 650–800 ms；AOT cache 后 ≈ 706 ms |
+
+对照：V6（2 vCPU）中形态 A 为 9.0 k / 43 k / 77 k，在宿主上直接跑为 31–38 k / 125 k / 117 k。
+
+结论：
+
+1. **形态 C 在同样 1 vCPU 下，吞吐是形态 B 的 2.1–2.7 倍，约为形态 A 的 2 倍（1.8–3.0），延迟也最低。** 单连接 p50 为 45 µs，比形态 A 低 52%。32 连接达到 95 k rps，超过 V6 里 2 vCPU microvm 的 77 k。
+   - 原因是每个请求恰好 1 帧进、1 帧出，在 Java 里一次跑完（run-to-completion）。
+   - 没有 syscall、没有内核与用户态之间的拷贝，也没有 LKL 的线程交接。
+   - 协商了 `EVENT_IDX` 后，通知约每 8 帧 1 次。
+2. **形态 B 解决了 V6 的扩展性问题，但每请求成本高于形态 A。**
+   - V6 中形态 B（用户态 LKL）从 1 连接到 32 连接一直卡在 13.5 k。现在 LKL 在 ring 0、由自己的调度器驱动，1 → 32 连接从 10 k 升到 37 k。
+   - 但它仍低于 Linux 客户机（形态 A）：每个请求约 11 次线程切换（LKL 的 irq / softirq / 用户线程交接）。
+   - 单连接 p99 比形态 A 稳定（121 vs 139–1135 µs）。
+3. **内存：文件 mmap 改为按需缺页后，形态 B/C 空闲 RSS 为 176 / 192 MiB，比形态 A 高 10–26 MiB**（之前为 238 / 240 MiB）。剩余差距主要来自 LKL 自己的 96 MiB 内存预留。
+4. **启动：形态 C 慢在 FFM 初始化。** Java 驱动的 `Linker` / `MethodHandle` 冷启动约 140–190 ms。JDK 25 的 AOT cache 可减少约 10%（`formc/aot.sh`）。应用模块位于自定义模块层，不进 AOT cache。
+
+注意：本机同期还有其他基准在跑（v18，`java` 约 5 核，加 k3s），绝对值有噪声。B/C/A 是交替跑的。
+
+### 形态 C 的隔离演示（`app.evil`）
+
+同一 JVM、同一 ring 0 地址空间内，恶意应用的每次越权都被语言机制拦截，内核和其他应用不受影响：
+
+| 尝试 | 结果 |
+| --- | --- |
+| 在未授权端口 8080 上提供服务 | `SecurityException`：没有该端口的能力 |
+| 反射进入内核 NIC 驱动（`VirtioNet.regs`） | `InaccessibleObjectException`：`jkern.kernel` 没有 `opens` |
+| 反射调用内核的 DMA 分配 `Sys.dmaAlloc` | `InaccessibleObjectException` |
+| `MemorySegment.ofAddress(0xfeb00c00).reinterpret()` 伪造物理地址 | `IllegalCallerException`：模块未获本地访问（`--illegal-native-access=deny`） |
+| `Linker.nativeLinker()` 查找 libc `syscall` | `IllegalCallerException` |
+| 伪造另一个应用的能力对象（`Kernel$AppCaps`） | `IllegalAccessException`：包未导出 |
+| 处理函数抛异常（`/crash`） | 只有这一个请求失败（返回 `{"error":...}`），内核计数 |
+
+边界（如实记录）：
+
+- 语言级隔离不管资源。同一个堆里，`/oom` 这类分配风暴会拖累所有应用。
+- CPU 占用和 `System.exit` 也拦不住，因为 JDK 已移除 SecurityManager。
+- 这一层需要配额（堆分区、按应用计费）或回到硬件边界（形态 A）。
+
+## 修复的问题（按影响排序）
+
+1. **LKL 没有真实内存屏障**（导致高并发挂起）。
+   - LKL 用的是 asm-generic 的 `mb()`，只是编译器屏障。用户态 LKL 通过 TAP 收发时没暴露问题；在 ring 0 直接驱动真实的 virtio 设备（vhost 线程在别的 CPU 上并发读写）时，store-load 重排会丢失 virtio 的 event-index 通知。
+   - 表现：`virtio_net ... TX timeout`，32 连接时整机网络卡死。
+   - 修复：给 LKL 加 x86 的 `arch/lkl/include/asm/barrier.h`（`mfence` / `lock add`），见 `patches/`。
+   - 注意：Kbuild 的依赖用 wildcard 记录，新增头文件不会触发重编，需要 touch `asm-generic/barrier.h` 强制全量重编。
+2. **I/O 唤醒不抢占**（尾延迟 3.5 ms）。
+   - 中断唤醒的线程要等当前线程（C2 编译线程等）用完 10 ms 时间片。
+   - 修复：设备中断唤醒时，把线程放到运行队列头并立即抢占（`wake_preempt`，相当于 Linux 的 wakeup preemption）。
+   - 形态 B 单连接 p99 从 0.3–0.9 ms 降到 0.12–0.16 ms。
+3. **IOAPIC 由 QEMU 用户态模拟**（形态 C 慢 4 倍）。
+   - 电平触发加“处理期间屏蔽”，每个中断要 6 次以上用户态退出。
+   - 改为边沿触发后，睡眠前只写一次 `INT_ACK` 再复查环。
+   - 形态 C 单连接从 3–6 k 提升到 21 k rps，p50 从 170 µs 降到 45 µs。
+4. **边沿中断丢失**：LKL 设备偶发收不到中断。保留一个 5 ms 的中断看门狗兜底：检查设备 ISR，有挂起的中断就重新投递。
+5. **同步信号信息是全局的**：线程在缺页与信号投递之间可能被抢占，另一个线程的 SIGSEGV 会覆盖 `si_addr` / `si_code`。现在改为每线程保存；tgkill 设置 `SI_TKILL`。
+6. **空指针不缺页**（形态 B 首次并发断 1 个连接，`errors=2`）。
+   - 现象：新线程第一次 `ThreadLocal.get` 时抛 `ArrayIndexOutOfBoundsException: Index 626627285 out of bounds for length 0`。
+   - 根因：HotSpot 的隐式空检查依赖“读 null+小偏移会触发 SIGSEGV”。jkern 在 ring 0 把物理 0–4 GiB 恒等映射，0 页可读，所以 C2 代码读 `null.table` 不会出错，而是读到物理 0 页上的数据，把它当成一个长度为 0 的数组。
+     - 新线程的 `threadLocals` 实际是 null（反射读取证实）。宿主上这一步会走 `ThreadLocal.get` 的 uncommon trap（bci 7，`ifnull`）；客户机里没有缺页，所以走错了分支。
+     - `-Xint`、仅 C1、`PerMethodTrapLimit=0` 能绕过，是因为它们不生成这种隐式空检查路径。
+   - 0 页上的数据：`xsave_area_init()` 在 `pmm_init()` 之前调用，`pmm_alloc` 返回了物理页 0，FPU 初始状态模板一直写在 0 页。
+   - 修复：在 exec 用户程序前把 0–64 KiB 设为不存在（对应 Linux 的 `mmap_min_addr`）；`xsave_area_init` 移到 `pmm_init` 之后；`pmm_alloc` 在初始化前调用时直接 panic。
+   - 之前很难定位，是因为复现依赖负载发生器的 JDK：系统 PATH 上的 `java` 不复现，`env.sh` 里的 JDK 25 稳定复现。
+   - 修复后连续 6 次突发 0 断连接；B/C 基准 `errors=0`。
+7. **文件 mmap 改为按需缺页**（降低 RSS）。
+   - 原来 `mmap` 文件时立即读入整个私有副本，libjvm、CDS 归档、模块镜像等没用到的部分也全部占用内存。
+   - 现在文件 VMA 只记录（dup 出的）LKL 文件描述符与偏移，首次访问时一次读入 16 页（fault-around）。
+   - LKL 不可重入，所以缺页时不能在 LKL 内部读文件：转发给 LKL 的 syscall 先预取（prefault）参数指向的用户缓冲区（read/write/readv/sendmsg 等按长度，其他指针参数预取 2 页）。
+   - 空闲 RSS：形态 B 238 → 176 MiB，形态 C 240 → 192 MiB（形态 A 为 166 MiB）。代价是首个 Hello 运行从约 306 ms 变为 370–415 ms。
+8. 其他：文件 mmap 改为每 64 页一次 `pread`（启动从 442 ms 降到 306 ms）；用 QEMU `-pidfile` 管理进程（避免 `pkill -f` 误杀自己的 shell）。
+
+## 已知问题
+
+- 只支持单处理器（`-smp 1`），没有 SMP。
+- 形态 C 的 TCP 只覆盖请求/响应型服务端：不做拥塞控制、不处理乱序，重传只有固定 RTO，仅 IPv4。
+- 形态 C 仍用 LKL 提供 ext4 根文件系统（JVM 自身的文件）。只有网络路径是 Java。
+- 文件 mmap 按需读入但仍是每进程私有副本（不与 LKL 页缓存共享页面）。没有 vDSO（时钟走 syscall）。`flock` 返回 ENOSYS（hsperfdata 警告）。
+
+## 与设计文档的对照
+
+| 设计文档中的问题 | 原型给出的答案 |
+| --- | --- |
+| HotSpot 依赖 libc / pthread，需要迷你平台层 | 不必重写：让 HotSpot 和 glibc 原样运行，平台层实现约 150 个 x86_64 syscall（SYSCALL 从 CPL0 进入），其中文件和 socket 类转发给 LKL |
+| 停顿期间中断与驱动须照常运行 | LKL 设备中断由内核线程 `lkl-irq` 处理，不受 JVM safepoint 影响；形态 C 的包循环本身就是 Java 线程，GC 停顿时网络也停（10 ms 级 Serial 停顿可见于 max 延迟） |
+| 应用与驱动同在 ring 0、无硬件隔离 | 形态 B 确实如此。形态 C 用 JPMS 加受限本地访问，把能触达硬件的代码限制在一个模块里，演示中 6 类越权全部被拦截。资源隔离仍缺 |
+| 形态 B 受 LKL 单处理器所限（V6 封顶 13.5 k） | ring 0 内由自己的调度器驱动后，1 vCPU 可达 37 k；瓶颈转为 LKL 内部的任务交接 |
+| 形态 C 是否值得 | 网络关键路径用 Java 写、run-to-completion，同样 1 vCPU 下吞吐约为 Linux 客户机的 2 倍、延迟减半。这是本轮最强的正面结果，前提是只实现服务需要的协议子集 |

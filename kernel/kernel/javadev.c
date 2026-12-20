@@ -1,0 +1,66 @@
+/* Form C support: devices handed to Java code running in ring 0.
+ * The JVM accesses MMIO and DMA memory directly (identity-mapped, FFM);
+ * the platform layer only provides contiguous DMA memory and interrupt waits.
+ *   1000 jk_dma_alloc(bytes)              -> physical (= virtual) address, zeroed
+ *   1001 jk_dev(index, u64 out[2])        -> out = { mmio base, gsi }
+ *   1002 jk_irq_wait(index, seen, ns)     -> interrupt count (blocks while == seen)
+ *   1003 jk_stats(u64 out[8])             -> platform counters
+ */
+#include "kernel.h"
+
+struct jdev { u64 base; int gsi; volatile u64 count; volatile bool masked; struct waitq q; };
+static struct jdev jdevs[4];
+static int nr_jdevs;
+volatile u64 stat_jdev_irqs;
+
+static void jdev_irq(int vec)
+{
+	for (int i = 0; i < nr_jdevs; i++)
+		if (IRQ_VEC_BASE + jdevs[i].gsi == vec) { jdevs[i].count++; stat_jdev_irqs++; wake_all_preempt(&jdevs[i].q); }
+}
+
+void jdev_add(u64 base, int gsi)
+{
+	if (nr_jdevs >= 4) return;
+	jdevs[nr_jdevs].base = base; jdevs[nr_jdevs].gsi = gsi;
+	nr_jdevs++;
+	irq_register(IRQ_VEC_BASE + gsi, jdev_irq);
+	ioapic_route(gsi, IRQ_VEC_BASE + gsi, false); /* edge: no IOAPIC access per interrupt */
+	kprintf("jkern: virtio-mmio %lx (gsi %d) reserved for Java (form C)\n", base, gsi);
+}
+
+long jk_syscall(u64 nr, long a0, long a1, long a2)
+{
+	switch (nr) {
+	case 1000: {
+		size_t pages = ALIGN_UP((u64)a0, PAGE_SIZE) / PAGE_SIZE;
+		u64 p = pmm_alloc_contig(pages);
+		memset((void *)p, 0, pages * PAGE_SIZE);
+		return p;
+	}
+	case 1001:
+		if (a0 < 0 || a0 >= nr_jdevs) return -19;
+		((u64 *)a1)[0] = jdevs[a0].base; ((u64 *)a1)[1] = jdevs[a0].gsi;
+		return 0;
+	case 1002: {
+		if (a0 < 0 || a0 >= nr_jdevs) return -19;
+		struct jdev *d = &jdevs[a0];
+		if (a2 <= 0) return d->count; /* just read the count; the line stays as it is */
+		/* edge-triggered: the caller acknowledged the device (line low) and re-checked its
+		   rings before calling, so any later completion raises a new edge and bumps count */
+		if (d->count == (u64)a1) {
+			struct thread *t = current;
+			if (!(t->sigpending & ~t->sigmask)) block_on_timeout(&d->q, now_ns() + a2);
+		}
+		return d->count;
+	}
+	case 1003: {
+		extern volatile u64 stat_syscalls, stat_lkl_syscalls, stat_pf, stat_irqs, stat_switches;
+		u64 *o = (u64 *)a0;
+		o[0] = stat_syscalls; o[1] = stat_lkl_syscalls; o[2] = stat_irqs; o[3] = stat_switches;
+		o[4] = stat_pf; o[5] = vm_resident_pages(); o[6] = stat_jdev_irqs; o[7] = now_ns();
+		return 0;
+	}
+	}
+	return -38;
+}

@@ -1,0 +1,5 @@
+config=jkern run=dbg1 cpus=2,3 launch_to_first_response_ms=1283
+idle_rss_mib=176
+conns=1 rps=9976 p50=98.3us p99=125.6us p999=365.8us max=15.1ms errors=0
+conns=8 rps=28060 p50=191.3us p99=417.1us p999=559.2us max=2.7ms errors=2
+rss_after_load_mib=185

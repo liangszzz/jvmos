@@ -1,0 +1,6 @@
+config=vm run=fbc-r1 k=1 cpus=2,3 launch_to_first_response_ms=287
+idle_rss_mib=166
+conns=1 rps=7312 p50=94.9us p99=1135.1us p999=3740.9us max=18.2ms errors=0
+conns=8 rps=36950 p50=192.0us p99=634.8us p999=2158.3us max=7.8ms errors=0
+conns=32 rps=46007 p50=501.3us p99=2503.8us p999=4213.4us max=15.1ms errors=0
+rss_after_load_mib=170

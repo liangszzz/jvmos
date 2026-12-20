@@ -1,0 +1,5 @@
+config=formc run=lazy cpus=2,3 launch_to_first_response_ms=691
+idle_rss_mib=192
+conns=1 rps=21018 p50=45.8us p99=70.4us p999=246.0us max=24.0ms errors=0
+conns=32 rps=95162 p50=331.9us p99=451.0us p999=680.4us max=3.6ms errors=0
+rss_after_load_mib=206

@@ -1,0 +1,165 @@
+package jkern.kernel;
+
+import jkern.api.App;
+import jkern.api.Caps;
+
+import java.lang.module.Configuration;
+import java.lang.module.ModuleFinder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Form C kernel path, in Java, in ring 0: owns the NIC (virtio-net driver + TCP/IP in this module)
+ * and runs every application in its own module layer. Applications see only the exported
+ * {@code jkern.api} package and the {@link Caps} object they are handed.
+ *
+ * System properties:
+ *   jkern.ip      guest address (default 10.98.0.2)
+ *   jkern.apps    directory with one sub-directory (exploded module or jars) per application
+ *   jkern.grant   policy, e.g. "app.items=8080;app.evil=" (app -> TCP ports it may serve)
+ *   jkern.spinUs  busy-poll time before sleeping on the interrupt (default 30)
+ */
+public final class Kernel {
+    /** Something that answers HTTP GETs on one port. */
+    interface Service { byte[] handle(String path); }
+
+    static void log(String s) { System.out.println("[jkern-c] " + s); }
+
+    public static void main(String[] args) throws Exception {
+        long t0 = System.nanoTime();
+        long[] dev = Sys.device(0);
+        if (dev == null) throw new IllegalStateException("no device reserved for Java (boot with jk.javadev=net)");
+        VirtioNet nic = new VirtioNet(dev[0], 0);
+        int ip = NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
+        NetStack net = new NetStack(nic, ip);
+        log(String.format("virtio-net @%x gsi %d mac %s event_idx %b ip %s, driver up in %.1f ms",
+                dev[0], dev[1], hex(nic.mac), nic.eventIdx, System.getProperty("jkern.ip", "10.98.0.2"), (System.nanoTime() - t0) / 1e6));
+
+        Map<String, Set<Integer>> policy = parsePolicy(System.getProperty("jkern.grant", ""));
+        Path appsDir = Path.of(System.getProperty("jkern.apps", "/formc/apps"));
+        List<String> names = new ArrayList<>();
+        if (Files.isDirectory(appsDir)) try (var s = Files.list(appsDir)) { s.sorted().forEach(p -> names.add(p.getFileName().toString())); }
+        for (String name : names) {
+            try {
+                loadApp(appsDir.resolve(name), name, policy.getOrDefault(name, Set.of()), net);
+            } catch (Throwable e) {
+                log("app " + name + " failed to start (contained): " + e);
+            }
+        }
+        log(String.format("JKERN_C_READY %.1f ms after kernel main (JVM uptime %d ms), %d services", (System.nanoTime() - t0) / 1e6,
+                java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime(), net.services.size()));
+        long exitAfter = Long.getLong("jkern.exitAfterMs", 0); // AOT training runs end themselves
+        if (exitAfter > 0) Thread.ofPlatform().daemon().start(() -> {
+            try { Thread.sleep(exitAfter); } catch (InterruptedException e) { }
+            log("exiting after " + exitAfter + " ms (training run)");
+            System.exit(0);
+        });
+        packetLoop(nic, net);
+    }
+
+    static void loadApp(Path dir, String name, Set<Integer> ports, NetStack net) throws Exception {
+        ModuleFinder finder = ModuleFinder.of(dir);
+        ModuleLayer boot = ModuleLayer.boot();
+        Configuration cf = boot.configuration().resolve(finder, ModuleFinder.of(), Set.of(name));
+        // one class loader per application layer
+        ModuleLayer layer = boot.defineModulesWithOneLoader(cf, ClassLoader.getPlatformClassLoader());
+        for (App app : ServiceLoader.load(layer, App.class)) {
+            if (app.getClass().getModule().getLayer() != layer) continue;
+            log("starting " + name + " (module " + app.getClass().getModule().getName() + ", ports " + ports + ")");
+            app.start(new AppCaps(name, ports, net));
+        }
+    }
+
+    /** The capability object one app receives. */
+    static final class AppCaps implements Caps {
+        final String name; final Set<Integer> ports; final NetStack net;
+        final AtomicLong requests = new AtomicLong(), failures = new AtomicLong();
+        AppCaps(String name, Set<Integer> ports, NetStack net) { this.name = name; this.ports = Set.copyOf(ports); this.net = net; }
+        public String appName() { return name; }
+        public void log(String msg) { Kernel.log(name + ": " + msg); }
+        public void serveHttp(int port, HttpHandler h) {
+            if (!ports.contains(port)) throw new SecurityException(name + " holds no capability for port " + port);
+            Objects.requireNonNull(h);
+            if (net.services.putIfAbsent(port, path -> {
+                requests.incrementAndGet();
+                try {
+                    return h.get(path);
+                } catch (Throwable e) { // an application fault ends that request only
+                    failures.incrementAndGet();
+                    return ("{\"error\":\"" + e.getClass().getSimpleName() + "\"}").getBytes(StandardCharsets.US_ASCII);
+                }
+            }) != null) throw new IllegalStateException("port " + port + " already served");
+        }
+    }
+
+    static void packetLoop(VirtioNet nic, NetStack net) {
+        long spinNs = Long.getLong("jkern.spinUs", 30) * 1000;
+        long lastTimers = System.nanoTime(), lastStats = lastTimers, sleeps = 0;
+        for (;;) {
+            long seen = Sys.irqWait(0, 0, 0); // current interrupt count
+            long tw = System.nanoTime();
+            int n = nic.pollRx(net::input);
+            long tf = System.nanoTime();
+            nic.flushTx();
+            long now = System.nanoTime();
+            if (n > 0) { long d = now - tf; txHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
+            if (n > 0) { long d = now - tw; workHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
+            if (now - lastTimers > 50_000_000L) { net.timers(now); nic.flushTx(); lastTimers = now; }
+            if (now - lastStats > 5_000_000_000L && Boolean.getBoolean("jkern.stats")) {
+                long[] s = Sys.stats();
+                log(String.format("rx %d tx %d notify %d segs %d/%d req %d conns %d rexmit %d rst %d | sleeps %d irqs %d syscalls %d switches %d",
+                        nic.rxFrames, nic.txFrames, nic.notifies, net.segsIn, net.segsOut, net.requests, net.connections(),
+                        net.retransmits, net.resets, sleeps, s[6], s[0], s[3]));
+                log("work  log2ns hist: " + hist(workHist));
+                log("sleep log2ns hist: " + hist(sleepHist));
+                log("flushTx log2ns hist: " + hist(txHist));
+                lastStats = now;
+            }
+            if (n > 0) continue;
+            // nothing arrived: poll briefly, then sleep until the device interrupts
+            long until = now + spinNs;
+            boolean got = false;
+            while (System.nanoTime() < until) if (nic.rxPending()) { got = true; break; } else Thread.onSpinWait();
+            if (got) continue;
+            // edge-triggered line: acknowledge (line drops), then re-check the ring; a frame that
+            // lands after the check raises a new edge, which ends the wait
+            nic.ackAll();
+            if (nic.rxPending()) continue;
+            sleeps++;
+            long ts = System.nanoTime();
+            Sys.irqWait(0, seen, 20_000_000L);
+            long d = System.nanoTime() - ts;
+            sleepHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++;
+        }
+    }
+
+    static final long[] workHist = new long[64], sleepHist = new long[64], txHist = new long[64];
+    static String hist(long[] h) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 64; i++) if (h[i] > 0) sb.append(" <").append(i >= 20 ? (1L << i) / 1_000_000 + "ms" : i >= 10 ? (1L << i) / 1000 + "us" : (1L << i) + "ns").append(':').append(h[i]);
+        return sb.toString();
+    }
+
+    static Map<String, Set<Integer>> parsePolicy(String s) {
+        Map<String, Set<Integer>> m = new HashMap<>();
+        for (String e : s.split(";")) {
+            int eq = e.indexOf('=');
+            if (eq <= 0) continue;
+            Set<Integer> ports = new HashSet<>();
+            for (String p : e.substring(eq + 1).split(",")) if (!p.isBlank()) ports.add(Integer.parseInt(p.trim()));
+            m.put(e.substring(0, eq).trim(), ports);
+        }
+        return m;
+    }
+
+    static String hex(byte[] b) {
+        StringBuilder sb = new StringBuilder();
+        for (byte x : b) sb.append(sb.isEmpty() ? "" : ":").append(String.format("%02x", x));
+        return sb.toString();
+    }
+
+    private Kernel() {}
+}

@@ -1,0 +1,61 @@
+package jkern.kernel;
+
+import java.lang.foreign.*;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.VarHandle;
+
+import static java.lang.foreign.ValueLayout.*;
+
+/** Platform calls of jkern (form B layer) used by the Java kernel path; restricted to this module. */
+final class Sys {
+    private static final Linker LINKER = Linker.nativeLinker();
+    private static final MethodHandle SYSCALL = LINKER.downcallHandle(
+            LINKER.defaultLookup().find("syscall").orElseThrow(),
+            FunctionDescriptor.of(JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG),
+            Linker.Option.firstVariadicArg(1));
+    static final VarHandle INT = JAVA_INT.varHandle();
+    static final VarHandle SHORT = JAVA_SHORT.varHandle();
+
+    static long syscall(long nr, long a, long b, long c) {
+        try {
+            return (long) SYSCALL.invokeExact(nr, a, b, c);
+        } catch (Throwable t) {
+            throw new RuntimeException(t);
+        }
+    }
+
+    /** Physically contiguous, zeroed memory; its address is also its physical (DMA) address. */
+    static MemorySegment dmaAlloc(long bytes) {
+        long p = syscall(1000, bytes, 0, 0);
+        if (p <= 0) throw new IllegalStateException("jk_dma_alloc failed: " + p);
+        return MemorySegment.ofAddress(p).reinterpret(bytes);
+    }
+
+    /** {mmio base, gsi} of the i-th device reserved for Java, or null. */
+    static long[] device(int i) {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment out = a.allocate(16);
+            if (syscall(1001, i, out.address(), 0) != 0) return null;
+            return new long[] { out.get(JAVA_LONG, 0), out.get(JAVA_LONG, 8) };
+        }
+    }
+
+    /** Interrupt count of device i; blocks up to timeoutNs while it is still {@code seen}. */
+    static long irqWait(int i, long seen, long timeoutNs) {
+        return syscall(1002, i, seen, timeoutNs);
+    }
+
+    static long[] stats() {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment out = a.allocate(64);
+            syscall(1003, out.address(), 0, 0);
+            return out.toArray(JAVA_LONG);
+        }
+    }
+
+    static MemorySegment mmio(long base, long size) {
+        return MemorySegment.ofAddress(base).reinterpret(size);
+    }
+
+    private Sys() {}
+}

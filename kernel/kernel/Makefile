@@ -1,0 +1,27 @@
+# jkern: form B platform layer (JVM in ring 0, LKL as a library)
+LKL ?= ../out/lkl
+CC = gcc
+CFLAGS = -O2 -g -std=gnu11 -ffreestanding -fno-pic -fno-pie -mno-red-zone -mgeneral-regs-only \
+	-fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -fno-omit-frame-pointer \
+	-Wall -Wextra -Wno-unused-parameter -Wno-unused-function
+OBJS = entry.o main.o lib.o mm.o sched.o time.o irq.o lklhost.o syscall.o exec.o javadev.o
+
+all: jkern.elf
+
+lklnr.h: $(LKL)/lib/lkl.o
+	grep -h '^#define __lkl__NR\(3264\)\?_[a-z0-9_]* [0-9]*$$' $(LKL)/include/lkl/asm-generic/unistd.h | 	  sed 's/__lkl__NR\(3264\)\?_/LNR_/' | sort -u > $@
+	grep -h '^#define __lkl__NR_newfstatat __lkl__NR3264_fstatat' $(LKL)/include/lkl/asm-generic/unistd.h >/dev/null && 	  echo '#define LNR_newfstatat LNR_fstatat' >> $@ || true
+
+%.o: %.c kernel.h lklnr.h
+	$(CC) $(CFLAGS) -c $< -o $@
+entry.o: entry.S
+	$(CC) -c $< -o $@
+
+jkern.elf: $(OBJS) kernel.ld $(LKL)/lib/lkl.o
+	ld -nostdlib -static -no-pie -z noexecstack -T kernel.ld -o jkern.full $(OBJS) $(LKL)/lib/lkl.o
+	objcopy --strip-debug jkern.full $@
+	@size $@
+
+clean:
+	rm -f *.o jkern.elf jkern.full lklnr.h
+.PHONY: all clean

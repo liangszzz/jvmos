@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Boot jkern (form B) under QEMU/KVM microvm.
+#   ./run.sh [java args...]          e.g. ./run.sh -cp /app Hello
+# env: MEM (1G) NET (tap name, e.g. jktap0) IP (10.98.0.2) VERBOSE STATS TRACE DISK EXTRA (kernel args)
+set -euo pipefail
+FBC=${FBC:-/data/jvmos/formbc}
+MEM=${MEM:-1G}
+DISK=${DISK:-$FBC/out/root.ext4}
+KARGS="jk.verbose=${VERBOSE:-0} jk.stats=${STATS:-0} jk.trace=${TRACE:-0} ${EXTRA:-}"
+net=()
+if [ -n "${NET:-}" ]; then
+  net=(-netdev tap,id=n0,ifname=$NET,script=no,downscript=no,vhost=${VHOST:-on} -device virtio-net-device,netdev=n0)
+  KARGS="$KARGS jk.ip=${IP:-10.98.0.2}"
+fi
+[ -n "${JAVADEV:-}" ] && KARGS="${KARGS/jk.ip=*/} jk.javadev=net"
+PROG=${PROG:-/lib64/ld-linux-x86-64.so.2 /jre/bin/java}
+SNAP=()
+[ "${PERSIST:-0}" = 1 ] || SNAP=(-snapshot)
+set +e
+qemu-system-x86_64 -machine microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off \
+  -enable-kvm -cpu host -smp 1 -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \
+  "${SNAP[@]}" \
+  -kernel "$FBC/kernel/jkern.elf" \
+  -append "$KARGS -- $PROG $*" \
+  -drive id=root,file="$DISK",format=raw,if=none,cache=unsafe -device virtio-blk-device,drive=root \
+  "${net[@]}" \
+  -device isa-debug-exit,iobase=0xf4,iosize=4 ${PIDFILE:+-pidfile $PIDFILE}
+rc=$?
+# isa-debug-exit: status = (code << 1) | 1
+[ $rc -ge 1 ] && [ $((rc & 1)) = 1 ] && rc=$((rc >> 1))
+exit $rc

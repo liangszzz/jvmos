@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Build the ext4 root disk for jkern (form B): jlink'd JRE + glibc + apps.
+set -euo pipefail
+FBC=${FBC:-/data/jvmos/formbc}
+JAVA_HOME=${JAVA_HOME:-/data/jdk/current}
+OUT=$FBC/out
+ROOT=$OUT/rootfs
+IMG=${IMG:-$OUT/root.ext4}
+SIZE=${SIZE:-768M}
+MODULES=${MODULES:-java.base,jdk.httpserver,java.logging,jdk.management}
+export PATH=$JAVA_HOME/bin:$PATH
+
+rm -rf "$ROOT"; mkdir -p "$ROOT"/{tmp,etc,dev,app,lib64,proc,data}
+chmod 1777 "$ROOT/tmp"
+if [ ! -d "$OUT/jre" ] || [ "${REJLINK:-0}" = 1 ]; then
+  rm -rf "$OUT/jre"
+  jlink --add-modules "$MODULES" --strip-debug --no-header-files --no-man-pages \
+        --generate-cds-archive --output "$OUT/jre"
+fi
+cp -a "$OUT/jre" "$ROOT/jre"
+
+copy_deps() {
+  ldd "$1" 2>/dev/null | grep -oE '/[^ ]+\.so[^ ]*' | while read -r lib; do
+    [ -e "$ROOT$lib" ] || { mkdir -p "$ROOT$(dirname "$lib")"; cp -L "$lib" "$ROOT$lib"; }
+  done
+}
+for f in "$ROOT"/jre/bin/java $(find "$ROOT/jre/lib" -name '*.so'); do copy_deps "$f"; done
+cp -L /lib64/ld-linux-x86-64.so.2 "$ROOT/lib64/"
+
+cat > "$ROOT/etc/hosts" <<H
+127.0.0.1 localhost jkern
+H
+echo "hosts: files" > "$ROOT/etc/nsswitch.conf"
+echo "root:x:0:0:root:/:/bin/false" > "$ROOT/etc/passwd"
+echo "root:x:0:" > "$ROOT/etc/group"
+echo jkern > "$ROOT/etc/hostname"
+
+# applications
+if [ -d "$FBC/apps" ]; then
+  rm -rf "$OUT/app-classes"; mkdir -p "$OUT/app-classes"
+  javac --release 25 -d "$OUT/app-classes" $(find "$FBC/apps" -name '*.java' -not -path '*/formc/*')
+  cp -a "$OUT/app-classes/." "$ROOT/app/"
+fi
+[ -d "$OUT/formc-root" ] && cp -a "$OUT/formc-root/." "$ROOT/"
+
+rm -f "$IMG"
+mke2fs -q -t ext4 -L jkroot -d "$ROOT" "$IMG" "$SIZE"
+debugfs -w -R "mknod /dev/null c 1 3" "$IMG" >/dev/null 2>&1
+debugfs -w -R "mknod /dev/zero c 1 5" "$IMG" >/dev/null 2>&1
+debugfs -w -R "mknod /dev/urandom c 1 9" "$IMG" >/dev/null 2>&1
+debugfs -w -R "mknod /dev/random c 1 8" "$IMG" >/dev/null 2>&1
+du -sh "$ROOT"; ls -lh "$IMG"
