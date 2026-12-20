@@ -5,4 +5,4 @@
 set -uo pipefail
 RUN=${1:-r1}
 VCPUS=${VCPUS:-1} /data/jvmos/v6/bench.sh vm fbc-$RUN
-for x in txt log; do mv /data/jvmos/v6/results/vm-fbc-$RUN.$x /data/jvmos/formbc/bench/results/forma-${VCPUS:-1}vcpu-$RUN.$x; done
+for x in txt log; do mv /data/jvmos/v6/results/vm-fbc-$RUN.$x /data/formbc/bench/results/forma-${VCPUS:-1}vcpu-$RUN.$x; done

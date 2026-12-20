@@ -5,14 +5,15 @@ struct idt_entry { u16 off0, sel; u8 ist, type; u16 off1; u32 off2, zero; } __at
 struct tss { u32 r0; u64 rsp[3]; u64 r1; u64 ist[7]; u64 r2; u16 r3, iomap; } __attribute__((packed));
 
 static struct idt_entry idt[256] __attribute__((aligned(16)));
-static struct tss tss __attribute__((aligned(16)));
-static u8 ist3_stack[16384] __attribute__((aligned(16)));
+static struct tss tss[MAX_CPUS] __attribute__((aligned(16)));
+static u8 ist3_stack[MAX_CPUS][16384] __attribute__((aligned(16)));
+extern void tlb_ipi_entry(void);
 extern u64 isr_table[256];
 extern u64 gdt[];
 static void (*irq_handlers[256])(int);
 volatile u64 stat_irqs;
 
-void tss_set_ist(u64 ist1, u64 ist2) { tss.ist[0] = ist1; tss.ist[1] = ist2; }
+void tss_set_ist(u64 ist1, u64 ist2) { struct tss *t = &tss[this_cpu()->id]; t->ist[0] = ist1; t->ist[1] = ist2; }
 
 void idt_init(void)
 {
@@ -24,16 +25,31 @@ void idt_init(void)
 	}
 	idt[14].ist = 2;
 	idt[2].ist = 3; idt[8].ist = 3; idt[18].ist = 3;
-	tss.ist[2] = (u64)ist3_stack + sizeof ist3_stack;
-	tss.iomap = sizeof tss;
-	u64 base = (u64)&tss, lim = sizeof tss - 1;
-	gdt[5] = (lim & 0xffff) | ((base & 0xffffff) << 16) | (0x89UL << 40) | (((lim >> 16) & 0xf) << 48) | (((base >> 24) & 0xff) << 56);
-	gdt[6] = base >> 32;
+	{ u64 a = (u64)tlb_ipi_entry; idt[VEC_TLB].off0 = a; idt[VEC_TLB].off1 = a >> 16; idt[VEC_TLB].off2 = a >> 32; }
+	tss_install(0);
 	struct { u16 l; u64 b; } __attribute__((packed)) p = { sizeof idt - 1, (u64)idt };
 	__asm__ volatile("lidt %0" ::"m"(p));
 	__asm__ volatile("ltr %w0" ::"r"(0x28));
 	/* mask the 8259s */
 	outb(0x21, 0xff); outb(0xa1, 0xff);
+}
+
+/* each CPU has its own TSS (IST stacks differ per thread and per CPU) and descriptor */
+void tss_install(int cpu)
+{
+	struct tss *t = &tss[cpu];
+	t->ist[2] = (u64)ist3_stack[cpu] + sizeof ist3_stack[cpu];
+	t->iomap = sizeof *t;
+	u64 base = (u64)t, lim = sizeof *t - 1;
+	gdt[5 + 2 * cpu] = (lim & 0xffff) | ((base & 0xffffff) << 16) | (0x89UL << 40) | (((lim >> 16) & 0xf) << 48) | (((base >> 24) & 0xff) << 56);
+	gdt[6 + 2 * cpu] = base >> 32;
+}
+
+void cpu_traps_init(int cpu)
+{
+	struct { u16 l; u64 b; } __attribute__((packed)) p = { sizeof idt - 1, (u64)idt };
+	__asm__ volatile("lidt %0" ::"m"(p));
+	__asm__ volatile("ltr %w0" ::"r"((u16)(0x28 + 16 * cpu)));
 }
 
 void irq_register(int vector, void (*fn)(int)) { irq_handlers[vector] = fn; }
@@ -71,6 +87,7 @@ extern void sched_tick(void);
 void interrupt_dispatch(struct regs *r)
 {
 	u64 v = r->vec;
+	if (r->rflags & 0x200) bkl_lock(); /* the interrupted context ran unlocked; ret_to_frame unlocks */
 	if (v == 14) {
 		u64 addr = read_cr2();
 		if (vm_fault(addr, r->err) == 0) return;
@@ -112,6 +129,8 @@ void interrupt_dispatch(struct regs *r)
 		timer_irq();
 	} else if (v == VEC_SPURIOUS) {
 		return;
+	} else if (v == VEC_RESCHED) {
+		lapic_eoi(); /* the point is the sched_tick below */
 	} else {
 		if (irq_handlers[v]) irq_handlers[v](v);
 		lapic_eoi();
@@ -285,6 +304,8 @@ long sys_tgkill(int tgid, int tid, int sig)
 	if (sig < 1 || sig > 64) return -22;
 	if (!(t->sigpending & (1UL << (sig - 1)))) { t->sig_code[sig] = -6 /* SI_TKILL */; t->sig_addr[sig] = 0; }
 	t->sigpending |= 1UL << (sig - 1);
+	/* running on another CPU: an IPI makes it deliver the signal when the interrupt returns */
+	if (t->on_cpu >= 0 && t->on_cpu != (int)this_cpu()->id) ipi_send(t->on_cpu, VEC_RESCHED);
 	if (t->state == T_BLOCKED && !(t->sigmask & (1UL << (sig - 1))) && t->futex_addr) wake(t, 2);
 	else if (t->state == T_BLOCKED && !(t->sigmask & (1UL << (sig - 1))) && t->wake_at && !t->waiting_on) wake(t, 2);
 	return 0;

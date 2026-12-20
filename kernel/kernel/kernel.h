@@ -74,11 +74,29 @@ static inline u64 read_cr2(void) { u64 v; __asm__ volatile("mov %%cr2,%0" : "=r"
 static inline u64 read_cr3(void) { u64 v; __asm__ volatile("mov %%cr3,%0" : "=r"(v)); return v; }
 static inline void write_cr3(u64 v) { __asm__ volatile("mov %0,%%cr3" ::"r"(v) : "memory"); }
 static inline void invlpg(u64 a) { __asm__ volatile("invlpg (%0)" ::"r"(a) : "memory"); }
-static inline u64 irq_save(void) { u64 f; __asm__ volatile("pushfq; popq %0; cli" : "=r"(f)::"memory"); return f; }
-static inline void irq_restore(u64 f) { if (f & 0x200) __asm__ volatile("sti" ::: "memory"); else __asm__ volatile("cli" ::: "memory"); }
-static inline void sti(void) { __asm__ volatile("sti" ::: "memory"); }
-static inline void cli(void) { __asm__ volatile("cli" ::: "memory"); }
+/* Giant kernel lock (SMP). Invariant: a CPU runs with IF=0 exactly when it holds the lock.
+ * cli() = disable + lock, sti() = unlock + enable, so every "interrupts off" region of the old
+ * uniprocessor code is now mutually exclusive across CPUs, and a context switch hands the lock
+ * from the old thread to the new one (both are inside such a region). Interrupt and syscall
+ * entry take the lock when the interrupted context had IF=1; ret_to_frame drops it. */
+void bkl_lock(void);
+void bkl_unlock(void);
 static inline bool irqs_on(void) { u64 f; __asm__ volatile("pushfq; popq %0" : "=r"(f)); return f & 0x200; }
+static inline void sti(void) { if (!irqs_on()) { bkl_unlock(); __asm__ volatile("sti" ::: "memory"); } }
+static inline void cli(void) { if (irqs_on()) { __asm__ volatile("cli" ::: "memory"); bkl_lock(); } }
+static inline u64 irq_save(void)
+{
+	u64 f;
+	__asm__ volatile("pushfq; popq %0" : "=r"(f));
+	if (f & 0x200) { __asm__ volatile("cli" ::: "memory"); bkl_lock(); }
+	return f;
+}
+static inline void irq_restore(u64 f)
+{
+	bool on = irqs_on();
+	if ((f & 0x200) && !on) { bkl_unlock(); __asm__ volatile("sti" ::: "memory"); }
+	else if (!(f & 0x200) && on) { __asm__ volatile("cli" ::: "memory"); bkl_lock(); }
+}
 static inline void wrfsbase(u64 v) { __asm__ volatile("wrfsbase %0" ::"r"(v)); }
 static inline void cpu_relax(void) { __asm__ volatile("pause"); }
 
@@ -100,16 +118,32 @@ struct regs {
 #define VEC_SYSCALL 256
 
 /* ---------- per cpu (GS base) ---------- */
+#define MAX_CPUS 8
+#define VEC_RESCHED 0xf1 /* wake an idle CPU / force a look at the run queue */
+#define VEC_TLB 0xf2     /* TLB shootdown (handled in entry.S without the giant lock) */
 struct thread;
 struct percpu {
 	struct percpu *self; /* 0 */
 	u64 scratch; /* 8: user rsp at syscall entry */
 	u64 kstack_top; /* 16 */
 	struct thread *cur; /* 24 */
+	u32 id, apic_id; /* 32 (entry.S reads id), 36 */
+	struct thread *idle;
+	u64 programmed; /* deadline of the timer programmed on this CPU */
+	bool need_resched;
+	volatile bool tlb_flush_pending; /* set while idle: flush before running a thread */
 };
-extern struct percpu cpu0;
+extern struct percpu percpus[MAX_CPUS];
+#define cpu0 percpus[0]
+extern int smp_ncpu;
+extern volatile u64 online_mask, idle_mask, tlb_req_mask;
+static inline struct percpu *this_cpu(void) { struct percpu *c; __asm__("movq %%gs:0,%0" : "=r"(c)); return c; }
 static inline struct thread *current_thread(void) { struct thread *t; __asm__("movq %%gs:24,%0" : "=r"(t)); return t; }
 #define current current_thread()
+void percpu_init_bsp(void);
+void smp_boot(void);
+void ipi_send(int cpu, int vec);
+void tlb_shootdown(void); /* all CPUs flush their TLBs; returns once they have */
 
 /* ---------- mm.c ---------- */
 void pmm_init(void *start_info);
@@ -176,10 +210,15 @@ struct thread {
 	int in_lkl; /* inside lkl_syscall: LKL must not be re-entered from a fault */
 	struct waitq exitq;
 	u64 cpu_ns, last_run;
+	int on_cpu; /* CPU it is running on, -1 if not running */
 	void (*kfn)(void *); void *karg;
 };
 enum { T_RUNNABLE, T_BLOCKED, T_DEAD };
 void sched_init(void);
+struct thread *sched_make_idle(int cpu); /* idle thread of an AP; its kernel stack is the AP's stack */
+void idle_loop(void) __attribute__((noreturn));
+void xsave_cpu_init(void);
+void sched_kick_cpu(struct thread *t);
 struct thread *thread_create_kernel(const char *name, void (*fn)(void *), void *arg);
 struct thread *thread_create_user(struct regs *frame, u64 fsbase);
 void schedule(void); /* call with irqs off */
@@ -218,11 +257,15 @@ u64 wall_ns(void); /* realtime */
 void timer_program(u64 deadline_ns);
 void lapic_eoi(void);
 void lapic_init(void);
+void time_init_ap(void); /* kvmclock page of this CPU */
 extern u64 boot_wall_ns;
 extern u64 tsc_khz;
 
 /* ---------- irq.c ---------- */
 void idt_init(void);
+void tss_install(int cpu); /* TSS descriptor of a CPU in the GDT */
+void cpu_traps_init(int cpu); /* AP: load IDT and TSS */
+void enable_cpu_features(void);
 void ioapic_route(int gsi, int vector, bool level);
 void ioapic_mask(int gsi, bool masked);
 void irq_register(int vector, void (*fn)(int vec));

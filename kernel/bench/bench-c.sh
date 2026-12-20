@@ -2,7 +2,7 @@
 # Form C (Java virtio-net driver + Java TCP/IP in ring 0, apps in module layers) under the V6 HTTP benchmark.
 # Usage: bench/bench-c.sh RUN [SRV_CPUS]   -> bench/results/jkern-RUN.txt
 set -uo pipefail
-FBC=/data/jvmos/formbc; J=/data/jvmos; cd $FBC; . $J/env.sh
+FBC=/data/formbc; J=/data/jvmos; cd $FBC; . $J/env.sh
 RUN=${1:-1} SRV_CPUS=${SRV_CPUS:-2,3} LOAD_CPUS=${LOAD_CPUS:-8-15} CONNS=${CONNS:-"1 8 32"} SECS=${SECS:-15}
 RES=$FBC/bench/results; mkdir -p $RES; OUT=$RES/formc-$RUN
 PF=$FBC/out/jkern.pid; [ -f $PF ] && kill $(cat $PF) 2>/dev/null; rm -f $PF; sleep 0.3

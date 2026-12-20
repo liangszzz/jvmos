@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the ext4 root disk for jkern (form B): jlink'd JRE + glibc + apps.
 set -euo pipefail
-FBC=${FBC:-/data/jvmos/formbc}
+FBC=${FBC:-/data/formbc}
 JAVA_HOME=${JAVA_HOME:-/data/jdk/current}
 OUT=$FBC/out
 ROOT=$OUT/rootfs

@@ -95,7 +95,7 @@ gdt:
 	.quad 0x00CF92000000FFFF        /* 0x10 data */
 	.quad 0x00CF9A000000FFFF        /* 0x18 code32 (unused) */
 	.quad 0
-	.quad 0, 0                      /* 0x28 TSS (filled by idt_init) */
+	.fill 16, 8, 0                  /* 0x28.. one 16-byte TSS descriptor per CPU (tss_install) */
 gdt_end:
 gdt_ptr32:
 	.word gdt_end - gdt - 1
@@ -127,6 +127,10 @@ boot_stack_top:
 
 	.globl ret_to_frame
 ret_to_frame:
+	testl $0x200, 152(%rsp)         /* frame rflags: the context we return to runs unlocked */
+	jz 1f
+	call bkl_unlock
+1:
 	popq %r15; popq %r14; popq %r13; popq %r12; popq %r11; popq %r10; popq %r9; popq %r8
 	popq %rbp; popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rbx; popq %rax
 	addq $16, %rsp
@@ -181,6 +185,28 @@ isr_table:
 	.set i, i + 1
 .endr
 	.text
+
+/* TLB shootdown IPI (VEC_TLB). Runs without the giant lock: the sender holds it and waits for
+   every CPU in tlb_req_mask to clear its bit. IST1 like every other vector (user code may use
+   the red zone, so nothing may be pushed on its stack). */
+	.align 16
+	.globl tlb_ipi_entry
+tlb_ipi_entry:
+	pushq %rax
+	pushq %rcx
+	pushq %rdx
+	movq %cr3, %rax
+	movq %rax, %cr3
+	movl %gs:32, %ecx               /* percpu->id */
+	lock btrq %rcx, tlb_req_mask(%rip)
+	movl $0x80B, %ecx               /* x2APIC EOI */
+	xorl %eax, %eax
+	xorl %edx, %edx
+	wrmsr
+	popq %rdx
+	popq %rcx
+	popq %rax
+	iretq
 
 /* SYSCALL from ring 0: rcx = rip, r11 = rflags, IF cleared by FMASK, stack untouched */
 	.align 16
@@ -264,5 +290,60 @@ jk_longjmp:
 	movq 40(%rdi), %r15
 	movq 48(%rdi), %rsp
 	jmp *56(%rdi)
+
+
+/* ------------------------------------------------------------------ */
+/* Application-processor start: INIT-SIPI lands here in real mode. smp_boot copies this blob to
+   AP_PHYS, stores the idle thread's kernel stack at AP_PHYS+0xfe0 and the CPU number at +0xfe8. */
+	.set AP_PHYS, 0x10000
+	.align 16
+	.code16
+	.globl ap_tramp_start
+ap_tramp_start:
+	cli
+	cld
+	movw %cs, %ax
+	movw %ax, %ds
+	lgdtl (ap_gdtr - ap_tramp_start)
+	movl %cr0, %eax
+	orl $1, %eax
+	movl %eax, %cr0
+	ljmpl $0x18, $(AP_PHYS + (ap_tramp32 - ap_tramp_start))
+	.code32
+ap_tramp32:
+	movl $0x10, %eax
+	movl %eax, %ds
+	movl %eax, %es
+	movl %eax, %ss
+	movl %eax, %fs
+	movl %eax, %gs
+	movl %cr4, %eax
+	orl $0x20, %eax                 /* PAE */
+	movl %eax, %cr4
+	movl $boot_pml4, %eax
+	movl %eax, %cr3
+	movl $0xC0000080, %ecx          /* EFER: LME | SCE | NXE */
+	rdmsr
+	orl $0x901, %eax
+	wrmsr
+	movl %cr0, %eax
+	orl $0x80010001, %eax           /* PG | WP | PE */
+	movl %eax, %cr0
+	ljmpl $0x08, $(AP_PHYS + (ap_tramp64 - ap_tramp_start))
+	.code64
+ap_tramp64:
+	movq (AP_PHYS + 0xfe0), %rsp
+	movl (AP_PHYS + 0xfe8), %edi
+	xorl %ebp, %ebp
+	movq $ap_main, %rax
+	call *%rax
+1:	hlt
+	jmp 1b
+	.align 8
+ap_gdtr:
+	.word gdt_end - gdt - 1
+	.long gdt
+	.globl ap_tramp_end
+ap_tramp_end:
 
 	.section .note.GNU-stack, "", @progbits

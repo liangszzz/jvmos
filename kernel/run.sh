@@ -3,13 +3,14 @@
 #   ./run.sh [java args...]          e.g. ./run.sh -cp /app Hello
 # env: MEM (1G) NET (tap name, e.g. jktap0) IP (10.98.0.2) VERBOSE STATS TRACE DISK EXTRA (kernel args)
 set -euo pipefail
-FBC=${FBC:-/data/jvmos/formbc}
+FBC=${FBC:-/data/formbc}
 MEM=${MEM:-1G}
 DISK=${DISK:-$FBC/out/root.ext4}
-KARGS="jk.verbose=${VERBOSE:-0} jk.stats=${STATS:-0} jk.trace=${TRACE:-0} ${EXTRA:-}"
+KARGS="jk.ncpu=${SMP:-1} jk.verbose=${VERBOSE:-0} jk.stats=${STATS:-0} jk.trace=${TRACE:-0} ${EXTRA:-}"
 net=()
 if [ -n "${NET:-}" ]; then
-  net=(-netdev tap,id=n0,ifname=$NET,script=no,downscript=no,vhost=${VHOST:-on} -device virtio-net-device,netdev=n0)
+  # NETDEV overrides the tap (e.g. NETDEV="user,hostfwd=tcp::18080-:8080" NET=user IP=10.0.2.15 GW=10.0.2.2)
+  net=(-netdev "${NETDEV:-tap,id=n0,ifname=$NET,script=no,downscript=no,vhost=${VHOST:-on}}" -device virtio-net-device,netdev=n0)
   KARGS="$KARGS jk.ip=${IP:-10.98.0.2}"
 fi
 [ -n "${JAVADEV:-}" ] && KARGS="${KARGS/jk.ip=*/} jk.javadev=net"
@@ -18,7 +19,7 @@ SNAP=()
 [ "${PERSIST:-0}" = 1 ] || SNAP=(-snapshot)
 set +e
 qemu-system-x86_64 -machine microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off \
-  -enable-kvm -cpu host -smp 1 -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \
+  -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \
   "${SNAP[@]}" \
   -kernel "$FBC/kernel/jkern.elf" \
   -append "$KARGS -- $PROG $*" \

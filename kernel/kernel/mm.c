@@ -158,7 +158,7 @@ void mm_guard_null(void)
 	u64 *pt = (u64 *)pmm_alloc_zero();
 	for (u64 i = NULL_GUARD_PAGES; i < 512; i++) pt[i] = (i * PAGE_SIZE) | 3; /* P | RW */
 	pd[0] = (u64)pt | 3;
-	write_cr3(read_cr3());
+	tlb_shootdown();
 }
 
 /* ---------------- user address space ---------------- */
@@ -231,9 +231,16 @@ static u64 *pt_walk(u64 va, bool create)
 static u64 prot_flags(u32 prot) { return (prot & PROT_WRITE) ? (PTE_P | PTE_RW) : PTE_P; }
 
 /* free frames and clear PTEs in [s,e) */
+#define FREE_BATCH 256
+static void free_batch(u64 *b, int n)
+{
+	tlb_shootdown(); /* other CPUs may still hold translations of these frames */
+	for (int i = 0; i < n; i++) pmm_free(b[i]);
+}
 static void unmap_range(u64 s, u64 e)
 {
 	u64 *pml4 = (u64 *)(read_cr3() & PTE_ADDR);
+	u64 batch[FREE_BATCH]; int nb = 0;
 	u64 va = s;
 	while (va < e) {
 		u64 i4 = (va >> 39) & 511, i3 = (va >> 30) & 511, i2 = (va >> 21) & 511;
@@ -247,12 +254,13 @@ static void unmap_range(u64 s, u64 e)
 		for (; va < lim; va += PAGE_SIZE) {
 			u64 *p = &pt[(va >> 12) & 511];
 			if (*p & (PTE_P | PTE_KEPT)) {
-				pmm_free(*p & PTE_ADDR); resident--;
-				if (*p & PTE_P) invlpg(va);
+				batch[nb++] = *p & PTE_ADDR; resident--;
 				*p = 0;
+				if (nb == FREE_BATCH) { free_batch(batch, nb); nb = 0; }
 			}
 		}
 	}
+	if (nb) free_batch(batch, nb);
 }
 
 static struct vma *vma_find(u64 a)
@@ -461,8 +469,8 @@ long sys_mprotect(u64 addr, u64 len, u64 prot)
 		if (!(*p & (PTE_P | PTE_KEPT))) continue;
 		u64 fr = *p & PTE_ADDR;
 		*p = fr | (prot ? prot_flags(prot) : PTE_KEPT);
-		invlpg(a);
 	}
+	tlb_shootdown();
 	vma_merge();
 	irq_restore(f);
 	return 0;
@@ -502,8 +510,9 @@ long sys_mremap(u64 old, u64 oldlen, u64 newlen, u64 flags, u64 newaddr)
 		u64 *p = pt_walk(old + o, false);
 		if (!p || !(*p & (PTE_P | PTE_KEPT))) continue;
 		u64 *q = pt_walk(at + o, true);
-		*q = *p; *p = 0; invlpg(old + o);
+		*q = *p; *p = 0;
 	}
+	tlb_shootdown();
 	vma_remove(old, old + oldlen);
 	mfile_put(mf);
 	irq_restore(f);

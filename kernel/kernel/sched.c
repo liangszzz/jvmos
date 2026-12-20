@@ -8,12 +8,10 @@
 u64 timeslice_ns = 10000000UL; /* jk.slice= (us) */
 #define TIMESLICE_NS timeslice_ns
 
-struct percpu cpu0;
 struct thread *all_threads;
 int nr_threads;
 static int next_tid = 2;
 static struct thread *rq_head, *rq_tail;
-static struct thread *idle_thread;
 static struct thread *sleepers; /* sorted by wake_at */
 static struct ktimer *ktimers; /* sorted by deadline */
 static struct thread *zombie;
@@ -22,7 +20,7 @@ volatile u64 stat_switches;
 size_t xsave_size = 512;
 u8 *fpu_init_state;
 static u64 xcr0;
-static bool need_resched;
+#define idle_thread (this_cpu()->idle)
 
 extern void switch_to(u64 *prev_ksp, u64 next_ksp);
 extern void kthread_trampoline(void);
@@ -35,6 +33,13 @@ static inline void xrstor(u8 *a) { __asm__ volatile("xrstor64 (%0)" ::"r"(a), "a
 void fpu_save(u8 *a) { xsave(a); }
 void fpu_restore(u8 *a) { xrstor(a); }
 u64 fpu_xcr0(void) { return xcr0; }
+
+void xsave_cpu_init(void)
+{
+	__asm__ volatile("xsetbv" ::"c"(0), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)));
+	u32 mxcsr = 0x1f80;
+	__asm__ volatile("fninit; ldmxcsr %0" ::"m"(mxcsr));
+}
 
 void xsave_area_init(void)
 {
@@ -65,6 +70,7 @@ static struct thread *thread_alloc(const char *name)
 	t->name = name;
 	strcpy(t->comm, name ? name : "?");
 	t->state = T_BLOCKED;
+	t->on_cpu = -1;
 	u64 f = irq_save();
 	t->tid = next_tid++;
 	t->all_next = all_threads; all_threads = t; nr_threads++;
@@ -85,24 +91,31 @@ static struct thread *rq_pop(void)
 	return t;
 }
 
-static void idle_fn(void *a)
+void idle_loop(void)
 {
-	(void)a;
+	struct percpu *c = this_cpu(); /* an idle thread never leaves its CPU */
+	u64 bit = 1UL << c->id;
 	for (;;) {
 		cli();
-		if (rq_head) { schedule(); continue; }
+		idle_mask &= ~bit;
+		if (*(struct thread * volatile *)&rq_head) { schedule(); continue; }
 		if (idle_poll_ns) {
 			/* poll with interrupts on before halting: an interrupt that wakes a
 			   thread preempts idle directly (sched_tick) without a HLT exit */
 			u64 until = now_ns() + idle_poll_ns;
+			idle_mask |= bit;
 			sti();
-			while (!rq_head && now_ns() < until) cpu_relax();
+			while (!*(struct thread * volatile *)&rq_head && now_ns() < until) cpu_relax();
 			cli();
+			idle_mask &= ~bit;
 			if (rq_head) continue;
 		}
+		idle_mask |= bit; /* under the lock: wakers see it and send an IPI */
+		bkl_unlock();
 		__asm__ volatile("sti; hlt" ::: "memory");
 	}
 }
+static void idle_fn(void *a) { (void)a; idle_loop(); }
 u64 idle_poll_ns;
 
 void sched_init(void)
@@ -115,18 +128,29 @@ void sched_init(void)
 	t->kstack_top = (u64)boot_stack_top;
 	t->state = T_RUNNABLE;
 	t->last_run = 0;
-	cpu0.self = &cpu0;
+	t->on_cpu = 0;
 	cpu0.cur = t;
 	cpu0.kstack_top = t->kstack_top;
-	wrmsr(MSR_GS_BASE, (u64)&cpu0);
 	tss_set_ist(t->istack_top, t->pfstack_top);
-	idle_thread = thread_create_kernel("idle", idle_fn, NULL);
+	struct thread *idle = thread_create_kernel("idle", idle_fn, NULL);
+	cpu0.idle = idle;
+	idle->on_cpu = -1;
 	/* idle is not on the run queue */
 	u64 f = irq_save();
 	struct thread **pp = &rq_head; struct thread *prev = NULL;
-	while (*pp && *pp != idle_thread) { prev = *pp; pp = &(*pp)->next_run; }
-	if (*pp) { *pp = idle_thread->next_run; if (rq_tail == idle_thread) rq_tail = prev; }
+	while (*pp && *pp != idle) { prev = *pp; pp = &(*pp)->next_run; }
+	if (*pp) { *pp = idle->next_run; if (rq_tail == idle) rq_tail = prev; }
 	irq_restore(f);
+}
+
+/* idle thread of an application processor: it runs on the stack the AP was started with */
+struct thread *sched_make_idle(int cpu)
+{
+	struct thread *t = thread_alloc("idle");
+	t->state = T_RUNNABLE;
+	t->on_cpu = -1;
+	percpus[cpu].idle = t;
+	return t;
 }
 
 struct thread *thread_create_kernel(const char *name, void (*fn)(void *), void *arg)
@@ -195,8 +219,11 @@ static void context_switch(struct thread *prev, struct thread *next)
 		xrstor(next->fpu);
 		wrfsbase(next->fsbase);
 	}
-	cpu0.cur = next;
-	cpu0.kstack_top = next->kstack_top;
+	struct percpu *c = this_cpu();
+	if (c->tlb_flush_pending) { c->tlb_flush_pending = false; write_cr3(read_cr3()); } /* shootdown missed while idle */
+	prev->on_cpu = -1; next->on_cpu = c->id;
+	c->cur = next;
+	c->kstack_top = next->kstack_top;
 	tss_set_ist(next->istack_top, next->pfstack_top);
 	stat_switches++;
 	switch_to(&prev->ksp, next->ksp);
@@ -208,7 +235,7 @@ void schedule(void)
 {
 	struct thread *prev = current;
 	struct thread *next = rq_pop();
-	need_resched = false;
+	this_cpu()->need_resched = false;
 	if (!next) {
 		if (prev->state == T_RUNNABLE && prev != idle_thread) return;
 		next = idle_thread;
@@ -244,7 +271,24 @@ void wake(struct thread *t, int reason)
 	t->wake_reason = reason;
 	t->state = T_RUNNABLE;
 	rq_push(t);
-	if (current == idle_thread) need_resched = true;
+	sched_kick_cpu(t);
+}
+
+/* A thread has been put on the run queue: get a CPU to look at it. Prefer an idle CPU (IPI),
+   else this CPU's own timeslice timer will rotate it in. Called with the lock held. */
+static bool kicked_other;
+void sched_kick_cpu(struct thread *t)
+{
+	(void)t;
+	struct percpu *me = this_cpu();
+	kicked_other = false;
+	u64 others = idle_mask & ~(1UL << me->id) & online_mask;
+	if (others) {
+		int j = __builtin_ctzl(others);
+		idle_mask &= ~(1UL << j); /* one IPI per idle period */
+		ipi_send(j, VEC_RESCHED);
+		kicked_other = true;
+	} else if (me->cur == me->idle) me->need_resched = true;
 	else timer_program(now_ns() + TIMESLICE_NS);
 }
 
@@ -291,7 +335,7 @@ void wake_preempt(struct thread *t)
 		if (rq_tail == t) rq_tail = prev;
 		t->next_run = rq_head; rq_head = t;
 	}
-	need_resched = true;
+	if (!kicked_other) this_cpu()->need_resched = true;
 	stat_wake_preempt++;
 }
 void wake_all_preempt(struct waitq *q) { while (q->head) wake_preempt(q->head); }
@@ -346,15 +390,18 @@ void timers_check(u64 now)
 void sched_tick(void)
 {
 	struct thread *t = current;
+	struct percpu *c = this_cpu();
 	if (!rq_head) return;
 	if (t == idle_thread) { schedule(); return; }
-	if (need_resched || now_ns() - t->last_run >= TIMESLICE_NS) {
-		need_resched = false;
+	if (c->need_resched || now_ns() - t->last_run >= TIMESLICE_NS) {
+		c->need_resched = false;
 		rq_push(t);
 		schedule();
+	} else {
+		timer_program(t->last_run + TIMESLICE_NS); /* poked by an IPI: look again at the end of the slice */
 	}
 }
-void sched_kick(void) { need_resched = true; }
+void sched_kick(void) { this_cpu()->need_resched = true; }
 
 void thread_exit_current(void)
 {

@@ -2,7 +2,7 @@
 # Build form C: the Java kernel module and the app modules, staged into out/formc-root (merged into
 # the rootfs by rootfs/mkroot.sh).
 set -euo pipefail
-FBC=${FBC:-/data/jvmos/formbc}
+FBC=${FBC:-/data/formbc}
 OUT=$FBC/out/formc-root/formc
 rm -rf "$OUT"; mkdir -p "$OUT/mods" "$OUT/apps"
 # modular JARs (the JDK 25 AOT cache only takes classes from JARs, not exploded directories)

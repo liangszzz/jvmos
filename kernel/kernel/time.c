@@ -10,19 +10,20 @@ struct pvclock {
 } __attribute__((aligned(64)));
 struct pvwall { volatile u32 version, sec, nsec; } __attribute__((aligned(16)));
 
-static struct pvclock pvc;
+static struct pvclock pvcs[MAX_CPUS]; /* one per vCPU: the host updates the page registered by each */
 static struct pvwall pvw;
 u64 boot_wall_ns;
 u64 tsc_khz;
 static bool use_deadline;
 static u64 apic_ticks_per_ms;
-static u64 programmed = ~0UL;
 static bool have_kvmclock;
 static u64 tsc0;
 
 u64 now_ns(void)
 {
 	if (!have_kvmclock) return (rdtsc() - tsc0) * 1000000UL / tsc_khz;
+	struct pvclock *pvc_ = &pvcs[this_cpu()->id];
+#define pvc (*pvc_)
 	u32 v; u64 ns;
 	do {
 		v = pvc.version;
@@ -32,6 +33,7 @@ u64 now_ns(void)
 		ns = pvc.system_time + (u64)(((unsigned __int128)delta * pvc.mul) >> 32);
 		__asm__ volatile("" ::: "memory");
 	} while ((v & 1) || v != pvc.version);
+#undef pvc
 	return ns;
 }
 u64 wall_ns(void) { return boot_wall_ns + now_ns(); }
@@ -54,11 +56,11 @@ void time_init(void)
 		cpuid(0x40000001, 0, &a, &b, &c, &d);
 		if (a & (1 << 3)) {
 			wrmsr(0x4b564d00, (u64)&pvw);
-			wrmsr(0x4b564d01, (u64)&pvc | 1);
+			wrmsr(0x4b564d01, (u64)&pvcs[0] | 1);
 			have_kvmclock = true;
-			while (pvc.version & 1) cpu_relax();
-			u64 k = (1000000UL << 32) / pvc.mul;
-			tsc_khz = pvc.shift < 0 ? k << -pvc.shift : k >> pvc.shift;
+			while (pvcs[0].version & 1) cpu_relax();
+			u64 k = (1000000UL << 32) / pvcs[0].mul;
+			tsc_khz = pvcs[0].shift < 0 ? k << -pvcs[0].shift : k >> pvcs[0].shift;
 			boot_wall_ns = (u64)pvw.sec * 1000000000UL + pvw.nsec;
 		}
 	}
@@ -66,6 +68,13 @@ void time_init(void)
 	cpuid(1, 0, &a, &b, &c, &d);
 	use_deadline = c & (1 << 24);
 	if (!(c & (1 << 21))) panic("x2APIC not available");
+}
+
+void time_init_ap(void)
+{
+	struct pvclock *p = &pvcs[this_cpu()->id];
+	wrmsr(0x4b564d01, (u64)p | 1);
+	while (p->version & 1) cpu_relax();
 }
 
 void lapic_init(void)
@@ -86,16 +95,18 @@ void lapic_init(void)
 		wrmsr(X2APIC_TMICT, 0);
 		wrmsr(X2APIC_LVT_TIMER, VEC_TIMER); /* one-shot */
 	}
-	kprintf("jkern: tsc %lu kHz, timer %s, wall %lu s\n", tsc_khz,
-		use_deadline ? "tsc-deadline" : "apic one-shot", boot_wall_ns / 1000000000UL);
+	if (this_cpu()->id == 0)
+		kprintf("jkern: tsc %lu kHz, timer %s, wall %lu s\n", tsc_khz,
+			use_deadline ? "tsc-deadline" : "apic one-shot", boot_wall_ns / 1000000000UL);
 }
 
 /* program the next timer interrupt no later than deadline (irqs off) */
 void timer_program(u64 deadline)
 {
 	u64 now = now_ns();
-	if (programmed > now && programmed <= deadline) return; /* an earlier one is pending */
-	programmed = deadline;
+	struct percpu *c = this_cpu();
+	if (c->programmed > now && c->programmed <= deadline) return; /* an earlier one is pending */
+	c->programmed = deadline;
 	u64 delta = deadline > now ? deadline - now : 1000;
 	if (delta > 1000000000UL) delta = 1000000000UL;
 	if (use_deadline) {
@@ -111,6 +122,6 @@ void timer_program(u64 deadline)
 /* timer vector handler */
 void timer_irq(void)
 {
-	programmed = ~0UL;
+	this_cpu()->programmed = ~0UL;
 	timers_check(now_ns());
 }

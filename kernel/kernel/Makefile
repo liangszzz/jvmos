@@ -4,7 +4,7 @@ CC = gcc
 CFLAGS = -O2 -g -std=gnu11 -ffreestanding -fno-pic -fno-pie -mno-red-zone -mgeneral-regs-only \
 	-fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -fno-omit-frame-pointer \
 	-Wall -Wextra -Wno-unused-parameter -Wno-unused-function
-OBJS = entry.o main.o lib.o mm.o sched.o time.o irq.o lklhost.o syscall.o exec.o javadev.o
+OBJS = entry.o smp.o main.o lib.o mm.o sched.o time.o irq.o lklhost.o syscall.o exec.o javadev.o
 
 all: jkern.elf
 

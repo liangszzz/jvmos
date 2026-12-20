@@ -12,7 +12,7 @@ static int show_stats;
 extern void syscall_trace(int on);
 extern void syscall_stats(void);
 
-static void enable_cpu_features(void)
+void enable_cpu_features(void)
 {
 	u64 cr4;
 	__asm__ volatile("mov %%cr4,%0" : "=r"(cr4));
@@ -51,6 +51,7 @@ static void parse_cmdline(void)
 		if (!strncmp(tok, "jk.ip=", 6)) strcpy(ipaddr, tok + 6);
 		else if (!strncmp(tok, "jk.mask=", 8)) strcpy(netmask, tok + 8);
 		else if (!strncmp(tok, "jk.gw=", 6)) strcpy(gateway, tok + 6);
+		else if (!strncmp(tok, "jk.ncpu=", 8)) smp_ncpu = strtol(tok + 8, NULL, 10);
 		else if (!strncmp(tok, "jk.verbose=", 11)) verbose = strtol(tok + 11, NULL, 10);
 		else if (!strncmp(tok, "jk.trace=", 9)) syscall_trace(strtol(tok + 9, NULL, 10));
 		else if (!strncmp(tok, "jk.stats=", 9)) show_stats = strtol(tok + 9, NULL, 10);
@@ -142,6 +143,11 @@ void jk_shutdown(int code)
 		kprintf("jkern: uptime %lu ms, syscalls %lu (lkl %lu), page faults %lu, irqs %lu, switches %lu, resident %lu MiB, free %lu MiB\n",
 			now_ns() / 1000000, stat_syscalls, stat_lkl_syscalls, stat_pf, stat_irqs, stat_switches,
 			vm_resident_pages() * 4 / 1024, pmm_free_pages() * 4 / 1024);
+		if (smp_ncpu > 1) {
+			extern volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns;
+			kprintf("jkern: smp: giant lock %lu acquisitions, %lu contended, %lu spins; %lu ipis, %lu shootdowns\n",
+				stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns);
+		}
 		if (show_stats > 1) syscall_stats();
 	}
 	kprintf("jkern: exit %d\n", code);
@@ -150,6 +156,7 @@ void jk_shutdown(int code)
 
 void kmain(void *start_info)
 {
+	percpu_init_bsp();
 	serial_init();
 	struct { u32 magic, version, flags, nr_modules; u64 modlist, cmdline; } *si = start_info;
 	if (si->magic != 0x336ec578) panic("bad PVH start info");
@@ -163,6 +170,7 @@ void kmain(void *start_info)
 	lapic_init();
 	syscall_init();
 	parse_cmdline();
+	smp_boot();
 	kprintf("jkern: form B platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);
 	u64 t0 = now_ns();
 	lkl_boot(devices);
@@ -187,6 +195,14 @@ void kmain(void *start_info)
 			kprintf("jkern-stats: syscalls %lu lkl %lu pf %lu irqs %lu switches %lu (per 5 s)\n",
 				c[0] - l[0], c[1] - l[1], c[2] - l[2], c[3] - l[3], c[4] - l[4]);
 			memcpy(l, c, sizeof l);
+			if (smp_ncpu > 1) {
+				extern volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns;
+				static u64 sl[5];
+				u64 d[5] = { stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns };
+				kprintf("jkern-smp: lock %lu contended %lu spins %lu ipis %lu shootdowns %lu (per 5 s)\n",
+					d[0] - sl[0], d[1] - sl[1], d[2] - sl[2], d[3] - sl[3], d[4] - sl[4]);
+				memcpy(sl, d, sizeof sl);
+			}
 		}
 	}
 }

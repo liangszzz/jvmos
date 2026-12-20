@@ -191,6 +191,7 @@ static void prefault_msg(u64 msg)
 
 void syscall_dispatch(struct regs *r)
 {
+	if (r->rflags & 0x200) bkl_lock(); /* entered from unlocked code; ret_to_frame unlocks */
 	u64 nr = r->rax;
 	long a0 = r->rdi, a1 = r->rsi, a2 = r->rdx, a3 = r->r10, a4 = r->r8, a5 = r->r9;
 	long ret;
@@ -403,11 +404,11 @@ void syscall_dispatch(struct regs *r)
 	SYS(105) SYS(106) SYS(109) SYS(112) SYS(111) SYS(121) ret = 0; break;
 	SYS(115) /* getgroups */ ret = 0; break;
 	SYS(203) /* sched_setaffinity */ ret = 0; break;
-	SYS(204) /* sched_getaffinity */ if (a1 < 8) { ret = E(EINVAL); break; } memset((void *)a2, 0, a1); *(u8 *)a2 = 1; ret = 8; break;
+	SYS(204) /* sched_getaffinity */ if (a1 < 8) { ret = E(EINVAL); break; } memset((void *)a2, 0, a1); *(u64 *)a2 = (smp_ncpu >= 64 ? ~0UL : (1UL << smp_ncpu) - 1); ret = 8; break;
 	SYS(143) SYS(145) SYS(144) /* sched_getparam/getscheduler/setscheduler */ if (nr == 143) *(int *)a1 = 0; ret = 0; break;
 	SYS(140) /* getpriority */ ret = 20; break;
 	SYS(141) /* setpriority */ ret = 0; break;
-	SYS(309) /* getcpu */ if (a0) *(u32 *)a0 = 0; if (a1) *(u32 *)a1 = 0; ret = 0; break;
+	SYS(309) /* getcpu */ if (a0) *(u32 *)a0 = this_cpu()->id; if (a1) *(u32 *)a1 = 0; ret = 0; break;
 	SYS(318) /* getrandom */ {
 		u8 *p = (void *)a0;
 		for (long i = 0; i < a1; i += 8) { u64 v = rnd64(); memcpy(p + i, &v, MIN(8, a1 - i)); }

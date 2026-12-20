@@ -29,13 +29,13 @@
 | `rootfs/mkroot.sh` | 生成 ext4 根盘：jlink 出的 JRE（java.base、jdk.httpserver、java.logging、jdk.management）、glibc、`/app`、`/formc` |
 | `apps/` | 形态 B 的应用：`Hello.java`、`V6Server.java`（与 V6 相同的 HTTP 服务，仅加了 `-Dv6.debug` 诊断输出） |
 | `formc/` | 形态 C：`kernel/`（模块 `jkern.kernel`）、`apps/app.items`、`apps/app.evil`、`build.sh`、`aot.sh` |
-| `run.sh` | 启动 QEMU microvm。环境变量：`MEM NET IP STATS VERBOSE TRACE EXTRA PIDFILE PERSIST DISK JAVADEV` |
+| `run.sh` | 启动 QEMU microvm。环境变量：`SMP MEM NET NETDEV IP STATS VERBOSE TRACE EXTRA PIDFILE PERSIST DISK JAVADEV` |
 | `bench/` | `bench-b.sh`、`bench-c.sh`、`bench-a.sh`（V6 测试框架，形态 A 1 vCPU 对照）、`results/` |
 
 ## 构建与运行
 
 ```bash
-cd /data/jvmos/formbc && . ../env.sh
+cd /data/formbc && . ../env.sh
 # LKL（一次性；patches/ 已应用在 lkl/ 里）
 (cd lkl && make ARCH=lkl -j16 KCFLAGS=-mgeneral-regs-only && \
            make ARCH=lkl KCFLAGS=-mgeneral-regs-only install INSTALL_PATH=$PWD/../out/lkl)
@@ -52,7 +52,8 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 
 内核命令行开关：
 
-- `jk.stats=1..4`：统计信息、线程转储、设备状态。
+- `jk.ncpu=N`：启动的 CPU 数，必须和 QEMU 的 `-smp` 一致（`run.sh` 用 `SMP=N` 同时设置两者，默认 1）。
+- `jk.stats=1..4`：统计信息、线程转储、设备状态；多 CPU 时附带巨锁、IPI、TLB shootdown 的计数。
 - `jk.trace=1`：syscall 跟踪。
 - `jk.sigtrace=1`：信号跟踪。
 - `jk.javadev=net`：把第一个 virtio-net 交给 Java。
@@ -145,9 +146,34 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
    - 空闲 RSS：形态 B 238 → 176 MiB，形态 C 240 → 192 MiB（形态 A 为 166 MiB）。代价是首个 Hello 运行从约 306 ms 变为 370–415 ms。
 8. 其他：文件 mmap 改为每 64 页一次 `pread`（启动从 442 ms 降到 306 ms）；用 QEMU `-pidfile` 管理进程（避免 `pkill -f` 误杀自己的 shell）。
 
+## SMP（`SMP=N ./run.sh ...`，N ≤ 8）
+
+做法是一把"巨锁"，加上每 CPU 的状态和 TLB shootdown。
+
+- **巨锁**：`cli()` 等于关中断并加锁，`sti()` 等于解锁并开中断，所以原来单处理器代码里每一段"关中断"的区域，现在在多个 CPU 间互斥。不变式是：CPU 的 IF=0 当且仅当它持有锁。
+  - 上下文切换时锁从旧线程交给新线程（两者都在这样的区域里）；中断和系统调用入口在被打断的上下文 IF=1 时加锁，`ret_to_frame` 在返回 IF=1 的上下文前解锁。
+  - 用户代码（JVM）、LKL 在 `lkl_sys` 里 `sti()` 之后的部分，是不持锁、并行跑的。LKL 自己的 CPU 锁用我们的 sem/mutex 实现，所以 LKL 的并发语义不变。
+- **AP 启动**：BSP 把 16→32→64 位的 trampoline 拷到物理 0x10000，发 INIT 和两次 SIPI（x2APIC ICR）；AP 用自己 idle 线程的内核栈，开 x2APIC、kvmclock、TSC-deadline 定时器后进入 idle。必须在 `mm_guard_null` 之前完成（低 64 KiB 之后不可映射）。
+- **每 CPU**：GS 基址指向 `struct percpu`（当前线程、syscall 栈、need_resched、定时器）、TSS 和 IST3 栈、kvmclock 页、idle 线程。运行队列仍是全局一条。
+- **唤醒**：入队后，如果有 CPU 在 idle（`idle_mask`），给它发 `VEC_RESCHED` IPI；否则本 CPU 的时间片定时器负责轮转。`tgkill` 对正在别的 CPU 上运行的线程发 IPI，让它在中断返回时递送信号。
+- **TLB shootdown**：用户页被 unmap、降权或搬走时，先清 PTE，再让所有其他 CPU 刷新 TLB 并确认，之后才释放物理页（`mm.c` 里按批释放）。IPI 向量走 `entry.S` 里不加锁的专用入口；正在自旋等巨锁的 CPU 在等待循环里自己响应请求，避免发送者持锁等待、对方关中断等锁的死锁。idle 的 CPU 不发 IPI，只记 `tlb_flush_pending`，运行下一个线程前再刷。
+- **可见性**：`sched_getaffinity` 返回在线 CPU 的掩码，`getcpu` 返回当前 CPU，所以 JVM 的 `availableProcessors()` 是 N。
+
+测试（`apps/Stress.java`，`apps/Scale.java`，QEMU 绑在宿主 CPU 2-9）：
+
+| | 1 vCPU | 2 | 4 | 8 |
+| --- | --- | --- | --- | --- |
+| 固定总量计算（8 亿次迭代，N 线程）| 345 ms | 177 ms | 89 ms | 45 ms |
+
+- **Stress**（8 类并发负载：计算、GC 搅动、synchronized、并行文件读写校验、direct buffer 的 mmap/munmap、线程创建销毁、SynchronousQueue 乒乓、定时器）在 1、2、3、4、8 个 vCPU 上各跑多轮，全部通过，没有 panic 和校验失败。
+- **形态 C**（Java 网络路径）在 1、2、4 个 vCPU 上吞吐相同（1 连接约 15 k rps，32 连接约 70 k rps，`errors=0`，用 QEMU 用户态网络测得）：网络路径是一个 run-to-completion 线程，多出来的 CPU 帮不上它，但 JIT、GC 等线程可以挪走。
+- **形态 B 的 HTTP 服务在多 CPU 下更慢**：8 连接，1 vCPU 为 24.6 k rps，2 vCPU 为 21.7 k，4 vCPU 为 10.2 k（用户态网络，QEMU 绑核）。原因是每个请求约 10 次线程交接（LKL 的 irq、softirq 和用户线程），多 CPU 下每次交接都变成"IPI 唤醒 idle CPU"（虚拟机里 IPI 和 HLT 退出都很贵），再加上巨锁争用：4 vCPU 时约 36% 的加锁要等待。形态 B 的服务建议仍用 1 vCPU。
+- 还没做：每 CPU 运行队列和唤醒亲和（让交接留在本 CPU）、idle 轮询时不发 IPI、把设备中断分散到多个 CPU、缩小巨锁的范围。
+
 ## 已知问题
 
-- 只支持单处理器（`-smp 1`），没有 SMP。
+- SMP 用一把巨锁（见下一节），内核代码在多个 CPU 上仍是串行的，只有用户代码和 LKL 内部在并行。设备中断固定发给 CPU 0。最多 8 个 CPU（`MAX_CPUS`）；CPU 的 x2APIC ID 假定等于序号（QEMU 默认拓扑如此）。
+- 形态 B 的 HTTP 服务在多 CPU 下反而更慢，原因见 SMP 一节。
 - 形态 C 的 TCP 只覆盖请求/响应型服务端：不做拥塞控制、不处理乱序，重传只有固定 RTO，仅 IPv4。
 - 形态 C 仍用 LKL 提供 ext4 根文件系统（JVM 自身的文件）。只有网络路径是 Java。
 - 文件 mmap 按需读入但仍是每进程私有副本（不与 LKL 页缓存共享页面）。没有 vDSO（时钟走 syscall）。`flock` 返回 ENOSYS（hsperfdata 警告）。

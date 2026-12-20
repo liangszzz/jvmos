@@ -5,7 +5,7 @@
 #   2. create: assemble /formc/c.aot from the configuration (no network needed)
 # Then: JOPTS="-XX:AOTCache=/formc/c.aot" bench/bench-c.sh ...
 set -euo pipefail
-FBC=/data/jvmos/formbc; J=/data/jvmos; cd $FBC; . $J/env.sh
+FBC=/data/formbc; J=/data/jvmos; cd $FBC; . $J/env.sh
 MODS="--module-path /formc/mods --enable-native-access=jkern.kernel --illegal-native-access=deny"
 GRANT="-Djkern.grant=app.items=8080;app.evil=8081"
 echo "== record"
