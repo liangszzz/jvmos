@@ -29,11 +29,36 @@ static inline void tlb_poll(void)
 	}
 }
 
+/* lock profile (jk.stats>=3): who takes the lock, by return address */
+volatile int bkl_prof;
+static struct { u64 addr, n, cont; } prof[256];
+static void prof_add(u64 a, bool cont)
+{
+	u32 h = (a >> 2) * 2654435761u >> 24;
+	for (int i = 0; i < 256; i++) {
+		u32 j = (h + i) & 255;
+		if (prof[j].addr == a || !prof[j].addr) { prof[j].addr = a; prof[j].n++; prof[j].cont += cont; return; }
+	}
+}
+void bkl_prof_dump(void)
+{
+	for (int k = 0; k < 8; k++) {
+		int b = -1;
+		for (int i = 0; i < 256; i++) if (prof[i].addr && (b < 0 || prof[i].n > prof[b].n)) b = i;
+		if (b < 0 || !prof[b].n) break;
+		kprintf("jkern-lockprof: %lx n=%lu contended=%lu\n", prof[b].addr, prof[b].n, prof[b].cont);
+		prof[b].n = 0;
+	}
+	memset(prof, 0, sizeof prof);
+}
+
 void bkl_lock(void)
 {
+	bool contended = false;
 	u32 t = __atomic_fetch_add(&bkl_next, 1, __ATOMIC_ACQUIRE);
 	if (__atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE) != t) {
 		__atomic_fetch_add(&stat_bkl_cont, 1, __ATOMIC_RELAXED);
+		contended = true;
 		while (__atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE) != t) {
 			tlb_poll();
 			cpu_relax();
@@ -41,6 +66,7 @@ void bkl_lock(void)
 		}
 	}
 	stat_bkl_acq++; /* we hold the lock now */
+	if (bkl_prof) prof_add((u64)__builtin_return_address(0), contended);
 }
 
 void bkl_unlock(void) { __atomic_fetch_add(&bkl_serving, 1, __ATOMIC_RELEASE); }

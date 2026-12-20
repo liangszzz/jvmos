@@ -154,8 +154,8 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
   - 上下文切换时锁从旧线程交给新线程（两者都在这样的区域里）；中断和系统调用入口在被打断的上下文 IF=1 时加锁，`ret_to_frame` 在返回 IF=1 的上下文前解锁。
   - 用户代码（JVM）、LKL 在 `lkl_sys` 里 `sti()` 之后的部分，是不持锁、并行跑的。LKL 自己的 CPU 锁用我们的 sem/mutex 实现，所以 LKL 的并发语义不变。
 - **AP 启动**：BSP 把 16→32→64 位的 trampoline 拷到物理 0x10000，发 INIT 和两次 SIPI（x2APIC ICR）；AP 用自己 idle 线程的内核栈，开 x2APIC、kvmclock、TSC-deadline 定时器后进入 idle。必须在 `mm_guard_null` 之前完成（低 64 KiB 之后不可映射）。
-- **每 CPU**：GS 基址指向 `struct percpu`（当前线程、syscall 栈、need_resched、定时器）、TSS 和 IST3 栈、kvmclock 页、idle 线程。运行队列仍是全局一条。
-- **唤醒**：入队后，如果有 CPU 在 idle（`idle_mask`），给它发 `VEC_RESCHED` IPI；否则本 CPU 的时间片定时器负责轮转。`tgkill` 对正在别的 CPU 上运行的线程发 IPI，让它在中断返回时递送信号。
+- **每 CPU**：GS 基址指向 `struct percpu`（当前线程、syscall 栈、need_resched、定时器）、TSS 和 IST3 栈、kvmclock 页、idle 线程。运行队列仍是全局一条（由偷取延迟抑制跨 CPU 迁移，见下）。
+- **唤醒**：入队后，如果已有轮询中的 idle CPU（`poll_mask`）够取，就不发 IPI；否则给休眠的 idle CPU（`idle_mask`）发 `VEC_RESCHED`；都没有则由本 CPU 的时间片定时器轮转。`tgkill` 对正在别的 CPU 上运行的线程发 IPI，让它在中断返回时递送信号。
 - **TLB shootdown**：用户页被 unmap、降权或搬走时，先清 PTE，再让所有其他 CPU 刷新 TLB 并确认，之后才释放物理页（`mm.c` 里按批释放）。IPI 向量走 `entry.S` 里不加锁的专用入口；正在自旋等巨锁的 CPU 在等待循环里自己响应请求，避免发送者持锁等待、对方关中断等锁的死锁。idle 的 CPU 不发 IPI，只记 `tlb_flush_pending`，运行下一个线程前再刷。
 - **可见性**：`sched_getaffinity` 返回在线 CPU 的掩码，`getcpu` 返回当前 CPU，所以 JVM 的 `availableProcessors()` 是 N。
 
@@ -167,8 +167,19 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 
 - **Stress**（8 类并发负载：计算、GC 搅动、synchronized、并行文件读写校验、direct buffer 的 mmap/munmap、线程创建销毁、SynchronousQueue 乒乓、定时器）在 1、2、3、4、8 个 vCPU 上各跑多轮，全部通过，没有 panic 和校验失败。
 - **形态 C**（Java 网络路径）在 1、2、4 个 vCPU 上吞吐相同（1 连接约 15 k rps，32 连接约 70 k rps，`errors=0`，用 QEMU 用户态网络测得）：网络路径是一个 run-to-completion 线程，多出来的 CPU 帮不上它，但 JIT、GC 等线程可以挪走。
-- **形态 B 的 HTTP 服务在多 CPU 下更慢**：8 连接，1 vCPU 为 24.6 k rps，2 vCPU 为 21.7 k，4 vCPU 为 10.2 k（用户态网络，QEMU 绑核）。原因是每个请求约 10 次线程交接（LKL 的 irq、softirq 和用户线程），多 CPU 下每次交接都变成"IPI 唤醒 idle CPU"（虚拟机里 IPI 和 HLT 退出都很贵），再加上巨锁争用：4 vCPU 时约 36% 的加锁要等待。形态 B 的服务建议仍用 1 vCPU。
-- 还没做：每 CPU 运行队列和唤醒亲和（让交接留在本 CPU）、idle 轮询时不发 IPI、把设备中断分散到多个 CPU、缩小巨锁的范围。
+- **形态 B 的 HTTP 服务在多 CPU 下曾经更慢，现已修复。** 测量用 `bench/bform.sh`（QEMU 用户态网络，每个 VM 给 N+2 个宿主核，V6Server，`errors=0`）。
+
+  | 8 连接 / 32 连接（rps） | 1 vCPU | 2 | 4 |
+  | --- | --- | --- | --- |
+  | 修复前 | 37 k / 43 k | 约 12 k / 14 k（4 vCPU）| 12 k / 14 k |
+  | 修复后 | 36 k / 42–52 k | 35 k / 31–50 k | 34 k / 33–46 k |
+
+  32 连接的数字在多次运行间波动 ±30 %，上面给的是范围。多核**不比单核更快**：LKL 内部只有一个"CPU"（所有系统调用经 `lkl_cpu_get` 串行），请求路径本来就是一条串行链，所以 HTTP 小请求的吞吐上限就是单核。多核对 JVM 里的计算、GC、JIT 线程才有用。
+  原因和修法（按贡献排序）：
+  1. 巨锁被 LKL 的 `sem`/`mutex` 主机接口占满：每个请求约 65 次加锁，其中 LKL 的 mutex/sem 的 lock/unlock 占了大半（5 秒约 600 万次）。改成无锁快速路径（原子 CAS，futex 式的 0/1/2 状态；信号量先宣告等待者再做最后一次检查），只有真正要阻塞或唤醒时才进内核。加锁次数降到约 1/2，争用降到 1 %；单核也受益。
+  2. 每次线程交接都被别的 CPU 抢走（IPI + 缓存行搬家 + 冷 TLB）。现在 idle CPU 先轮询（`jk.idlepoll=`，SMP 默认 2 ms，之后才 HLT），而且**只偷等待超过 `jk.steal=`（默认 50 µs）的线程**；唤醒时若已有轮询的 CPU 够用就不发 IPI。短的交接链留在原 CPU 上做完，长时间排队的线程才会迁移。
+  3. 测量方法本身：QEMU 自己的线程也要 CPU，和 vCPU 抢同样的宿主核会让 4 vCPU 的尾延迟变差。
+- 仍然没做：每 CPU 运行队列、把设备中断分散到多个 CPU、缩小巨锁的范围（现在 5 秒约 320 万次加锁，争用很低）。
 
 ## 形态 C 的 TCP 与资源配额
 

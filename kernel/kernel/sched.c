@@ -16,6 +16,7 @@ static struct thread *sleepers; /* sorted by wake_at */
 static struct ktimer *ktimers; /* sorted by deadline */
 static struct thread *zombie;
 extern u64 idle_poll_ns;
+volatile u64 poll_mask, stat_poll_wakes;
 volatile u64 stat_switches;
 size_t xsave_size = 512;
 u8 *fpu_init_state;
@@ -78,8 +79,11 @@ static struct thread *thread_alloc(const char *name)
 	return t;
 }
 
+u64 steal_ns = 50000; /* jk.steal= (us): a polling CPU takes a runnable thread only after it has waited this long */
+
 static void rq_push(struct thread *t)
 {
+	t->enq_ns = now_ns();
 	t->next_run = NULL;
 	if (rq_tail) rq_tail->next_run = t; else rq_head = t;
 	rq_tail = t;
@@ -98,16 +102,23 @@ void idle_loop(void)
 	for (;;) {
 		cli();
 		idle_mask &= ~bit;
-		if (*(struct thread * volatile *)&rq_head) { schedule(); continue; }
+		if (*(struct thread * volatile *)&rq_head && (!idle_poll_ns || now_ns() - rq_head->enq_ns >= steal_ns)) { schedule(); continue; }
 		if (idle_poll_ns) {
 			/* poll with interrupts on before halting: an interrupt that wakes a
 			   thread preempts idle directly (sched_tick) without a HLT exit */
 			u64 until = now_ns() + idle_poll_ns;
-			idle_mask |= bit;
+			poll_mask |= bit; /* wakers need not send an IPI: this CPU is looking at the run queue */
 			sti();
-			while (!*(struct thread * volatile *)&rq_head && now_ns() < until) cpu_relax();
+			for (;;) {
+				u64 now = now_ns();
+				struct thread *h = *(struct thread * volatile *)&rq_head;
+				if (h && now - h->enq_ns >= steal_ns) break;
+				if (!h && now >= until) break;
+				if (h) until = MAX(until, now + 1000); /* work is queued but young: keep watching */
+				cpu_relax();
+			}
 			cli();
-			idle_mask &= ~bit;
+			poll_mask &= ~bit;
 			if (rq_head) continue;
 		}
 		idle_mask |= bit; /* under the lock: wakers see it and send an IPI */
@@ -117,6 +128,7 @@ void idle_loop(void)
 }
 static void idle_fn(void *a) { (void)a; idle_loop(); }
 u64 idle_poll_ns;
+int idle_poll_set;
 
 void sched_init(void)
 {
@@ -292,13 +304,17 @@ void wake(struct thread *t, int reason)
 /* A thread has been put on the run queue: get a CPU to look at it. Prefer an idle CPU (IPI),
    else this CPU's own timeslice timer will rotate it in. Called with the lock held. */
 static bool kicked_other;
+static int pop64(u64 v) { int n = 0; while (v) { v &= v - 1; n++; } return n; }
 void sched_kick_cpu(struct thread *t)
 {
 	(void)t;
 	struct percpu *me = this_cpu();
 	kicked_other = false;
 	u64 others = idle_mask & ~(1UL << me->id) & online_mask;
-	if (others) {
+	int queued = 0;
+	for (struct thread *q = rq_head; q && queued < 8; q = q->next_run) queued++;
+	if (pop64(poll_mask & ~(1UL << me->id)) >= queued) { stat_poll_wakes++; kicked_other = true; } /* polling CPUs take it */
+	else if (others) {
 		int j = __builtin_ctzl(others);
 		idle_mask &= ~(1UL << j); /* one IPI per idle period */
 		ipi_send(j, VEC_RESCHED);

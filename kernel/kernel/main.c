@@ -54,8 +54,9 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jk.ncpu=", 8)) smp_ncpu = strtol(tok + 8, NULL, 10);
 		else if (!strncmp(tok, "jk.verbose=", 11)) verbose = strtol(tok + 11, NULL, 10);
 		else if (!strncmp(tok, "jk.trace=", 9)) syscall_trace(strtol(tok + 9, NULL, 10));
-		else if (!strncmp(tok, "jk.stats=", 9)) show_stats = strtol(tok + 9, NULL, 10);
-		else if (!strncmp(tok, "jk.idlepoll=", 12)) { extern u64 idle_poll_ns; idle_poll_ns = strtol(tok + 12, NULL, 10) * 1000; }
+		else if (!strncmp(tok, "jk.stats=", 9)) { show_stats = strtol(tok + 9, NULL, 10); { extern volatile int bkl_prof; bkl_prof = show_stats >= 3; } }
+		else if (!strncmp(tok, "jk.steal=", 9)) { extern u64 steal_ns; steal_ns = strtol(tok + 9, NULL, 10) * 1000; }
+		else if (!strncmp(tok, "jk.idlepoll=", 12)) { extern u64 idle_poll_ns; extern int idle_poll_set; idle_poll_ns = strtol(tok + 12, NULL, 10) * 1000; idle_poll_set = 1; }
 		else if (!strncmp(tok, "jk.lklmem=", 10)) { extern int lkl_mem_mb; lkl_mem_mb = strtol(tok + 10, NULL, 10); }
 		else if (!strncmp(tok, "jk.lkllog=", 10)) { extern int lkl_loglevel; lkl_loglevel = strtol(tok + 10, NULL, 10); }
 		else if (!strncmp(tok, "jk.sigtrace=", 12)) { extern int sig_trace; sig_trace = strtol(tok + 12, NULL, 10); }
@@ -170,6 +171,10 @@ void kmain(void *start_info)
 	lapic_init();
 	syscall_init();
 	parse_cmdline();
+	{ /* SMP defaults: idle CPUs poll briefly instead of halting, and only take threads that have waited */
+		extern u64 idle_poll_ns; extern int idle_poll_set;
+		if (smp_ncpu > 1 && !idle_poll_set) idle_poll_ns = 2000000;
+	}
 	smp_boot();
 	kprintf("jkern: form B platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);
 	u64 t0 = now_ns();
@@ -202,6 +207,7 @@ void kmain(void *start_info)
 				kprintf("jkern-smp: lock %lu contended %lu spins %lu ipis %lu shootdowns %lu (per 5 s)\n",
 					d[0] - sl[0], d[1] - sl[1], d[2] - sl[2], d[3] - sl[3], d[4] - sl[4]);
 				memcpy(sl, d, sizeof sl);
+				{ extern void bkl_prof_dump(void); bkl_prof_dump(); }
 			}
 		}
 	}
