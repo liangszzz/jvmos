@@ -93,7 +93,9 @@ mvn -f product/pom.xml verify       # all modules, starter tests; -Pboot-jar for
 - `kvBudget: services` was worse than no jvmos with a small static cache (V18): do not use it.
 - `kvBudget: cheap` has not beaten a tuned static setting (V18, V19c). Where memory is not short it still trims an
   AI runtime's KV, which costs recomputes (V19c: AI p95 9.3 s vs 1.4 s with a generous static bound). The measured
-  default is admission with sized caches and a generous AI bound.
+  default is admission with sized caches and a generous AI bound. The agent's `--kv-ai-floor MiB` (V21; not a chart
+  value yet, pass it through `extraArgs` with an image built after 0.2.1) keeps the AI's cap above a floor and
+  removes those recomputes; with it, `cheap` matches the best static cell and runs about 2 more batches.
 - G1 only in practice (V20). On ZGC, RECLAIM frees the heap but ZGC keeps it committed, so nothing is handed back
   and admission runs with less room (14–28 fewer batches of 57 on the V19 load). Without `SoftMaxHeapSize`, ZGC
   grows each heap toward `-Xmx` and the node stalls. The agent's ZGC reclaim path, which lowers `SoftMaxHeapSize`
