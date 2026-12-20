@@ -31,13 +31,16 @@ All experiments run on one node under a cgroup memory limit, each cell 3–5 tim
 | **Elastic memory vs the same split, fixed** | With an AI runtime whose KV demand grows during the run, the elastic budget beats a static setting with its own mean split: AI p95 9.0 vs 40.2 s, batches 47.4 vs 45.0, hit ratio 0.761 vs 0.757 | V19b |
 | **Elastic memory vs a generous static AI bound** | The static setting wins: AI p95 1.39 vs 9.30 s, hit ratio 0.761 vs 0.747, batches 45.0 vs 46.6. The V19b win came from a static AI bound set too low. Memory was never short, and the elastic budget still trimmed the AI (~35 recomputes per run). No measured load yet shows elastic memory beating a tuned static setting | V19c |
 | **Elastic memory with an AI floor** | A floor under the AI's cap (`--kv-ai-floor 320`) removes the cost: recomputes 39 → 0, AI p95 6.63 → 1.17 s. The elastic budget then matches the best static cell (same hit ratio and AI tail) with 2.2 more batches (47.2 vs 45.0, sd 1.8). A smaller static cache still runs 4 more batches at a 0.027 lower hit ratio, so elastic memory does not beat both static points | V21 |
+| **Elastic memory under AI peaks** | On a GPU node (7B, 7200 MiB limit) with regular AI peaks, the elastic budget beats both static points. Against a 4096 MiB AI bound: 1.6–2.4 more batches, hit ratio 0.782 vs 0.762, same AI p95 (0.34 s). Against a 2048 MiB bound: same batches, AI p95 0.34 vs 0.54 s, recomputes 430 vs 986. It gives the AI memory in peaks and the caches memory in between, which no static split can do | V22 |
+| **Elastic memory under service-side overload** | On the CPU node with a 2850 MiB limit and no AI peaks, the elastic budget lands on the static frontier (39.8 batches at hit ratio 0.757, between 33.8 / 0.761 and 46.4 / 0.733), about 4 batches above the line between those points but not past any of them | V22b |
 | **G1 vs ZGC** | Same load on ZGC: no stall, same hit ratio and AI tail, but 14–28 fewer batches of 57. jvmos's reclaim hands back nothing on ZGC (0 MiB vs 85–134 MiB per reclaim on G1), and each JVM holds ~100 MiB more. A ZGC reclaim path through `SoftMaxHeapSize` works about half as often as on G1, gains 1–11 batches but stays 13–23 below G1, and brings service-heap OOMs (23 of 25 runs) and node freezes that admission does not prevent. jvmos 0.2 stays G1-only | V20, V20b |
 | **KV SSD tier** | Returning-turn TTFT p50 75 s → 0.73 s, batches unchanged, on CPU with 80 users | V14 |
 | **"Services first" pricing** | Worse than no jvmos with a small cache (0.559 vs 0.643). Do not use it | V18 |
 
-In short: admission is the part with clear value today. Elastic memory with a floor under the AI matches the best
-tuned static setting and gains about 2 batches (V21), but has not clearly beaten it on any measured load (V18,
-V19c, V21), and its reclaim path works on G1 only (V20).
+In short: admission is the part with clear value today. Elastic memory pays off when demand shifts between
+tenants over time: with AI peaks on a memory-short GPU node it beats every static split tried (V22). When demand
+does not shift, it matches a tuned static setting (V18, V19c, V21) or lands on the static frontier (V22b). Its
+reclaim path works on G1 only (V20).
 
 ## What is in it
 
