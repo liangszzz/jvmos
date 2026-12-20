@@ -24,7 +24,13 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class Kernel {
     /** Something that answers HTTP GETs on one port. */
-    interface Service { byte[] handle(String path); }
+    interface Service {
+        byte[] handle(String path);
+        /** A new connection wants this service; false refuses it (quota). */
+        default boolean admit() { return true; }
+        /** A connection admitted earlier is gone. */
+        default void release() { }
+    }
 
     static void log(String s) { System.out.println("[jkern-c] " + s); }
 
@@ -34,7 +40,7 @@ public final class Kernel {
         if (dev == null) throw new IllegalStateException("no device reserved for Java (boot with jk.javadev=net)");
         VirtioNet nic = new VirtioNet(dev[0], 0);
         int ip = NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
-        NetStack net = new NetStack(nic, ip);
+        NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
         log(String.format("virtio-net @%x gsi %d mac %s event_idx %b ip %s, driver up in %.1f ms",
                 dev[0], dev[1], hex(nic.mac), nic.eventIdx, System.getProperty("jkern.ip", "10.98.0.2"), (System.nanoTime() - t0) / 1e6));
 
@@ -107,7 +113,8 @@ public final class Kernel {
             long now = System.nanoTime();
             if (n > 0) { long d = now - tf; txHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
             if (n > 0) { long d = now - tw; workHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
-            if (now - lastTimers > 50_000_000L) { net.timers(now); nic.flushTx(); lastTimers = now; }
+            net.pump();
+            if (now - lastTimers > 10_000_000L) { net.timers(now); nic.flushTx(); lastTimers = now; }
             if (now - lastStats > 5_000_000_000L && Boolean.getBoolean("jkern.stats")) {
                 long[] s = Sys.stats();
                 log(String.format("rx %d tx %d notify %d segs %d/%d req %d conns %d rexmit %d rst %d | sleeps %d irqs %d syscalls %d switches %d",
