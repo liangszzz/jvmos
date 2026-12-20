@@ -362,6 +362,11 @@ final class NetStack {
             c.in.drop(hlen + 4);
             requests++;
             byte[] body = c.svc.handle(path);
+            if (body == Quotas.BUSY) { // quota or quarantine: tell the client to back off
+                queue(c, ("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Length: 0\r\n" + (close ? "Connection: close\r\n" : "") + "\r\n").getBytes(StandardCharsets.US_ASCII));
+                if (close) { closeAfter(c); break; }
+                continue;
+            }
             byte[] head = (body == null ? "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n" + (close ? "Connection: close\r\n" : "") + "\r\n"
                     : "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + body.length + "\r\n" + (close ? "Connection: close\r\n" : "") + "\r\n")
                     .getBytes(StandardCharsets.US_ASCII);

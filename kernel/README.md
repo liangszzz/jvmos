@@ -170,11 +170,43 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 - **形态 B 的 HTTP 服务在多 CPU 下更慢**：8 连接，1 vCPU 为 24.6 k rps，2 vCPU 为 21.7 k，4 vCPU 为 10.2 k（用户态网络，QEMU 绑核）。原因是每个请求约 10 次线程交接（LKL 的 irq、softirq 和用户线程），多 CPU 下每次交接都变成"IPI 唤醒 idle CPU"（虚拟机里 IPI 和 HLT 退出都很贵），再加上巨锁争用：4 vCPU 时约 36% 的加锁要等待。形态 B 的服务建议仍用 1 vCPU。
 - 还没做：每 CPU 运行队列和唤醒亲和（让交接留在本 CPU）、idle 轮询时不发 IPI、把设备中断分散到多个 CPU、缩小巨锁的范围。
 
+## 形态 C 的 TCP 与资源配额
+
+### TCP（`NetStack.java`）
+
+- 握手带 MSS 与窗口缩放；完整的关闭状态机（ESTABLISHED / CLOSE_WAIT / LAST_ACK / FIN_WAIT_1/2 / CLOSING / TIME_WAIT，2 s）；TIME_WAIT 中收到新 SYN 可复用。
+- 发送：受对端窗口和拥塞窗口限制；初始 cwnd 10 MSS；慢启动、拥塞避免；3 个重复 ACK 触发快速重传，NewReno 快速恢复（含部分 ACK）；RFC 6298 的 RTT/RTO（最小 200 ms，指数退避，Karn 规则）；RTO 超时后回退重发（go-back-N）；零窗口探测。
+- 接收：256 KiB 接收缓冲，通告窗口随缓冲占用变化；乱序段进有界队列（64 段）并在空洞补上后合并；重叠和重复段裁剪；窗口外数据裁剪；RST 按窗口校验。
+- 校验：IP 头和 TCP/ICMP 校验和都验证；ICMP 回显应答；连接表上限 4096，半开连接上限 256，空闲 120 s 回收。
+- HTTP：管线化请求按序回答；发送缓冲超过 1 MiB 时暂停解析，等发送排空；`Connection: close` 与对端半关闭都在发完响应后关闭；请求头超过 8 KiB 返回 431。
+- **测试**：`formc/test/run-tcp-tests.sh clean|lossy` 把 NetStack 接到一个 tap 设备上，在临时网络命名空间（`unshare -n`，脚本结束即消失）里让 Linux 自己的 TCP 栈当对端。`lossy` 用 `tc netem`（延迟 5±2 ms、丢包 2 %、乱序 10 %、重复 0.5 %、损坏 0.1 %）再加 Java 侧的丢包 2 %、乱序 3 %、重复 0.5 %。两种模式各 14/11 项全部通过：1 500 个 keep-alive 请求、管线化、逐字节发送请求、半关闭、32 MiB 下载（干净链路 105 MiB/s，有损链路 8 MiB 完整、1.1 MiB/s）、客户端 4 KiB 接收缓冲加停读 1.5 s（零窗口探测）、200 并发连接、RST、431、连接表回收。
+- 在 jkern 里（QEMU 用户态网络）吞吐没有退步：1 / 8 / 32 连接约 15 k / 52 k / 66 k rps，错误数为 0。
+
+### 资源配额（`Quotas.java`、平台调用 1004/1005）
+
+`-Djkern.quota="app.evil=conns:4,rate:2000,cpu:25,req_ms:400,req_alloc:48m,restarts:2;..."`
+
+| 键 | 含义 | 怎么执行 |
+| --- | --- | --- |
+| `conns` | 并发连接数 | 超过的 SYN 回 RST |
+| `rate` | 每秒请求数 | 令牌桶，超过回 503 |
+| `cpu` | 占一个 CPU 的百分比 | 隔离的应用：**平台调度器**对其 worker 线程限带宽（调用 1004，每 10 ms 周期内用完配额就睡到周期结束）；所有应用：按请求计 CPU 时间的令牌桶 |
+| `alloc` | 每秒分配字节数 | 按请求计线程分配量的令牌桶 |
+| `req_ms`、`req_alloc` | 单个请求的墙钟时间、分配量上限 | 仅隔离的应用：超过就**隔离封存** |
+| `isolate` | 在专用 worker 线程上运行处理函数 | 设了 `cpu`/`req_ms`/`req_alloc` 时默认开 |
+| `restarts`、`restart_ms` | 封存后重启次数与延迟 | 默认 3 次、1 s |
+
+封存：包队列线程只等 worker 完成，到点就把 worker 冻结（1 µs / 10 ms 的 CPU 配额，宿主上实测 QEMU CPU 占用降为 0 %），丢弃它并在 `restart_ms` 后换一个新的 worker；用完 `restarts` 后一直回 503。这时包循环和其他应用不受影响。
+没设 `isolate` 的应用（受信任的代码）仍在包循环里直接运行：会被计量和限速，但**停不下来**。
+
+**测试**（`formc/test/quota-test.sh`、`quota-test2.sh`，jkern 里，`app.evil` 新增 `/spin`、`/burn`、`/alloc`、`/ping`）：处理函数抛异常只影响该请求；`/alloc` 分配 64 MiB 超过 48 MiB 上限被封存，期间 `app.items` 照常服务；`/spin` 死循环 415 ms 后回 503；两次重启后不再重启；`cpu:25` 时 3 ms 的请求稳定在约 100 req/s（无配额时 312 req/s）；`rate:100` 约 125 ok/s；`conns:3` 时 8 个客户端中 5 个被拒；冻结的 worker 让 QEMU 的 CPU 占用为 0 %。
+
 ## 已知问题
 
 - SMP 用一把巨锁（见下一节），内核代码在多个 CPU 上仍是串行的，只有用户代码和 LKL 内部在并行。设备中断固定发给 CPU 0。最多 8 个 CPU（`MAX_CPUS`）；CPU 的 x2APIC ID 假定等于序号（QEMU 默认拓扑如此）。
 - 形态 B 的 HTTP 服务在多 CPU 下反而更慢，原因见 SMP 一节。
-- 形态 C 的 TCP 只覆盖请求/响应型服务端：不做拥塞控制、不处理乱序，重传只有固定 RTO，仅 IPv4。
+- 形态 C 的 TCP 只做服务端被动打开（没有主动连接），没有 SACK、时间戳、延迟 ACK，IP 分片直接丢弃，仅 IPv4。见下一节。
+- 形态 C 的资源配额只能**限制**，不能做到堆的硬分区：所有应用共用一个 Java 堆；失控的 worker 线程无法被终止（Java 没有 `Thread.stop`），只能冻结并放弃，其已分配的内存不会回收。
 - 形态 C 仍用 LKL 提供 ext4 根文件系统（JVM 自身的文件）。只有网络路径是 Java。
 - 文件 mmap 按需读入但仍是每进程私有副本（不与 LKL 页缓存共享页面）。没有 vDSO（时钟走 syscall）。`flock` 返回 ENOSYS（hsperfdata 警告）。
 

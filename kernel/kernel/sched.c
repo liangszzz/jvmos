@@ -206,11 +206,26 @@ static void reap_zombie(void)
 	}
 }
 
+/* fold the time since cap_mark into the current period (a new period starts when the old one ends) */
+static void cap_account(struct thread *t, u64 now)
+{
+	if (now >= t->cap_end) { t->cap_end = now + t->cap_period; t->cap_used = 0; t->cap_mark = now; }
+	t->cap_used += now - t->cap_mark;
+	t->cap_mark = now;
+}
+
 static void context_switch(struct thread *prev, struct thread *next)
 {
 	u64 now = now_ns();
 	prev->cpu_ns += now - prev->last_run;
+	if (prev->cap_period) cap_account(prev, now);
 	next->last_run = now;
+	if (next->cap_period && next != this_cpu()->idle) {
+		next->cap_mark = now;
+		if (now >= next->cap_end) { next->cap_end = now + next->cap_period; next->cap_used = 0; }
+		/* interrupt when the quota of this period is used up */
+		timer_program(now + (next->cap_quota > next->cap_used ? next->cap_quota - next->cap_used : 1000));
+	}
 	if (prev->is_user && prev->state != T_DEAD) {
 		xsave(prev->fpu);
 		__asm__ volatile("rdfsbase %0" : "=r"(prev->fsbase));
@@ -391,6 +406,15 @@ void sched_tick(void)
 {
 	struct thread *t = current;
 	struct percpu *c = this_cpu();
+	if (t->cap_period && t != idle_thread) {
+		u64 now = now_ns();
+		cap_account(t, now);
+		if (t->cap_used >= t->cap_quota) { /* out of quota: sleep until the next period */
+			t->cap_throttles++;
+			block_on_timeout(NULL, t->cap_end);
+			return;
+		}
+	}
 	if (!rq_head) return;
 	if (t == idle_thread) { schedule(); return; }
 	if (c->need_resched || now_ns() - t->last_run >= TIMESLICE_NS) {

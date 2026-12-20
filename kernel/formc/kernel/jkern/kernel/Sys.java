@@ -45,6 +45,11 @@ final class Sys {
         return syscall(1002, i, seen, timeoutNs);
     }
 
+    static int gettid() { return (int) syscall(186, 0, 0, 0); }
+
+    /** At most quotaUs of CPU per periodUs for thread tid (kernel scheduler); (0, 0) removes the cap. */
+    static void cpuCap(int tid, long quotaUs, long periodUs) { syscall(1004, tid, quotaUs, periodUs); }
+
     static long[] stats() {
         try (Arena a = Arena.ofConfined()) {
             MemorySegment out = a.allocate(64);

@@ -39,6 +39,10 @@ public final class EvilApp implements App {
         // what it is allowed to do: serve on its own port; its handler faults on some paths
         caps.serveHttp(8081, path -> {
             if (path.startsWith("/crash")) throw new IllegalStateException("app bug");
+            if (path.startsWith("/spin")) { long x = 0; while (true) x += System.nanoTime() & 1; }
+            if (path.startsWith("/burn")) { long t = System.nanoTime() + 3_000_000L, x = 0; while (System.nanoTime() < t) x++; return ("{\"x\":" + x + "}").getBytes(); }
+            if (path.startsWith("/alloc")) { long[][] k = new long[64][]; for (int i = 0; i < 64; i++) k[i] = new long[1 << 17]; return "{\"alloc\":64}".getBytes(); }
+            if (path.startsWith("/ping")) return "{\"ok\":1}".getBytes();
             if (path.startsWith("/oom")) { long[][] hog = new long[1 << 20][]; for (int i = 0; ; i++) hog[i] = new long[1 << 20]; }
             return "{\"evil\":\"harmless here\"}".getBytes();
         });

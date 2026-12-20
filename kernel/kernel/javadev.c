@@ -5,6 +5,8 @@
  *   1001 jk_dev(index, u64 out[2])        -> out = { mmio base, gsi }
  *   1002 jk_irq_wait(index, seen, ns)     -> interrupt count (blocks while == seen)
  *   1003 jk_stats(u64 out[8])             -> platform counters
+ *   1004 jk_cpu_cap(tid, quota_us, period_us) -> CPU bandwidth cap for a thread
+ *   1005 jk_thread_stat(tid, u64 out[4])  -> cpu ns, throttle count, used in period, state
  */
 #include "kernel.h"
 
@@ -53,6 +55,20 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 			if (!(t->sigpending & ~t->sigmask)) block_on_timeout(&d->q, now_ns() + a2);
 		}
 		return d->count;
+	}
+	case 1004: { /* jk_cpu_cap(tid, quota_us, period_us): at most quota of CPU per period; 0,0 removes the cap */
+		struct thread *t = find_thread(a0);
+		if (!t) return -3;
+		if (a1 <= 0 || a2 <= 0) { t->cap_period = 0; return 0; }
+		t->cap_quota = (u64)a1 * 1000; t->cap_period = (u64)a2 * 1000; t->cap_end = 0; t->cap_used = 0;
+		return 0;
+	}
+	case 1005: { /* jk_thread_stat(tid, u64 out[4]) = { cpu_ns, throttles, cap_used, state } */
+		struct thread *t = find_thread(a0);
+		if (!t) return -3;
+		u64 *o = (u64 *)a1;
+		o[0] = t->cpu_ns; o[1] = t->cap_throttles; o[2] = t->cap_used; o[3] = t->state;
+		return 0;
 	}
 	case 1003: {
 		extern volatile u64 stat_syscalls, stat_lkl_syscalls, stat_pf, stat_irqs, stat_switches;

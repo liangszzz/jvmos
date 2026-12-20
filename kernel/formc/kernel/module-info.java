@@ -6,5 +6,6 @@
 module jkern.kernel {
     exports jkern.api;
     requires java.management;
+    requires jdk.management;
     uses jkern.api.App;
 }

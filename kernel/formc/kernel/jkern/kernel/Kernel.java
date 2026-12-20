@@ -33,6 +33,8 @@ public final class Kernel {
     }
 
     static void log(String s) { System.out.println("[jkern-c] " + s); }
+    static final Map<String, Quotas.Spec> quotas = new HashMap<>();
+    static final List<Quotas.App> apps = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
         long t0 = System.nanoTime();
@@ -45,6 +47,10 @@ public final class Kernel {
                 dev[0], dev[1], hex(nic.mac), nic.eventIdx, System.getProperty("jkern.ip", "10.98.0.2"), (System.nanoTime() - t0) / 1e6));
 
         Map<String, Set<Integer>> policy = parsePolicy(System.getProperty("jkern.grant", ""));
+        for (String e : System.getProperty("jkern.quota", "").split(";")) {
+            int eq = e.indexOf('=');
+            if (eq > 0) quotas.put(e.substring(0, eq).trim(), Quotas.Spec.parse(e.substring(eq + 1)));
+        }
         Path appsDir = Path.of(System.getProperty("jkern.apps", "/formc/apps"));
         List<String> names = new ArrayList<>();
         if (Files.isDirectory(appsDir)) try (var s = Files.list(appsDir)) { s.sorted().forEach(p -> names.add(p.getFileName().toString())); }
@@ -83,20 +89,21 @@ public final class Kernel {
     static final class AppCaps implements Caps {
         final String name; final Set<Integer> ports; final NetStack net;
         final AtomicLong requests = new AtomicLong(), failures = new AtomicLong();
-        AppCaps(String name, Set<Integer> ports, NetStack net) { this.name = name; this.ports = Set.copyOf(ports); this.net = net; }
+        final Quotas.App acct;
+        AppCaps(String name, Set<Integer> ports, NetStack net) {
+            this.name = name; this.ports = Set.copyOf(ports); this.net = net;
+            this.acct = new Quotas.App(name, quotas.getOrDefault(name, new Quotas.Spec()));
+            apps.add(acct);
+        }
         public String appName() { return name; }
         public void log(String msg) { Kernel.log(name + ": " + msg); }
         public void serveHttp(int port, HttpHandler h) {
             if (!ports.contains(port)) throw new SecurityException(name + " holds no capability for port " + port);
             Objects.requireNonNull(h);
-            if (net.services.putIfAbsent(port, path -> {
-                requests.incrementAndGet();
-                try {
-                    return h.get(path);
-                } catch (Throwable e) { // an application fault ends that request only
-                    failures.incrementAndGet();
-                    return ("{\"error\":\"" + e.getClass().getSimpleName() + "\"}").getBytes(StandardCharsets.US_ASCII);
-                }
+            if (net.services.putIfAbsent(port, new Service() {
+                public byte[] handle(String path) { requests.incrementAndGet(); return acct.handle(h, path); } // faults and limits are handled there
+                public boolean admit() { return acct.admit(); }
+                public void release() { acct.release(); }
             }) != null) throw new IllegalStateException("port " + port + " already served");
         }
     }
@@ -120,6 +127,7 @@ public final class Kernel {
                 log(String.format("rx %d tx %d notify %d segs %d/%d req %d conns %d rexmit %d rst %d | sleeps %d irqs %d syscalls %d switches %d",
                         nic.rxFrames, nic.txFrames, nic.notifies, net.segsIn, net.segsOut, net.requests, net.connections(),
                         net.retransmits, net.resets, sleeps, s[6], s[0], s[3]));
+                for (Quotas.App a : apps) log(a.stats());
                 log("work  log2ns hist: " + hist(workHist));
                 log("sleep log2ns hist: " + hist(sleepHist));
                 log("flushTx log2ns hist: " + hist(txHist));

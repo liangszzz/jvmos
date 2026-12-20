@@ -211,6 +211,9 @@ struct thread {
 	struct waitq exitq;
 	u64 cpu_ns, last_run;
 	int on_cpu; /* CPU it is running on, -1 if not running */
+	/* CPU bandwidth cap (jk_cpu_cap): at most cap_quota ns of CPU per cap_period ns, then it sleeps
+	   until the period ends. cap_period == 0: no cap. */
+	u64 cap_quota, cap_period, cap_used, cap_end, cap_mark, cap_throttles;
 	void (*kfn)(void *); void *karg;
 };
 enum { T_RUNNABLE, T_BLOCKED, T_DEAD };
