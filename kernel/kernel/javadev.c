@@ -7,34 +7,51 @@
  *   1003 jk_stats(u64 out[8])             -> platform counters
  *   1004 jk_cpu_cap(tid, quota_us, period_us) -> CPU bandwidth cap for a thread
  *   1006 jk_kick(index)                   -> wake the sleeper of jk_irq_wait
+ *   1010 jk_msi_alloc(u64 out[3])         -> out = { index, MSI address, MSI data }: an interrupt vector for a PCI device
  *   1005 jk_thread_stat(tid, u64 out[4])  -> cpu ns, throttle count, used in period, state
  */
 #include "kernel.h"
 
-struct jdev { u64 base; int gsi; volatile u64 count; volatile bool masked; struct waitq q; };
-static struct jdev jdevs[4];
+struct jdev { u64 base; int gsi; int vec; volatile u64 count; volatile bool masked; struct waitq q; };
+static struct jdev jdevs[8];
 static int nr_jdevs;
 volatile u64 stat_jdev_irqs;
 
 static void jdev_irq(int vec)
 {
 	for (int i = 0; i < nr_jdevs; i++)
-		if (IRQ_VEC_BASE + jdevs[i].gsi == vec) { jdevs[i].count++; stat_jdev_irqs++; wake_all_preempt(&jdevs[i].q); }
+		if (jdevs[i].vec == vec) { jdevs[i].count++; stat_jdev_irqs++; wake_all_preempt(&jdevs[i].q); }
 }
 
 void jdev_add(u64 base, int gsi)
 {
-	if (nr_jdevs >= 4) return;
-	jdevs[nr_jdevs].base = base; jdevs[nr_jdevs].gsi = gsi;
+	if (nr_jdevs >= 8) return;
+	jdevs[nr_jdevs].base = base; jdevs[nr_jdevs].gsi = gsi; jdevs[nr_jdevs].vec = IRQ_VEC_BASE + gsi;
 	nr_jdevs++;
 	irq_register(IRQ_VEC_BASE + gsi, jdev_irq);
 	ioapic_route(gsi, IRQ_VEC_BASE + gsi, false); /* edge: no IOAPIC access per interrupt */
 	kprintf("jkern: virtio-mmio %lx (gsi %d) reserved for Java (form C)\n", base, gsi);
 }
 
+/* An MSI vector: a device writes `data` to `addr` and the local APIC of CPU 0 raises the vector (edge, fixed).
+   The entry is an ordinary jdev (jk_irq_wait / jk_kick work on it) with no MMIO base. */
+#define MSI_VEC_FIRST 0x80
+static int nr_msi;
+static long msi_alloc(u64 *out)
+{
+	if (nr_jdevs >= 8 || nr_msi >= 32) return -12;
+	int vec = MSI_VEC_FIRST + nr_msi++, i = nr_jdevs++;
+	jdevs[i].base = 0; jdevs[i].gsi = -1; jdevs[i].vec = vec;
+	irq_register(vec, jdev_irq);
+	out[0] = i; out[1] = 0xfee00000UL; out[2] = vec;
+	return 0;
+}
+
 long jk_syscall(u64 nr, long a0, long a1, long a2)
 {
 	switch (nr) {
+	case 1010:
+		return msi_alloc((u64 *)a0);
 	case 1000: {
 		size_t pages = ALIGN_UP((u64)a0, PAGE_SIZE) / PAGE_SIZE;
 		u64 p = pmm_alloc_contig(pages);

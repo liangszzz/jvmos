@@ -21,10 +21,20 @@ PROG=${PROG:-/lib64/ld-linux-x86-64.so.2 /jre/bin/java}
 RSNAP=,snapshot=on
 [ "${PERSIST:-0}" = 1 ] && RSNAP=
 # DATA=file: a second virtio-blk disk, persistent (never snapshotted); form C hands it to Java
-DATADISK=()
-[ -n "${DATA:-}" ] && DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device virtio-blk-device,drive=data)
+# DATABUS=nvme: the data disk is an NVMe controller on PCIe instead (the machine then needs ACPI and PCIe: QEMU microvm has
+# PCIe only with acpi=on); NVME_LBA=4096 gives it 4 KiB logical blocks.
+DATADISK=(); MACHINE=microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off
+if [ -n "${DATA:-}" ]; then
+  if [ "${DATABUS:-virtio}" = nvme ]; then
+    MACHINE=microvm,acpi=on,pcie=on,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off
+    KARGS="$KARGS jk.virtio_irq_base=16" # with PCIe QEMU wires the virtio-mmio transports to GSI 16+i, not 5+i; no command line entries list them
+    DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device nvme,drive=data,serial=jkdata${NVME_LBA:+,logical_block_size=$NVME_LBA,physical_block_size=$NVME_LBA})
+  else
+    DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device virtio-blk-device,drive=data)
+  fi
+fi
 set +e
-qemu-system-x86_64 -machine microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off \
+qemu-system-x86_64 -machine $MACHINE \
   -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \
   -kernel "$KERNEL" \
   -append "$KARGS -- $PROG $*" \

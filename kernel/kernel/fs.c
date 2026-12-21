@@ -685,10 +685,22 @@ static void fs_setup_stdio(void)
 	for (int i = 0; i < 3; i++) fdt[i] = file_new(&dv_console, i == 0 ? 0 : 1, NULL);
 }
 
+/* GSI of virtio-mmio transport 0 when the command line does not say (QEMU microvm: 5; with ACPI + PCIe: 16): jk.virtio_irq_base= */
+int virtio_irq_base = 5;
+
+static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
+{
+	u32 id = *(volatile u32 *)(base + 8);
+	if (id == 1 && (base == java_dev_base || java_dev_base == 1)) { jdev_add(base, gsi); java_dev_base = base; return have_blk; }
+	if (id == 2 && !have_blk && blk_init(base, gsi) == 0) { *took_blk = true; return true; }
+	if (id == 2 && have_blk && java_dev_base) { jdev_add(base, gsi); }
+	return have_blk; /* a further disk belongs to Java (the data store) */
+}
+
 void fs_boot(const char *devices)
 {
 	u64 t0 = now_ns();
-	bool have_blk = false;
+	bool have_blk = false, took = false, listed = false;
 	for (const char *p = devices; (p = strstr(p, "virtio_mmio.device=")); p++) {
 		const char *c = strchr(p, ':');
 		if (!c) break;
@@ -696,11 +708,17 @@ void fs_boot(const char *devices)
 		const char *at = strchr(p, '@');
 		u64 base = at ? (u64)strtol(at + 1, NULL, 16) : 0;
 		if (!base) continue;
-		u32 id = *(volatile u32 *)(base + 8);
-		if (id == 1 && (base == java_dev_base || java_dev_base == 1)) { jdev_add(base, gsi); java_dev_base = base; continue; }
-		if (id == 2 && !have_blk && blk_init(base, gsi) == 0) { have_blk = true; continue; }
-		if (id == 2 && have_blk && java_dev_base) { jdev_add(base, gsi); continue; } /* a further disk belongs to Java (the data store) */
+		listed = true;
+		have_blk = virtio_probe(base, gsi, have_blk, &took);
 	}
+	/* With ACPI the machine does not put virtio_mmio.device= on the command line (the firmware tables describe the devices):
+	   probe the transports at their fixed addresses (QEMU microvm: 0xfeb00000 + 0x200 * i, GSI jk.virtio_irq_base + i). */
+	if (!listed)
+		for (int i = 0; i < 24; i++) {
+			u64 base = 0xfeb00000UL + 0x200UL * i;
+			if (*(volatile u32 *)base != 0x74726976) continue;
+			have_blk = virtio_probe(base, virtio_irq_base + i, have_blk, &took);
+		}
 	if (!have_blk) panic("no virtio-blk disk");
 	if (e4_mount() < 0) panic("cannot mount the root file system");
 	vroot = e4_root();

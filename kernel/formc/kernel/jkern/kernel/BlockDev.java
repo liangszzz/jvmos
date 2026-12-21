@@ -9,4 +9,6 @@ interface BlockDev {
     void write(long off, byte[] b, int bo, int len) throws IOException;
     /** Returns once everything written so far is on stable storage. */
     void flush() throws IOException;
+    /** One line for the log. */
+    default String describe() { return ""; }
 }

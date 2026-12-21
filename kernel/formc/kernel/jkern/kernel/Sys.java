@@ -45,7 +45,16 @@ final class Sys {
         for (int i = 0; ; i++) {
             long[] d = device(i);
             if (d == null) return null;
-            if (mmio(d[0], 16).get(JAVA_INT, 8) == id && skip-- == 0) return new long[] { d[0], d[1], i };
+            if (d[0] != 0 && mmio(d[0], 16).get(JAVA_INT, 8) == id && skip-- == 0) return new long[] { d[0], d[1], i };
+        }
+    }
+
+    /** An interrupt vector for a PCI device: { platform device index (for irqWait), MSI address, MSI data }, or null. */
+    static long[] msiAlloc() {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment out = a.allocate(24);
+            if (syscall(1010, out.address(), 0, 0) != 0) return null;
+            return new long[] { out.get(JAVA_LONG, 0), out.get(JAVA_LONG, 8), out.get(JAVA_LONG, 16) };
         }
     }
 

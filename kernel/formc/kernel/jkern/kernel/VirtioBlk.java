@@ -54,6 +54,7 @@ final class VirtioBlk implements BlockDev {
 
     public long size() { return sectors * 512; }
     boolean flushSupported() { return flushable; }
+    public String describe() { return "virtio-blk, flush " + flushable; }
 
     public synchronized void read(long off, byte[] b, int bo, int len) throws IOException {
         check(off, len);

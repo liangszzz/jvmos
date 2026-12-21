@@ -64,16 +64,21 @@ public final class Kernel {
     static void openStore() {
         try {
             if ("off".equals(System.getProperty("jkern.main.store"))) StoreHolder.allowed = false;
-            long[] d = Sys.deviceByType(2, 0);
-            if (d == null) { log("store: no data disk"); return; }
+            // the data disk: a virtio-blk device reserved for Java, or an NVMe controller on PCI (-Djkern.store.dev=virtio|nvme|auto)
+            String want = System.getProperty("jkern.store.dev", "auto");
+            BlockDev blk = null;
+            long[] d = want.equals("nvme") ? null : Sys.deviceByType(2, 0);
+            if (d != null) blk = new VirtioBlk(d[0], (int) d[2]);
+            else if (!want.equals("virtio")) blk = Nvme.open(0);
+            if (blk == null) { log("store: no data disk"); return; }
+            if (blk instanceof Nvme nv && Boolean.getBoolean("jkern.nvme.selftest")) log("nvme selftest (destroys the disk's contents): " + nv.selfTest());
             long t = System.nanoTime();
-            VirtioBlk blk = new VirtioBlk(d[0], (int) d[2]);
             LogStore s = new LogStore(blk);
             for (String kv : System.getProperty("jkern.main.quota", "").split(","))
                 if (kv.trim().startsWith("store:")) s.setQuota(Quotas.Spec.size(kv.trim().substring(6)));
             StoreHolder.store = s;
-            log(String.format("store: %d MiB disk, flush %b, generation %d, %d keys (%d records replayed), %d live bytes, mounted in %.1f ms",
-                    blk.size() >> 20, blk.flushSupported(), s.generation(), s.count(), s.replayed, s.liveBytes(), (System.nanoTime() - t) / 1e6));
+            log(String.format("store: %d MiB disk (%s), generation %d, %d keys (%d records replayed), %d live bytes, mounted in %.1f ms",
+                    blk.size() >> 20, blk.describe(), s.generation(), s.count(), s.replayed, s.liveBytes(), (System.nanoTime() - t) / 1e6));
         } catch (Throwable e) {
             log("store: not available: " + e);
         }
