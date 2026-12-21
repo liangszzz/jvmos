@@ -89,6 +89,8 @@ public final class Kernel {
         int ip = NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
         NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
         Kernel.net = net; Kernel.localIp = ip;
+        net.gw = NetStack.parseIp(System.getProperty("jkern.gw", "0.0.0.0")); // next hop for off-link destinations (QEMU user networking: 10.0.2.2)
+        net.mask = NetStack.parseIp(System.getProperty("jkern.mask", "255.255.255.0"));
         log(String.format("virtio-net @%x gsi %d mac %s event_idx %b ip %s, driver up in %.1f ms",
                 dev[0], dev[1], hex(nic.mac), nic.eventIdx, System.getProperty("jkern.ip", "10.98.0.2"), (System.nanoTime() - t0) / 1e6));
 

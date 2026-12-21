@@ -50,5 +50,19 @@ public class Hello {
         return String.join("\n", s.keys(prefix)) + "\n" + s.liveBytes() + " live bytes\n";
     }
 
+    // ---- outgoing connections (java.net.http on the NIO provider): fetch a URL and report status, length, SHA-256
+    private static final java.net.http.HttpClient CLIENT = java.net.http.HttpClient.newBuilder().version(java.net.http.HttpClient.Version.HTTP_1_1).build();
+
+    @GetMapping("/fetch")
+    public String fetch(@RequestParam String url) {
+        try {
+            var r = CLIENT.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+            var md = java.security.MessageDigest.getInstance("SHA-256");
+            return r.statusCode() + " " + r.body().length + " " + java.util.HexFormat.of().formatHex(md.digest(r.body())) + "\n";
+        } catch (Exception e) {
+            return "ERR " + (e.getCause() != null ? e.getCause() : e) + "\n";
+        }
+    }
+
     public static void main(String[] args) { SpringApplication.run(Hello.class, args); }
 }

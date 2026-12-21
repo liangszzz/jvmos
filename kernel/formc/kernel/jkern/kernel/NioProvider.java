@@ -58,7 +58,19 @@ public final class NioProvider extends SelectorProvider {
     static final java.util.Set<Integer> GRANT = parseGrant(System.getProperty("jkern.main.grant"));
     static final int MAX_CONNS = parseConns(System.getProperty("jkern.main.quota", ""));
     static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
-    static volatile long refusedByQuota, deniedBinds;
+    static volatile long refusedByQuota, deniedBinds, deniedConnects;
+    // -Djkern.main.connect=10.0.2.2:18555,10.0.2.3:*  destinations the main class may connect to (ip:port, port may be *;
+    // "*" alone: any; empty: none; property absent: unrestricted)
+    static final java.util.Set<String> CONNECT = parseConnect(System.getProperty("jkern.main.connect"));
+    private static java.util.Set<String> parseConnect(String s) {
+        if (s == null) return null;
+        java.util.Set<String> r = new java.util.HashSet<>();
+        for (String p : s.split(",")) if (!p.isBlank()) r.add(p.trim());
+        return r;
+    }
+    static boolean connectAllowed(String ip, int port) {
+        return CONNECT == null || CONNECT.contains("*") || CONNECT.contains(ip + ":" + port) || CONNECT.contains(ip + ":*");
+    }
     private static java.util.Set<Integer> parseGrant(String s) {
         if (s == null) return null;
         java.util.Set<Integer> r = new java.util.HashSet<>();
@@ -98,7 +110,7 @@ public final class NioProvider extends SelectorProvider {
     public Pipe openPipe() throws IOException { throw new UnsupportedOperationException("pipes"); }
     public AbstractSelector openSelector() throws IOException { return new Sel(this); }
     public ServerSocketChannel openServerSocketChannel() throws IOException { return new Srv(this); }
-    public SocketChannel openSocketChannel() throws IOException { throw new UnsupportedOperationException("outgoing connections"); }
+    public SocketChannel openSocketChannel() throws IOException { return new Sock(this); }
 
     interface Ready { int ready(int ops); }
 
@@ -213,21 +225,25 @@ public final class NioProvider extends SelectorProvider {
 
     // ------------------------------------------------------------------ connected stream socket
     static final class Sock extends SocketChannel implements NetStack.Listener, Ready {
-        final NioProvider prov; final NetStack.Conn c; final Srv srv;
+        final NioProvider prov; volatile NetStack.Conn c; final Srv srv; // c is set later for outgoing connections
+        volatile boolean connected, connecting; volatile InetSocketAddress remote;
         final NetStack.ByteBuf rx = new NetStack.ByteBuf(8192), out = new NetStack.ByteBuf(8192);
         volatile boolean eof, dead, error, closing, finSent, outShut, finPending;
         private final AtomicBoolean pokePending = new AtomicBoolean(), flushPending = new AtomicBoolean();
         private Socket adapter;
 
-        Sock(NioProvider p, NetStack.Conn c, Srv s) { super(p); prov = p; this.c = c; srv = s; }
+        Sock(NioProvider p, NetStack.Conn c, Srv s) { super(p); prov = p; this.c = c; srv = s; connected = true; }
+        /** An outgoing connection, not yet connected. */
+        Sock(NioProvider p) { super(p); prov = p; srv = null; counted.set(false); }
 
         // ---- packet-loop side (NetStack.Listener)
-        public void connected(NetStack.Conn conn) { srv.offer(this); }
+        public void connected(NetStack.Conn conn) { if (srv != null) srv.offer(this); else { connected = true; signal(); } }
         public void data(NetStack.Conn conn, byte[] d, int n) { }
         public void readable(NetStack.Conn conn) { pull(); }
         public void peerClosed(NetStack.Conn conn) { finPending = true; pull(); }
         private final AtomicBoolean counted = new AtomicBoolean(true);
-        public void closed(NetStack.Conn conn, boolean err) { if (counted.getAndSet(false)) LIVE.decrementAndGet(); error = err; dead = true; signal(); }
+        private void uncount() { if (counted.getAndSet(false)) LIVE.decrementAndGet(); }
+        public void closed(NetStack.Conn conn, boolean err) { uncount(); error = err; dead = true; signal(); }
         public void writable(NetStack.Conn conn) { flushOut(); signal(); }
 
         private void pull() {
@@ -245,7 +261,7 @@ public final class NioProvider extends SelectorProvider {
         }
 
         void flushOut() {
-            if (dead) return;
+            if (dead || !connected) return;
             boolean moved = false;
             synchronized (out) {
                 while (out.n > 0 && c.snd.n < NetStack.SND_BUF_MAX / 2) {
@@ -259,13 +275,14 @@ public final class NioProvider extends SelectorProvider {
             if (moved) { tr("flushed"); signal(); }
         }
 
-        private void requestPoke() { if (pokePending.compareAndSet(false, true)) Kernel.post(() -> { pokePending.set(false); net().poke(c); }); }
+        private void requestPoke() { if (c != null && pokePending.compareAndSet(false, true)) Kernel.post(() -> { pokePending.set(false); net().poke(c); }); }
         private void requestFlush() { if (flushPending.compareAndSet(false, true)) Kernel.post(() -> { flushPending.set(false); flushOut(); }); }
 
         // ---- application side
         public int read(ByteBuffer dst) throws IOException {
             for (;;) {
                 if (!isOpen()) throw new ClosedChannelException();
+                if (!connected && !dead) throw new NotYetConnectedException();
                 long v = version();
                 boolean fin = eof || dead, err = error; // sampled before rx: everything delivered before the flag is in rx
                 int n;
@@ -297,6 +314,7 @@ public final class NioProvider extends SelectorProvider {
         public int write(ByteBuffer src) throws IOException {
             for (;;) {
                 if (!isOpen()) throw new ClosedChannelException();
+                if (!connected && !dead) throw new NotYetConnectedException();
                 if (error || dead || outShut) throw new IOException("Broken pipe");
                 long v = version();
                 int n;
@@ -327,6 +345,8 @@ public final class NioProvider extends SelectorProvider {
 
         public int ready(int ops) {
             int r = 0;
+            if ((ops & SelectionKey.OP_CONNECT) != 0 && connecting && (connected || dead || error)) r |= SelectionKey.OP_CONNECT;
+            if (!connected && !dead) return r;
             if ((ops & SelectionKey.OP_READ) != 0) { synchronized (rx) { if (rx.n > 0 || eof || dead || error) r |= SelectionKey.OP_READ; } }
             if ((ops & SelectionKey.OP_WRITE) != 0) { synchronized (out) { if (dead || error || out.n < OUT_CAP) r |= SelectionKey.OP_WRITE; } }
             return r;
@@ -334,6 +354,7 @@ public final class NioProvider extends SelectorProvider {
 
         protected void implCloseSelectableChannel() {
             closing = true;
+            if (!connected && c != null) { Kernel.post(() -> { if (!connected) net().abort(c); }); signal(); return; } // still connecting: give up
             Kernel.post(this::flushOut);
             signal();
         }
@@ -346,13 +367,62 @@ public final class NioProvider extends SelectorProvider {
             Kernel.post(this::flushOut);
             return this;
         }
-        public boolean isConnected() { return isOpen() && !dead; }
-        public boolean isConnectionPending() { return false; }
-        public boolean connect(SocketAddress remote) throws IOException { throw new AlreadyConnectedException(); }
-        public boolean finishConnect() throws IOException { return true; }
+        public boolean isConnected() { return isOpen() && connected && !dead; }
+        public boolean isConnectionPending() { return connecting && !connected; }
+
+        public boolean connect(SocketAddress to) throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            if (connected) throw new AlreadyConnectedException();
+            if (connecting) throw new ConnectionPendingException();
+            if (!(to instanceof InetSocketAddress ia)) throw new UnsupportedAddressTypeException();
+            if (ia.isUnresolved()) throw new UnresolvedAddressException(); // there is no DNS client
+            byte[] a = ia.getAddress().getAddress();
+            if (a.length != 4) throw new UnsupportedAddressTypeException();
+            String ips = (a[0] & 255) + "." + (a[1] & 255) + "." + (a[2] & 255) + "." + (a[3] & 255);
+            if (!connectAllowed(ips, ia.getPort())) {
+                deniedConnects++;
+                Kernel.log("connect denied: " + ips + ":" + ia.getPort() + " is not granted to the application");
+                throw new ConnectException("Permission denied: " + ips + ":" + ia.getPort() + " is not granted");
+            }
+            if (MAX_CONNS > 0 && LIVE.get() >= MAX_CONNS) { refusedByQuota++; throw new ConnectException("Connection quota exceeded"); }
+            int dst = ((a[0] & 255) << 24) | ((a[1] & 255) << 16) | ((a[2] & 255) << 8) | (a[3] & 255), port = ia.getPort();
+            remote = ia; connecting = true;
+            LIVE.incrementAndGet(); counted.set(true);
+            Kernel.post(() -> {
+                NetStack.Conn cc = closing ? null : net().connect(dst, port, this);
+                if (cc == null) { error = true; dead = true; uncount(); signal(); return; } // no route, table full, or closed meanwhile
+                cc.pull = true;
+                c = cc;
+            });
+            if (!isBlocking()) return false;
+            for (;;) {
+                long v = version();
+                if (connected || dead) return finishConnect();
+                await(v, 0);
+                if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
+            }
+        }
+
+        public boolean finishConnect() throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            if (connected) { connecting = false; return true; }
+            if (!connecting) throw new NoConnectionPendingException();
+            for (;;) {
+                long v = version();
+                if (connected) { connecting = false; return true; }
+                if (dead || error) {
+                    connecting = false;
+                    close();
+                    throw new ConnectException(c == null ? "Network is unreachable" : "Connection refused");
+                }
+                if (!isBlocking()) return false;
+                await(v, 0);
+                if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
+            }
+        }
         public SocketChannel bind(SocketAddress local) throws IOException { throw new AlreadyBoundException(); }
-        public SocketAddress getRemoteAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return addr(c.rip, c.rport); }
-        public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return addr(Kernel.localIp, c.lport); }
+        public SocketAddress getRemoteAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return remote != null ? remote : c == null ? null : addr(c.rip, c.rport); }
+        public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return c == null ? null : addr(Kernel.localIp, c.lport); }
         public <T> SocketChannel setOption(SocketOption<T> name, T value) { return this; }
         @SuppressWarnings("unchecked")
         public <T> T getOption(SocketOption<T> name) {

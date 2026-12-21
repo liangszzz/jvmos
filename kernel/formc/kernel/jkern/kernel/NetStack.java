@@ -207,7 +207,7 @@ final class NetStack {
     // ---------------------------------------------------------------- active open
     /** Open a connection to {@code dst:port}. Returns null if the connection table is full. */
     Conn connect(int dst, int port, Listener l) {
-        if (conns.size() >= MAX_CONNS) return null;
+        if (conns.size() >= MAX_CONNS || nextHop(dst) == 0) return null; // table full, or no route
         long now = clock.getAsLong();
         int lport, tries = 0;
         long key;
