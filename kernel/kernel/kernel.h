@@ -118,7 +118,7 @@ struct regs {
 #define VEC_SYSCALL 256
 
 /* ---------- per cpu (GS base) ---------- */
-#define MAX_CPUS 8
+#define MAX_CPUS 32
 #define VEC_RESCHED 0xf1 /* wake an idle CPU / force a look at the run queue */
 #define VEC_TLB 0xf2     /* TLB shootdown (handled in entry.S without the giant lock) */
 struct thread;

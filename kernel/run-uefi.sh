@@ -21,7 +21,7 @@ serial --unit=0 --speed=115200
 terminal_output serial
 echo "grub: loading jkern"
 multiboot2 (memdisk)/boot/jkern.elf $KARGS
-module2 (memdisk)/boot/root.img
+${MODULE-module2 (memdisk)/boot/root.img}
 boot
 CFG
 grub-mkstandalone -O x86_64-efi -o $ESP/EFI/BOOT/BOOTX64.EFI "boot/grub/grub.cfg=$CFG" "boot/jkern.elf=$KERNEL" "boot/root.img=$SMALL"

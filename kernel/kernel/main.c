@@ -185,7 +185,8 @@ void kmain(void *start_info)
 		extern void acpi_init(const u8 *);
 		extern u64 acpi_ecam, pci_ecam;
 		acpi_init((const u8 *)((u64 *)start_info)[4]);
-		if (acpi_ecam) pci_ecam = acpi_ecam;
+		extern int acpi_ecam_buses, pci_buses;
+		if (acpi_ecam) { pci_ecam = acpi_ecam; pci_buses = acpi_ecam_buses; }
 	}
 	time_init();
 	sched_init();

@@ -9,7 +9,8 @@ import java.util.List;
  * The ECAM base is {@code -Djkern.pci.ecam} (default 0xe0000000, QEMU microvm with {@code acpi=on,pcie=on}); on real hardware
  * it comes from the ACPI MCFG table (not parsed yet). Without firmware nobody has assigned the BARs, so this class does it from the
  * host bridge's memory window ({@code -Djkern.pci.mmio=0xc0000000:0xe0000000}); BARs that are already assigned are left alone.
- * Only bus 0 is scanned ({@code -Djkern.pci.buses=N} for more; bridges are not configured).
+ * Buses behind bridges are found through the bridges' bus numbers. Bridges are not configured here: they, and the BARs
+ * behind them, come from the firmware.
  */
 final class Pci {
     static final class Dev {
@@ -17,11 +18,13 @@ final class Pci {
         final int vendor, device, cls; // cls = class code << 8 | prog-if
         final long[] bar = new long[6]; // assigned base addresses (memory BARs)
         final long[] barSize = new long[6];
+        Dev up; // the bridge above, or null
         Dev(int b, int d, int f, int id, int cls) { bus = b; dev = d; fn = f; vendor = id & 0xffff; device = id >>> 16; this.cls = cls; }
         public String toString() { return String.format("%02x:%02x.%d %04x:%04x class %06x", bus, dev, fn, vendor, device, cls); }
     }
 
     private static final long ECAM = System.getProperty("jkern.pci.ecam") != null ? parse(System.getProperty("jkern.pci.ecam")) : Sys.ecam();
+    private static final int BUSES = Integer.getInteger("jkern.pci.buses", Sys.pciBuses());
     private static long mmioNext, mmioEnd;
     private static MemorySegment ecam;
 
@@ -31,8 +34,7 @@ final class Pci {
         if (ecam == null) {
             String[] w = System.getProperty("jkern.pci.mmio", "0xc0000000:0xe0000000").split(":");
             mmioNext = parse(w[0]); mmioEnd = parse(w[1]);
-            int buses = Integer.getInteger("jkern.pci.buses", 1);
-            ecam = Sys.mmio(Sys.mmioMap(ECAM, (long) buses << 20), (long) buses << 20);
+            ecam = Sys.mmio(Sys.mmioMap(ECAM, (long) BUSES << 20), (long) BUSES << 20);
         }
         return ecam;
     }
@@ -42,22 +44,30 @@ final class Pci {
     static int rd(Dev x, int off) { return cfgRead(x.bus, x.dev, x.fn, off); }
     static void wr(Dev x, int off, int v) { cfgWrite(x.bus, x.dev, x.fn, off, v); }
 
-    /** All functions on the scanned buses. */
+    /** All functions, bus 0 and what is behind its bridges. */
     static List<Dev> scan() {
         List<Dev> r = new ArrayList<>();
-        int buses = Integer.getInteger("jkern.pci.buses", 1);
-        for (int b = 0; b < buses; b++)
-            for (int d = 0; d < 32; d++) {
-                int id = cfgRead(b, d, 0, 0);
-                if ((id & 0xffff) == 0xffff || id == 0) continue;
-                int hdr = (cfgRead(b, d, 0, 0x0c) >>> 16) & 0xff;
-                for (int f = 0; f < ((hdr & 0x80) != 0 ? 8 : 1); f++) {
-                    int fid = cfgRead(b, d, f, 0);
-                    if ((fid & 0xffff) == 0xffff) continue;
-                    r.add(new Dev(b, d, f, fid, cfgRead(b, d, f, 8) >>> 8));
+        scanBus(0, null, r);
+        return r;
+    }
+
+    private static void scanBus(int b, Dev bridge, List<Dev> r) {
+        for (int d = 0; d < 32; d++) {
+            int id = cfgRead(b, d, 0, 0);
+            if ((id & 0xffff) == 0xffff || id == 0) continue;
+            int hdr = (cfgRead(b, d, 0, 0x0c) >>> 16) & 0xff;
+            for (int f = 0; f < ((hdr & 0x80) != 0 ? 8 : 1); f++) {
+                int fid = cfgRead(b, d, f, 0);
+                if ((fid & 0xffff) == 0xffff) continue;
+                Dev x = new Dev(b, d, f, fid, cfgRead(b, d, f, 8) >>> 8);
+                x.up = bridge;
+                r.add(x);
+                if (((cfgRead(b, d, f, 0x0c) >>> 16) & 0x7f) == 1) { // PCI-PCI bridge
+                    int secondary = (cfgRead(b, d, f, 0x18) >>> 8) & 0xff;
+                    if (secondary > b && secondary < BUSES) scanBus(secondary, x, r);
                 }
             }
-        return r;
+        }
     }
 
     /** The {@code skip}-th function of class code {@code cls} (e.g. 0x010802: NVM Express), or null. */
@@ -82,6 +92,7 @@ final class Pci {
             long size = mask == 0 && (!is64 || hi == 0) ? 0 : -m;
             if (size == 0) { wr(x, off, old); if (is64) i++; continue; }
             long cur = (old & 0xfffffff0L) | (is64 ? (rd(x, off + 4) & 0xffffffffL) << 32 : 0);
+            if (cur == 0 && x.bus != 0) { if (is64) i++; continue; } // behind a bridge only the firmware can have made room
             if (cur == 0) {
                 mmioNext = (mmioNext + size - 1) & -size;
                 if (mmioNext + size > mmioEnd) throw new IllegalStateException("PCI memory window exhausted");
@@ -93,6 +104,7 @@ final class Pci {
             if (is64) i++;
         }
         wr(x, 4, (cmd | 6 | (1 << 10)) & 0xffff); // memory space, bus master, INTx off (MSI-X is used)
+        for (Dev u = x.up; u != null; u = u.up) wr(u, 4, (rd(u, 4) & 0xffff) | 6); // DMA and MSIs have to get through
     }
 
     /** Offset of capability {@code id} in x's configuration space, or 0. */

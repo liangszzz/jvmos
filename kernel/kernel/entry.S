@@ -117,7 +117,7 @@ gdt:
 	.quad 0x00CF92000000FFFF        /* 0x10 data */
 	.quad 0x00CF9A000000FFFF        /* 0x18 code32 (unused) */
 	.quad 0
-	.fill 16, 8, 0                  /* 0x28.. one 16-byte TSS descriptor per CPU (tss_install) */
+	.fill 64, 8, 0                  /* MAX_CPUS x 2: 0x28.. one 16-byte TSS descriptor per CPU (tss_install) */
 gdt_end:
 gdt_ptr32:
 	.word gdt_end - gdt - 1

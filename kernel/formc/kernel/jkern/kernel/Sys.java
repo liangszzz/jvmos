@@ -63,6 +63,8 @@ final class Sys {
 
     /** Physical address of PCI configuration space, as the platform found it (ACPI MCFG). */
     static long ecam() { return syscall(1012, 0, 0, 0); }
+    /** Number of buses that configuration space covers. */
+    static int pciBuses() { return (int) syscall(1012, 1, 0, 0); }
     /** Where the device registers at physical address {@code pa} can be accessed (uncached). */
     static long mmioMap(long pa, long size) {
         long v = syscall(1013, pa, size, 0);
