@@ -91,5 +91,13 @@ public class Hello {
         return (System.nanoTime() - t) / 1_000_000 + " " + (x & 1) + "\n";
     }
 
+    /** a thread that does not reach a safepoint for a long time: an int-counted loop (no poll without UseCountedLoopSafepoints) with a costly body */
+    @GetMapping("/wedge")
+    public String wedge() {
+        double x = 0.5;
+        for (int i = 0; i < Integer.MAX_VALUE; i++) x = Math.sin(x) + Math.cos(x * 1.0000001);
+        return "wedge ended " + (x > 0) + "\n";
+    }
+
     public static void main(String[] args) { SpringApplication.run(Hello.class, args); }
 }
