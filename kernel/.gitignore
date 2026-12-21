@@ -1,11 +1,12 @@
 # build outputs
-/out/
-*.o
-*.elf
-/kernel/jkern.full
-*.log
-# LKL is an external clone (642b93a78); our change lives in patches/
-/lkl/
 *.class
+*.elf
 /kernel/jkern-c.full
+/kernel/jkern.full
+/lkl/
+# LKL is an external clone (642b93a78); our change lives in patches/
+*.log
+*.o
+/out/
 /sbmin/lib/
+/sbmin/target/
