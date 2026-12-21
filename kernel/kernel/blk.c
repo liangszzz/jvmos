@@ -134,9 +134,24 @@ static long blk_xfer(int write, u64 sector, const u64 *pages, int n)
 	return r;
 }
 
+/* A root image the boot loader put in memory (a multiboot2 module) */
+u64 ramroot_base, ramroot_size;
+static bool ram_up;
+void blk_ram_init(void)
+{
+	blk_sectors = ramroot_size / 512;
+	ram_up = true;
+	kprintf("jkern: root image in memory: %lu MiB at %lx\n", ramroot_size >> 20, ramroot_base);
+}
+
 /* read n pages starting at 4 KiB block `blk` into the (physical == virtual) pages */
 long blk_read_pages(u64 blk, const u64 *pages, int n)
 {
+	if (ram_up) {
+		if ((blk + n) * 8 > blk_sectors) return -5;
+		for (int i = 0; i < n; i++) memcpy((void *)pages[i], (void *)(ramroot_base + (blk + i) * PAGE_SIZE), PAGE_SIZE);
+		return 0;
+	}
 	{ extern bool nvme_active(void); extern long nvme_read_pages(u64, const u64 *, int); if (nvme_active()) return nvme_read_pages(blk, pages, n); }
 	if (!blk_up) return -5;
 	if ((blk + n) * 8 > blk_sectors) return -5;

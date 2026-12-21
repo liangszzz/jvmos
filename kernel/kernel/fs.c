@@ -702,6 +702,9 @@ void fs_boot(const char *devices)
 {
 	u64 t0 = now_ns();
 	bool have_blk = false, took = false, listed = false;
+	extern u64 ramroot_size;
+	extern void blk_ram_init(void);
+	if (ramroot_size) { blk_ram_init(); have_blk = true; listed = true; } /* booted by a loader: no virtio-mmio machine */
 	for (const char *p = devices; (p = strstr(p, "virtio_mmio.device=")); p++) {
 		const char *c = strchr(p, ':');
 		if (!c) break;

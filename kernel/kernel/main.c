@@ -166,9 +166,14 @@ void kmain(void *start_info)
 {
 	percpu_init_bsp();
 	serial_init();
+	{ extern u32 mb2_boot; extern void *mb2_start_info(const u8 *); if (mb2_boot) start_info = mb2_start_info(start_info); }
 	struct { u32 magic, version, flags, nr_modules; u64 modlist, cmdline; } *si = start_info;
 	if (si->magic != 0x336ec578) panic("bad PVH start info");
 	if (si->cmdline) strcpy(cmdline, (char *)si->cmdline);
+	{ /* a boot module is a root file system image held in memory */
+		extern u64 ramroot_base, ramroot_size;
+		if (si->nr_modules) { ramroot_base = ((u64 *)si->modlist)[0]; ramroot_size = ((u64 *)si->modlist)[1]; }
+	}
 	enable_cpu_features();
 	pmm_init(start_info);
 	xsave_area_init(); /* allocates the FPU init template: needs the pmm */

@@ -10,7 +10,26 @@
 	.long pvh_start
 
 	.section .boot, "ax"
+/* Multiboot2 header (GRUB); must be in the first 32 KiB of the file */
+	.align 8
+mb2_header:
+	.long 0xe85250d6, 0, mb2_header_end - mb2_header, -(0xe85250d6 + 0 + (mb2_header_end - mb2_header))
+	.word 3, 0                      /* entry address tag */
+	.long 12, mb2_start
+	.long 0                         /* padding to 8 bytes */
+	.word 6, 0                      /* modules page aligned */
+	.long 8
+	.word 0, 0                      /* end */
+	.long 8
+mb2_header_end:
+
 	.code32
+	.globl mb2_start
+mb2_start:                              /* 32-bit, paging off, ebx = multiboot2 information */
+	cli
+	movl $1, mb2_boot
+	jmp pvh_start
+
 	.globl pvh_start
 pvh_start:
 	cli

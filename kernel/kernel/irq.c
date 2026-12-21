@@ -32,6 +32,10 @@ void idt_init(void)
 	__asm__ volatile("ltr %w0" ::"r"(0x28));
 	/* mask the 8259s */
 	outb(0x21, 0xff); outb(0xa1, 0xff);
+	{ /* firmware may leave I/O APIC lines open (QEMU direct boot does not): mask them all, drivers open theirs */
+		extern void ioapic_mask_all(void);
+		ioapic_mask_all();
+	}
 }
 
 /* each CPU has its own TSS (IST stacks differ per thread and per CPU) and descriptor */
@@ -60,6 +64,13 @@ void ioapic_route(int gsi, int vector, bool level)
 {
 	ioapic_write(0x10 + 2 * gsi + 1, 0); /* dest apic 0 */
 	ioapic_write(0x10 + 2 * gsi, vector | (level ? (1 << 15) : 0));
+}
+
+void ioapic_mask_all(void)
+{
+	IOAPIC[0] = 1;
+	int n = ((IOAPIC[4] >> 16) & 0xff) + 1;
+	for (int g = 0; g < n; g++) { ioapic_write(0x10 + 2 * g, 1 << 16); ioapic_write(0x11 + 2 * g, 0); }
 }
 
 /* level-triggered lines are masked from the IRQ until the device has been serviced */
