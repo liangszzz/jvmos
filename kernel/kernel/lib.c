@@ -153,6 +153,7 @@ void console_write(const char *s, size_t n)
 		if (s[i] == '\n') serial_putc('\r');
 		serial_putc(s[i]);
 	}
+	fbcon_write(s, n);
 	irq_restore(f);
 }
 int kprintf(const char *fmt, ...)
@@ -169,12 +170,23 @@ void poweroff(int code)
 {
 	/* isa-debug-exit (iobase 0xf4): qemu exits with (code << 1) | 1 */
 	outb(0xf4, (u8)code);
+	kprintf("jkern: halted, the machine can be switched off\n"); /* no such device: a PC; the screen stays */
 	for (;;) { cli(); __asm__ volatile("hlt"); }
+}
+/* only the first CPU to crash reports; the others stop, so that the report stays readable (on the screen of a PC it is all
+   there is) */
+void crash_lock(void)
+{
+	static int owner = -1;
+	int me = this_cpu()->id, free = -1;
+	cli();
+	if (!__atomic_compare_exchange_n(&owner, &free, me, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST) && free != me)
+		for (;;) __asm__ volatile("hlt");
 }
 void panic(const char *fmt, ...)
 {
 	char buf[512];
-	cli();
+	crash_lock();
 	va_list ap; va_start(ap, fmt);
 	vsnprintf(buf, sizeof buf, fmt, ap);
 	va_end(ap);

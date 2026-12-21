@@ -24,6 +24,8 @@ void enable_cpu_features(void)
 	cr0 &= ~((1UL << 2) | (1UL << 3)); /* EM TS */
 	cr0 |= (1UL << 1) | (1UL << 5);    /* MP NE */
 	__asm__ volatile("mov %0,%%cr0" ::"r"(cr0));
+	/* PAT entry 4 (unused by any mapping at boot) = write-combining, on every CPU: for the frame buffer */
+	wrmsr(0x277, (rdmsr(0x277) & ~(0xffUL << 32)) | (1UL << 32));
 }
 
 static void parse_cmdline(void)
@@ -176,8 +178,15 @@ void kmain(void *start_info)
 	}
 	enable_cpu_features();
 	pmm_init(start_info);
+	fbcon_init();
 	xsave_area_init(); /* allocates the FPU init template: needs the pmm */
 	idt_init();
+	{ /* ACPI, when the boot path gives us its root pointer: CPUs, PCI configuration space, the PM timer */
+		extern void acpi_init(const u8 *);
+		extern u64 acpi_ecam, pci_ecam;
+		acpi_init((const u8 *)((u64 *)start_info)[4]);
+		if (acpi_ecam) pci_ecam = acpi_ecam;
+	}
 	time_init();
 	sched_init();
 	lapic_init();
@@ -187,12 +196,8 @@ void kmain(void *start_info)
 		extern u64 idle_poll_ns; extern int idle_poll_set;
 		if (smp_ncpu > 1 && !idle_poll_set) idle_poll_ns = 2000000;
 	}
-	{ /* ACPI, when the boot path gives us its root pointer: CPUs and PCI configuration space */
-		extern void acpi_init(const u8 *);
+	{
 		extern int acpi_ncpu;
-		extern u64 acpi_ecam, pci_ecam;
-		acpi_init((const u8 *)((u64 *)start_info)[4]);
-		if (acpi_ecam) pci_ecam = acpi_ecam;
 		if (smp_ncpu <= 0) smp_ncpu = acpi_ncpu > 0 ? MIN(acpi_ncpu, MAX_CPUS) : 1; /* jk.ncpu=0: all */
 	}
 	smp_boot();

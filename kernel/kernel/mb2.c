@@ -41,6 +41,11 @@ void *mb2_start_info(const u8 *info)
 				struct hvm_memmap_entry *m = &map[si.memmap_entries++];
 				m->addr = *(const u64 *)e; m->size = *(const u64 *)(e + 8); m->type = *(const u32 *)(e + 16);
 			}
+		} else if (t->type == 8 && p[29] == 1) { /* frame buffer, direct RGB */
+			extern u64 fb_phys;
+			extern u32 fb_pitch, fb_width, fb_height, fb_bpp;
+			fb_phys = *(const u64 *)(p + 8); fb_pitch = *(const u32 *)(p + 16);
+			fb_width = *(const u32 *)(p + 20); fb_height = *(const u32 *)(p + 24); fb_bpp = p[28];
 		} else if ((t->type == 14 || t->type == 15) && !(si.rsdp_paddr && t->type == 14)) { /* ACPI RSDP (15: 2.0+) */
 			memcpy(rsdp, p + 8, MIN(t->size - 8, sizeof rsdp));
 			si.rsdp_paddr = (u64)rsdp;

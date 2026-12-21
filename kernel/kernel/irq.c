@@ -130,7 +130,8 @@ void interrupt_dispatch(struct regs *r)
 			deliver_pending_signals(r);
 			return;
 		}
-		kprintf("jkern: exception %lu in kernel\n", v);
+		crash_lock();
+		kprintf("jkern: exception %lu in kernel on cpu %d\n", v, this_cpu()->id);
 		dump_regs(r);
 		panic("exception");
 	}

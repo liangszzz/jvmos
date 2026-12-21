@@ -81,7 +81,7 @@ void percpu_init_bsp(void)
 void ipi_send(int cpu, int vec)
 {
 	stat_ipis++;
-	wrmsr(0x830, ((u64)percpus[cpu].apic_id << 32) | 0x4000 | vec);
+	lapic_ipi(percpus[cpu].apic_id, 0x4000 | vec);
 }
 
 void tlb_shootdown(void)
@@ -124,9 +124,7 @@ void ap_main(u32 id)
 	syscall_init();
 	time_init_ap();
 	lapic_init();
-	u32 a, b, cc, d;
-	cpuid(0xb, 0, &a, &b, &cc, &d);
-	if (d != c->apic_id) c->apic_id = d; /* IPIs go to the real x2APIC id */
+	c->apic_id = lapic_id(); /* IPIs go to the real APIC id */
 	c->cur = c->idle;
 	c->kstack_top = c->idle->kstack_top;
 	c->idle->on_cpu = id;
@@ -151,10 +149,10 @@ void smp_boot(void)
 		memcpy((void *)AP_PHYS, ap_tramp_start, ap_tramp_end - ap_tramp_start);
 		*(volatile u64 *)(AP_PHYS + 0xfe0) = idle->kstack_top;
 		*(volatile u32 *)(AP_PHYS + 0xfe8) = i;
-		wrmsr(0x830, ((u64)apic << 32) | 0x4500);                   /* INIT, level assert */
+		lapic_ipi(apic, 0x4500);                                  /* INIT, level assert */
 		udelay_ns(10000000);
 		for (int k = 0; k < 2; k++) {
-			wrmsr(0x830, ((u64)apic << 32) | 0x4600 | (AP_PHYS >> 12)); /* SIPI */
+			lapic_ipi(apic, 0x4600 | (AP_PHYS >> 12));              /* SIPI */
 			udelay_ns(1000000);
 		}
 		u64 t = now_ns();

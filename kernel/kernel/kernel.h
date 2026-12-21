@@ -147,7 +147,13 @@ void tlb_shootdown(void); /* all CPUs flush their TLBs; returns once they have *
 
 /* ---------- mm.c ---------- */
 void pmm_init(void *start_info);
+void crash_lock(void);
 u64 mmio_map(u64 pa, u64 size);
+u64 mmio_map_wc(u64 pa, u64 size);
+void lapic_ipi(u32 apic, u32 cmd);
+u32 lapic_id(void);
+void fbcon_init(void);
+void fbcon_write(const char *s, size_t n);
 u64 pmm_alloc(void); /* one zeroed? no: raw page, physical == virtual */
 u64 pmm_alloc_zero(void);
 u64 pmm_alloc_contig(size_t pages);

@@ -19,6 +19,9 @@ mb2_header:
 	.long 0                         /* padding to 8 bytes */
 	.word 6, 0                      /* modules page aligned */
 	.long 8
+	.word 5, 1                      /* frame buffer, optional: any size, 32 bits per pixel */
+	.long 20, 0, 0, 32
+	.long 0                         /* padding */
 	.word 0, 0                      /* end */
 	.long 8
 mb2_header_end:
@@ -218,10 +221,16 @@ tlb_ipi_entry:
 	movq %rax, %cr3
 	movl %gs:32, %ecx               /* percpu->id */
 	lock btrq %rcx, tlb_req_mask(%rip)
+	cmpb $0, x2apic(%rip)
+	je 1f
 	movl $0x80B, %ecx               /* x2APIC EOI */
 	xorl %eax, %eax
 	xorl %edx, %edx
 	wrmsr
+	jmp 2f
+1:	movl $0xfee000b0, %eax          /* xAPIC EOI (a 32-bit move: the address must not be sign-extended) */
+	movl $0, (%rax)
+2:
 	popq %rdx
 	popq %rcx
 	popq %rax
