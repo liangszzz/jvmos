@@ -14,6 +14,9 @@ if [ -n "${NET:-}" ]; then
   KARGS="$KARGS jk.ip=${IP:-10.98.0.2}"
 fi
 [ -n "${JAVADEV:-}" ] && KARGS="${KARGS/jk.ip=*/} jk.javadev=net"
+# form C runs without LKL (native ext4 + tmpfs); NOLKL=0 boots LKL as well
+KERNEL=$FBC/kernel/jkern.elf
+if [ -n "${JAVADEV:-}" ] && [ "${NOLKL:-1}" = 1 ]; then KARGS="$KARGS jk.nolkl=1"; [ -f $FBC/kernel/jkern-c.elf ] && KERNEL=$FBC/kernel/jkern-c.elf; fi
 PROG=${PROG:-/lib64/ld-linux-x86-64.so.2 /jre/bin/java}
 SNAP=()
 [ "${PERSIST:-0}" = 1 ] || SNAP=(-snapshot)
@@ -21,7 +24,7 @@ set +e
 qemu-system-x86_64 -machine microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off \
   -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \
   "${SNAP[@]}" \
-  -kernel "$FBC/kernel/jkern.elf" \
+  -kernel "$KERNEL" \
   -append "$KARGS -- $PROG $*" \
   -drive id=root,file="$DISK",format=raw,if=none,cache=unsafe -device virtio-blk-device,drive=root \
   "${net[@]}" \

@@ -48,8 +48,4 @@ fi
 
 rm -f "$IMG"
 mke2fs -q -t ext4 -L jkroot -d "$ROOT" "$IMG" "$SIZE"
-debugfs -w -R "mknod /dev/null c 1 3" "$IMG" >/dev/null 2>&1
-debugfs -w -R "mknod /dev/zero c 1 5" "$IMG" >/dev/null 2>&1
-debugfs -w -R "mknod /dev/urandom c 1 9" "$IMG" >/dev/null 2>&1
-debugfs -w -R "mknod /dev/random c 1 8" "$IMG" >/dev/null 2>&1
 du -sh "$ROOT"; ls -lh "$IMG"

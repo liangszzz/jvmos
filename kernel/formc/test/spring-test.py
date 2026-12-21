@@ -57,7 +57,7 @@ res = []; errs = []
 def w():
     try: s, d = req("GET", "/size/200000"); res.append(s == 200 and d == pat(200000))
     except Exception as e: res.append(False); errs.append(repr(e))
-ts = [threading.Thread(target=w) for _ in range(150)]; t0 = time.time(); [t.start() for t in ts]; [t.join() for t in ts]
+ts = [threading.Thread(target=w) for _ in range(150)]; t0 = time.time(); [(t.start(), time.sleep(0.01)) for t in ts]; [t.join() for t in ts]  # 10 ms apart: QEMU user networking drops SYNs of a simultaneous burst (same on Linux guests)
 check(len(res) == 150 and all(res), "150 parallel connections x 200 KB (%.1fs)%s" % (time.time() - t0, (" errors: " + str(sorted(set(errs)))) if errs else ""))
 # connection that never sends: server should keep going
 idle = [socket.create_connection((HOST, PORT)) for _ in range(50)]

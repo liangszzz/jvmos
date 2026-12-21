@@ -2,6 +2,7 @@
  * and provides virtio drivers, ext4 and TCP/IP. This file boots the platform layer. */
 #include "kernel.h"
 #include "lklnr.h"
+#include "fs.h"
 
 static char cmdline[2048];
 static char devices[1024];
@@ -55,6 +56,7 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jk.verbose=", 11)) verbose = strtol(tok + 11, NULL, 10);
 		else if (!strncmp(tok, "jk.trace=", 9)) syscall_trace(strtol(tok + 9, NULL, 10));
 		else if (!strncmp(tok, "jk.stats=", 9)) { show_stats = strtol(tok + 9, NULL, 10); { extern volatile int bkl_prof; bkl_prof = show_stats >= 3; } }
+		else if (!strncmp(tok, "jk.nolkl=", 9)) { extern bool nolkl; nolkl = strtol(tok + 9, NULL, 10) != 0; }
 		else if (!strncmp(tok, "jk.steal=", 9)) { extern u64 steal_ns; steal_ns = strtol(tok + 9, NULL, 10) * 1000; }
 		else if (!strncmp(tok, "jk.idlepoll=", 12)) { extern u64 idle_poll_ns; extern int idle_poll_set; idle_poll_ns = strtol(tok + 12, NULL, 10) * 1000; idle_poll_set = 1; }
 		else if (!strncmp(tok, "jk.lklmem=", 10)) { extern int lkl_mem_mb; lkl_mem_mb = strtol(tok + 10, NULL, 10); }
@@ -135,9 +137,11 @@ static void mount_root(void)
 void jk_shutdown(int code)
 {
 	sti();
-	lkl_sys(LNR_sync, 0, 0, 0, 0, 0, 0);
-	/* remount read-only so ext4 is clean (V5) */
-	lkl_sys(LNR_mount, (long)"/vda", (long)"/", (long)"ext4", 0x21 /* MS_REMOUNT|MS_RDONLY */, (long)"", 0);
+	if (!nolkl) {
+		lkl_sys(LNR_sync, 0, 0, 0, 0, 0, 0);
+		/* remount read-only so ext4 is clean (V5) */
+		lkl_sys(LNR_mount, (long)"/vda", (long)"/", (long)"ext4", 0x21 /* MS_REMOUNT|MS_RDONLY */, (long)"", 0);
+	}
 	cli();
 	if (show_stats) {
 		extern volatile u64 stat_syscalls, stat_lkl_syscalls, stat_pf, stat_irqs, stat_switches;
@@ -150,6 +154,7 @@ void jk_shutdown(int code)
 				stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns);
 		}
 		if (show_stats > 1) syscall_stats();
+		if (nolkl) { extern void e4_stats(void); e4_stats(); }
 	}
 	kprintf("jkern: exit %d\n", code);
 	poweroff(code);
@@ -178,13 +183,17 @@ void kmain(void *start_info)
 	smp_boot();
 	kprintf("jkern: form B platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);
 	u64 t0 = now_ns();
-	lkl_boot(devices);
-	u64 t1 = now_ns();
-	mount_root();
-	net_up("lo", "127.0.0.1", "255.0.0.0");
-	if (ipaddr[0]) net_up("eth0", ipaddr, netmask);
-	u64 t2 = now_ns();
-	kprintf("jkern: lkl up in %lu ms, root mounted, net %s (+%lu ms)\n", (t1 - t0) / 1000000, ipaddr[0] ? ipaddr : "none", (t2 - t1) / 1000000);
+	if (nolkl) {
+		fs_boot(devices);
+	} else {
+		lkl_boot(devices);
+		u64 t1 = now_ns();
+		mount_root();
+		net_up("lo", "127.0.0.1", "255.0.0.0");
+		if (ipaddr[0]) net_up("eth0", ipaddr, netmask);
+		u64 t2 = now_ns();
+		kprintf("jkern: lkl up in %lu ms, root mounted, net %s (+%lu ms)\n", (t1 - t0) / 1000000, ipaddr[0] ? ipaddr : "none", (t2 - t1) / 1000000);
+	}
 	if (!argc) { kprintf("jkern: nothing to run\n"); jk_shutdown(0); }
 	{ extern void mm_guard_null(void); mm_guard_null(); }
 	exec_start(argc, argv, envc, envp);

@@ -1,6 +1,7 @@
 /* physical frames, kernel heap, and the (single) user address space */
 #include "kernel.h"
 #include "lklnr.h"
+#include "fs.h"
 
 extern char kernel_end[];
 u64 kernel_end_pa;
@@ -183,7 +184,7 @@ void mm_guard_null(void)
 
 /* A file mapping holds its own LKL file descriptor (dup of the caller's), shared by the VMAs
    that map it. Pages are read on first touch (fault-around), not at mmap time. */
-struct mfile { int fd; int refs; };
+struct mfile { int fd; int refs; struct file *file; };
 struct vma { u64 start, end; u32 prot, flags; struct mfile *file; u64 off; struct vma *next; };
 static struct vma *vmas;
 static u64 resident;
@@ -199,7 +200,8 @@ static int close_q[256], nclose;
 static void mfile_put(struct mfile *m)
 {
 	if (!m || --m->refs > 0) return;
-	if (nclose < 256) close_q[nclose++] = m->fd;
+	if (nolkl) fs_fput(m->file);
+	else if (nclose < 256) close_q[nclose++] = m->fd;
 	kfree(m);
 }
 static void mm_flush(void)
@@ -341,10 +343,13 @@ long sys_mmap(u64 addr, u64 len, u64 prot, u64 flags, s64 fd, u64 off)
 	mm_flush();
 	if (!anon) {
 		/* private (copy-on-first-touch) file mapping: keep our own descriptor, read on fault */
-		long nfd = lkl_sys(LNR_dup, fd, 0, 0, 0, 0, 0);
+		struct file *nf = NULL;
+		long nfd = -9;
+		if (nolkl) { nf = fs_fget(fd); if (!nf) return -9; nfd = 0; }
+		else nfd = lkl_sys(LNR_dup, fd, 0, 0, 0, 0, 0);
 		if (nfd < 0) return nfd;
 		mf = kmalloc(sizeof *mf);
-		mf->fd = (int)nfd; mf->refs = 1; /* this reference is dropped below */
+		mf->fd = (int)nfd; mf->file = nf; mf->refs = 1; /* this reference is dropped below */
 	}
 	u64 f = irq_save();
 	u64 at;
@@ -383,7 +388,8 @@ static int file_fault(struct vma *v, u64 va)
 	u64 foff = v->off + (ws - v->start);
 	mf->refs++;
 	u8 *buf = kmalloc(we - ws);
-	long r = lkl_sys(LNR_pread64, mf->fd, (long)buf, we - ws, foff, 0, 0); /* sleeps with IRQs on */
+	long r = nolkl ? fs_file_pread(mf->file, buf, we - ws, foff) /* sleeps for the disk */
+		       : lkl_sys(LNR_pread64, mf->fd, (long)buf, we - ws, foff, 0, 0); /* sleeps with IRQs on */
 	if (r < 0) r = 0;
 	stat_file_faults++;
 	/* the address space may have changed while we slept: map only what still maps this file */

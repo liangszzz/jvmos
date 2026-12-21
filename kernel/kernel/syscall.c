@@ -2,6 +2,7 @@
  * served here, file/socket calls are forwarded to LKL (asm-generic numbers). */
 #include "kernel.h"
 #include "lklnr.h"
+#include "fs.h"
 
 #define E(x) (-(long)(x))
 #define ENOENT 2
@@ -236,6 +237,16 @@ void syscall_dispatch(struct regs *r)
 	stat_syscalls++; if (nr < 512) sc_hist[nr]++;
 	if (nr == 228 && t->tid < 1024) clk_tid[t->tid]++;
 	if (nr < 512) nr_counts[nr]++;
+	if (nolkl) { /* native file layer (jk.nolkl=1): LKL is not running */
+		switch (nr) {
+		case 0: case 1: case 17: case 18: vm_prefault(a1, a2); break;
+		case 19: case 20: case 295: case 296: prefault_iov(a1, a2); break;
+		}
+		prefault_arg(a0); prefault_arg(a1); prefault_arg(a2); prefault_arg(a3); prefault_arg(a4);
+		bool handled;
+		ret = fs_syscall(nr, a0, a1, a2, a3, a4, a5, &handled);
+		if (handled) goto out;
+	}
 	switch (nr) {
 	/* ---------------- files and sockets: LKL ---------------- */
 	SYS(0) /* read */ vm_prefault(a1, a2); ret = a0 == 0 ? 0 : (a0 < 1024 && fdkind[a0]) ? dev_read(fdkind[a0], (void *)a1, a2) : L3(read, a0, a1, a2); break;
@@ -481,6 +492,7 @@ void syscall_dispatch(struct regs *r)
 		ret = E(ENOSYS);
 		if (verbose || trace_syscalls) kprintf("jkern: unimplemented syscall %lu (tid %d, rip %lx)\n", nr, t->tid, r->rcx);
 	}
+out:
 	if (trace_syscalls) kprintf("[%d] sys %lu(%lx, %lx, %lx) = %ld\n", t->tid, nr, a0, a1, a2, ret);
 	r->rax = ret;
 	if (t->sigpending & ~t->sigmask) deliver_pending_signals(r);

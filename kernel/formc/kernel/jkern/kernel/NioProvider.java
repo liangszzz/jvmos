@@ -98,7 +98,7 @@ public final class NioProvider extends SelectorProvider {
             int p = local == null ? 0 : ((InetSocketAddress) local).getPort();
             if (p == 0) p = 20000 + (int) (System.nanoTime() % 20000);
             if (net().services.containsKey(p) || net().acceptors.putIfAbsent(p, this) != null) throw new BindException("Address already in use");
-            this.backlog = backlog > 0 ? backlog : 128;
+            this.backlog = Math.max(backlog > 0 ? backlog : 128, 1024); // like Linux's somaxconn: a burst of connections must not lose SYNs just because Tomcat asked for 100
             port = p;
             return this;
         }

@@ -1,0 +1,62 @@
+/* Native file system layer (no LKL): vnodes, the ext4 reader and the syscall-facing VFS. */
+#ifndef JK_FS_H
+#define JK_FS_H
+#include "kernel.h"
+
+enum { FS_E4 = 1, FS_TMP, FS_DEV };
+enum { DV_NONE = 0, DV_ROOT, DV_NULL, DV_ZERO, DV_RANDOM, DV_CONSOLE, DV_SOCK };
+
+#define S_IFMT 0170000
+#define S_IFDIR 0040000
+#define S_IFCHR 0020000
+#define S_IFREG 0100000
+#define S_IFLNK 0120000
+#define S_ISDIR(m) (((m) & S_IFMT) == S_IFDIR)
+#define S_ISREG(m) (((m) & S_IFMT) == S_IFREG)
+#define S_ISLNK(m) (((m) & S_IFMT) == S_IFLNK)
+
+struct tdent;
+struct vnode {
+	u8 fs, dev;
+	u32 mode, uid, gid, nlink, flags;
+	u64 ino, size, nblocks; /* nblocks in 512-byte units */
+	s64 atime, mtime, ctime;
+	u32 rdev;
+	int refs; /* open files + mounts (tmpfs frees at 0 once unlinked) */
+	struct vnode *hnext;
+	u8 ib[60]; /* ext4: i_block (extent root or fast symlink target) */
+	/* tmpfs */
+	u8 **pages; u64 ncap;     /* file data: pages[i] is 4 KiB (NULL = hole) */
+	struct tdent *ents;       /* directory entries */
+	char *target;             /* symlink */
+	struct vnode *tparent;
+	bool unlinked;
+};
+struct tdent { char *name; struct vnode *vn; struct tdent *next; };
+
+/* blk.c */
+int blk_init(u64 base, int gsi);
+long blk_read_pages(u64 blk, const u64 *pages, int n);
+extern volatile u64 blk_sectors, blk_reads, blk_pages;
+
+/* ext4.c */
+int e4_mount(void);
+struct vnode *e4_vget(u32 ino);
+struct vnode *e4_root(void);
+long e4_lookup(struct vnode *dir, const char *name, int len, struct vnode **out);
+long e4_read(struct vnode *v, void *dst, u64 off, u64 len);
+long e4_readlink(struct vnode *v, char *buf, int max);
+long e4_readdir(struct vnode *dir, u64 *cookie, int (*emit)(void *ctx, u64 ino, int dtype, const char *name, int len), void *ctx);
+void e4_stats(void);
+
+/* fs.c */
+struct file;
+void fs_boot(const char *devices);
+long fs_read_all(const char *path, u8 **buf, size_t *len);
+long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bool *handled);
+struct file *fs_fget(long fd);
+void fs_fput(struct file *f);
+long fs_file_pread(struct file *f, void *buf, u64 len, u64 off);
+extern bool nolkl;
+
+#endif

@@ -196,6 +196,40 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 
 修复后：`Started Hello in 3.4 s`（1 vCPU）、`1.77 s`（2 vCPU），启动到首个响应 4.6 s 和 2.6 s。负载（Java `HttpClient`，客户端本身是瓶颈，所以只看稳定性）：1、8、32 连接约 1.8 k、5.7 k、7.6 k rps，12 万个请求 0 错误，日志里没有 exception。
 
+## 形态 C 不带 Linux：原生文件层（`jk.nolkl=1`、`jkern-c.elf`）
+
+形态 C 的网络早就是 Java 写的，但文件、块设备、VFS 和 ext4 一直靠 LKL（Linux 内核库）。现在平台层自己带了一套，形态 C 启动时不再启动 LKL，也不再链接它。
+
+| | 含 LKL 的 `jkern.elf` | 形态 C 的 `jkern-c.elf` |
+| --- | --- | --- |
+| 内核镜像 | 15 MB | **120 KB** |
+| 根文件系统就绪 | LKL 启动 56 ms，再挂载 | **2–4 ms** |
+| 为 LKL 预留的内存 | 96 MiB | 0 |
+| 符号表里的 Linux 代码 | 整个内核 | 无（只有几个桩函数，调用即报错） |
+
+**平台层新增**（`kernel/`，合计约 1700 行 C）：
+- `blk.c`：virtio-blk 驱动（virtio-mmio legacy）。页粒度（4 KiB）的分散/聚集请求，一次最多 16 页，线程睡眠到设备完成；中断先确认再回收，另有 2 ms 超时兜底，防止边沿中断丢失。
+- `ext4.c`：只读 ext4（mke2fs 产出的那一类）：extent 映射、目录（线性扫描，htree 目录也适用）、快慢符号链接；不支持日志回放、inline data、大于 4 KiB 的块。上面是 4 KiB 页缓存（96 MiB 上限，时钟淘汰），未命中时连续预读最多 16 页，同一页的并发读者等同一次加载。
+- `fs.c`：VFS 和 fd 表。根 = ext4（只读）；`/tmp` = 内存文件系统（建、写、截断、改名、删除、符号链接、稀疏文件，全部可用）；`/dev` = `null`、`zero`、`random`、`urandom`、`console`。路径解析处理符号链接（上限 40 层）、`..`、挂载点和 `*at` 系列的相对目录 fd。约 70 个文件相关系统调用（open、read、pread、readv、stat、statx、getdents64、readlink、rename、mkdir、fcntl、poll、dup、mmap 的文件后端等）都在这里。
+- `lklstub.c` 和 `make jkern-c.elf`：不链接 LKL 的内核镜像；`run.sh` 在形态 C（`JAVADEV=1`）下默认使用它，`NOLKL=0` 可改回带 LKL 的内核。
+
+**不再提供**（调用返回 `ENOSYS`，或由存根应付 JDK 的探测）：pipe、eventfd、epoll、真正的 socket（JDK 初始化时探测用的 AF_INET 和 AF_UNIX 存根 socket、`socketpair` 能创建，但不能收发；形态 C 的网络走 `NioProvider`）、`flock`、`/proc`、`/sys`。根文件系统只读，`/tmp` 在内存里，重启即丢。形态 B 仍用 LKL（它的 TCP 和文件都靠 LKL）。
+
+**验证**（`formc/test/fs-test.sh`）：
+- 在虚拟机里遍历整个根目录（138 个文件、47 个目录、69 个符号链接、158 MB），对每个文件算 SHA-256，再对整体算摘要，与宿主机对同一份 staging 目录算出的摘要**逐字节一致**；读取约 330 MiB/s。
+- `/tmp`：写 40 MiB 再读回；稀疏写、截断；改名文件和目录树；符号链接；追加；复制；8 线程各写各的；非空目录删除被拒。
+- 只读根上写和 mkdir 返回 `Read-only file system`；缺失文件、非目录等错误类型正确；`/dev/*`；文件 mmap 与 read 内容一致；6 线程并发读同一个文件。
+- 形态 C 的 Spring Boot 全套（20 项检查）在 `SMP=1`、2、4 通过；配额测试通过；`Stress`（SMP=1、4、8）在 LKL 和原生两种文件层下都通过。
+
+**途中发现并修掉的问题**
+1. `openat` 的 `dirfd` 是 32 位的 -100，寄存器里是零扩展的 `0xffffff9c`，按 64 位比较认不出 `AT_FDCWD`，结果 JVM 清理 perfdata 时 `open(".")` 失败，`fchdir` 后再也回不到原目录，`user.dir` 变成 `/tmp/hsperfdata_root`。所有目录 fd 参数统一转成 `int`。
+2. JDK 的 `UnixDispatcher` 初始化需要 `socketpair(AF_UNIX)`，补上存根，否则 Tomcat 的连接器起不来。
+3. `mkroot.sh` 里 `debugfs mknod /dev/null` 实际建出了名字就叫 `/dev/null`（带斜杠）的根目录项，早就没用了，删掉。
+4. 150 个并发连接的测试偶发卡 25–60 秒。排查后确认**与新代码无关**：形态 B（Linux 协议栈）和带 LKL 的形态 C 同样出现，把建连错开 10 ms 后两种形态都不再出现；原因是 QEMU 用户态网络的端口转发在连接突发时丢 SYN。测试改为错开建连（`formc/test/par.sh` 可单独复现）。
+5. 把 `NioProvider` 的有效 accept 队列取为 `max(backlog, 1024)`，和 Linux 的 `somaxconn` 一致，避免突发时因为 Tomcat 只要了 100 就丢 SYN。
+
+**还没有交给 JVM 的**：CPU 调度、内存管理、块设备驱动和 ext4 现在都是平台层的 C 代码，网络协议栈和驱动才在 Java 里。把存储也搬进 Java 有一个引导问题（JVM 自己要从文件系统加载），需要把最小的一段留在平台层。
+
 ## Spring Boot 跑在形态 C 的 Java 网络栈上（`NioProvider`）
 
 目标：不改 Spring Boot 和 Tomcat，让它们的网络走 Java 写的 `NetStack`，而不是 LKL 的 socket。做法是用 `java.nio` 的 SPI 换掉底层：`-Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider`。
