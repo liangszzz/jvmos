@@ -187,6 +187,14 @@ void kmain(void *start_info)
 		extern u64 idle_poll_ns; extern int idle_poll_set;
 		if (smp_ncpu > 1 && !idle_poll_set) idle_poll_ns = 2000000;
 	}
+	{ /* ACPI, when the boot path gives us its root pointer: CPUs and PCI configuration space */
+		extern void acpi_init(const u8 *);
+		extern int acpi_ncpu;
+		extern u64 acpi_ecam, pci_ecam;
+		acpi_init((const u8 *)((u64 *)start_info)[4]);
+		if (acpi_ecam) pci_ecam = acpi_ecam;
+		if (smp_ncpu <= 0) smp_ncpu = acpi_ncpu > 0 ? MIN(acpi_ncpu, MAX_CPUS) : 1; /* jk.ncpu=0: all */
+	}
 	smp_boot();
 	kprintf("jkern: form B platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);
 	u64 t0 = now_ns();

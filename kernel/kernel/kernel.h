@@ -147,6 +147,7 @@ void tlb_shootdown(void); /* all CPUs flush their TLBs; returns once they have *
 
 /* ---------- mm.c ---------- */
 void pmm_init(void *start_info);
+u64 mmio_map(u64 pa, u64 size);
 u64 pmm_alloc(void); /* one zeroed? no: raw page, physical == virtual */
 u64 pmm_alloc_zero(void);
 u64 pmm_alloc_contig(size_t pages);

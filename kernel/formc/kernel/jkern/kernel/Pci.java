@@ -21,7 +21,7 @@ final class Pci {
         public String toString() { return String.format("%02x:%02x.%d %04x:%04x class %06x", bus, dev, fn, vendor, device, cls); }
     }
 
-    private static final long ECAM = parse(System.getProperty("jkern.pci.ecam", "0xe0000000"));
+    private static final long ECAM = System.getProperty("jkern.pci.ecam") != null ? parse(System.getProperty("jkern.pci.ecam")) : Sys.ecam();
     private static long mmioNext, mmioEnd;
     private static MemorySegment ecam;
 
@@ -32,7 +32,7 @@ final class Pci {
             String[] w = System.getProperty("jkern.pci.mmio", "0xc0000000:0xe0000000").split(":");
             mmioNext = parse(w[0]); mmioEnd = parse(w[1]);
             int buses = Integer.getInteger("jkern.pci.buses", 1);
-            ecam = Sys.mmio(ECAM, (long) buses << 20);
+            ecam = Sys.mmio(Sys.mmioMap(ECAM, (long) buses << 20), (long) buses << 20);
         }
         return ecam;
     }
@@ -89,7 +89,7 @@ final class Pci {
             }
             wr(x, off, (int) cur | (old & 0xf));
             if (is64) wr(x, off + 4, (int) (cur >>> 32));
-            x.bar[i] = cur; x.barSize[i] = size;
+            x.bar[i] = Sys.mmioMap(cur, size); x.barSize[i] = size;
             if (is64) i++;
         }
         wr(x, 4, (cmd | 6 | (1 << 10)) & 0xffff); // memory space, bus master, INTx off (MSI-X is used)

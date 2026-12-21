@@ -230,6 +230,28 @@ static u64 *pt_walk(u64 va, bool create)
 	return &t[(va >> 12) & 511];
 }
 
+/* Device registers: physical address -> an uncached mapping above the user half (which ends at USER_END), so that they may
+   sit anywhere in the physical address space (64-bit PCI BARs) and are never accessed through the cached identity map. */
+#define MMIO_VBASE 0x00007f8000000000UL
+u64 mmio_map(u64 pa, u64 size)
+{
+	static u64 next = MMIO_VBASE;
+	u64 f = irq_save();
+	u64 first = ALIGN_DOWN(pa, 1UL << 21), end = ALIGN_UP(pa + size, 1UL << 21), va = next;
+	next += end - first;
+	for (u64 p = first, v = va; p < end; p += 1UL << 21, v += 1UL << 21) {
+		u64 *t = (u64 *)(read_cr3() & PTE_ADDR);
+		for (int shift = 39; shift >= 30; shift -= 9) {
+			int i = (v >> shift) & 511;
+			if (!(t[i] & PTE_P)) t[i] = pmm_alloc_zero() | PTE_P | PTE_RW;
+			t = (u64 *)(t[i] & PTE_ADDR);
+		}
+		t[(v >> 21) & 511] = p | PTE_P | PTE_RW | PTE_PS | 0x18; /* PCD | PWT */
+	}
+	irq_restore(f);
+	return va + (pa - first);
+}
+
 static u64 prot_flags(u32 prot) { return (prot & PROT_WRITE) ? (PTE_P | PTE_RW) : PTE_P; }
 
 /* free frames and clear PTEs in [s,e) */

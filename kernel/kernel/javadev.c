@@ -7,6 +7,8 @@
  *   1003 jk_stats(u64 out[8])             -> platform counters
  *   1004 jk_cpu_cap(tid, quota_us, period_us) -> CPU bandwidth cap for a thread
  *   1006 jk_kick(index)                   -> wake the sleeper of jk_irq_wait
+ *   1012 jk_ecam()                        -> physical address of PCI configuration space (bus 0)
+ *   1013 jk_mmio_map(pa, size)            -> where those device registers can be accessed
  *   1011 jk_root_disk()                   -> bus<<8|dev<<3|fn of the NVMe controller the kernel uses, or -1
  *   1010 jk_msi_alloc(u64 out[3])         -> out = { index, MSI address, MSI data }: an interrupt vector for a PCI device
  *   1005 jk_thread_stat(tid, u64 out[4])  -> cpu ns, throttle count, used in period, state
@@ -53,6 +55,13 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 	switch (nr) {
 	case 1010:
 		return msi_alloc((u64 *)a0);
+	case 1012: {
+		extern u64 pci_ecam;
+		return pci_ecam;
+	}
+	case 1013:
+		if ((u64)a0 < 0x80000000UL || !a1 || (u64)a1 > (64UL << 20)) return -22; /* device space only, never RAM */
+		return mmio_map(a0, a1);
 	case 1011: {
 		extern int nvme_root_bdf(void);
 		return nvme_root_bdf();

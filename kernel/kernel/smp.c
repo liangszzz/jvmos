@@ -142,16 +142,19 @@ void smp_boot(void)
 	if (smp_ncpu > MAX_CPUS) smp_ncpu = MAX_CPUS;
 	for (int i = 1; i < smp_ncpu; i++) {
 		struct percpu *c = &percpus[i];
-		c->self = c; c->id = i; c->apic_id = i; c->programmed = ~0UL;
+		extern u32 acpi_apic_ids[];
+		extern int acpi_ncpu;
+		u32 apic = i < acpi_ncpu ? acpi_apic_ids[i] : (u32)i; /* without ACPI: ids 0..n-1 (QEMU) */
+		c->self = c; c->id = i; c->apic_id = apic; c->programmed = ~0UL;
 		struct thread *idle = sched_make_idle(i);
 		tss_install(i);
 		memcpy((void *)AP_PHYS, ap_tramp_start, ap_tramp_end - ap_tramp_start);
 		*(volatile u64 *)(AP_PHYS + 0xfe0) = idle->kstack_top;
 		*(volatile u32 *)(AP_PHYS + 0xfe8) = i;
-		wrmsr(0x830, ((u64)i << 32) | 0x4500);                   /* INIT, level assert */
+		wrmsr(0x830, ((u64)apic << 32) | 0x4500);                   /* INIT, level assert */
 		udelay_ns(10000000);
 		for (int k = 0; k < 2; k++) {
-			wrmsr(0x830, ((u64)i << 32) | 0x4600 | (AP_PHYS >> 12)); /* SIPI */
+			wrmsr(0x830, ((u64)apic << 32) | 0x4600 | (AP_PHYS >> 12)); /* SIPI */
 			udelay_ns(1000000);
 		}
 		u64 t = now_ns();

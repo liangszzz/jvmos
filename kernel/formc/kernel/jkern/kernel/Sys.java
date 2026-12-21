@@ -61,6 +61,15 @@ final class Sys {
     /** bus<<8|dev<<3|fn of the NVMe controller the platform layer reads the root file system from, or -1. */
     static long rootDisk() { return syscall(1011, 0, 0, 0); }
 
+    /** Physical address of PCI configuration space, as the platform found it (ACPI MCFG). */
+    static long ecam() { return syscall(1012, 0, 0, 0); }
+    /** Where the device registers at physical address {@code pa} can be accessed (uncached). */
+    static long mmioMap(long pa, long size) {
+        long v = syscall(1013, pa, size, 0);
+        if (v < 0x1_0000_0000L) throw new IllegalStateException("cannot map device registers at " + Long.toHexString(pa) + ": " + v);
+        return v;
+    }
+
     /** Interrupt count of device i; blocks up to timeoutNs while it is still {@code seen}. */
     static long irqWait(int i, long seen, long timeoutNs) {
         return syscall(1002, i, seen, timeoutNs);

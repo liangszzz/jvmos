@@ -5,12 +5,13 @@
 #include "kernel.h"
 #include "pci.h"
 
-u64 pci_ecam = 0xe0000000UL;                        /* jk.pci.ecam= (QEMU microvm with PCIe); real hardware: ACPI MCFG */
+u64 pci_ecam = 0xe0000000UL;                        /* physical; ACPI MCFG replaces the QEMU microvm value */
+static u64 ecam_va;
 static u64 mmio_next = 0xc0000000UL, mmio_end = 0xe0000000UL;
 static struct pcidev devs[32];
 static int nr_devs, scanned;
 
-static inline volatile u32 *cfg(int bus, int dev, int fn, int off) { return (volatile u32 *)(pci_ecam + ((u64)bus << 20) + (dev << 15) + (fn << 12) + off); }
+static inline volatile u32 *cfg(int bus, int dev, int fn, int off) { return (volatile u32 *)(ecam_va + ((u64)bus << 20) + (dev << 15) + (fn << 12) + off); }
 u32 pci_read(struct pcidev *d, int off) { return *cfg(d->bus, d->dev, d->fn, off); }
 void pci_write(struct pcidev *d, int off, u32 v) { *cfg(d->bus, d->dev, d->fn, off) = v; }
 
@@ -37,7 +38,7 @@ static void assign_bars(struct pcidev *d)
 		}
 		pci_write(d, off, (u32)cur | (old & 0xf));
 		if (is64) pci_write(d, off + 4, (u32)(cur >> 32));
-		d->bar[i] = cur;
+		d->bar[i] = mmio_map(cur, size);
 		i += is64;
 	}
 	pci_write(d, 4, cmd | 6); /* memory space, bus master */
@@ -46,6 +47,7 @@ static void assign_bars(struct pcidev *d)
 static void scan(void)
 {
 	scanned = 1;
+	ecam_va = mmio_map(pci_ecam, 1UL << 20); /* bus 0 */
 	for (int dev = 0; dev < 32 && nr_devs < 32; dev++) {
 		u32 id = *cfg(0, dev, 0, 0);
 		if ((id & 0xffff) == 0xffff || !id) continue;
