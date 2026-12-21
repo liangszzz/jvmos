@@ -99,5 +99,65 @@ public class Hello {
         return "wedge ended " + (x > 0) + "\n";
     }
 
+    // ---- name resolution and UDP (jkern DnsProvider, NioProvider datagram channels)
+    @GetMapping("/resolve")
+    public String resolve(@RequestParam String name) {
+        long t = System.nanoTime();
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (java.net.InetAddress a : java.net.InetAddress.getAllByName(name)) sb.append(a.getHostAddress()).append(" ");
+            return sb.toString().trim() + " (" + (System.nanoTime() - t) / 1_000_000 + " ms)\n";
+        } catch (java.net.UnknownHostException e) { return "UNKNOWN " + e.getMessage() + " (" + (System.nanoTime() - t) / 1_000_000 + " ms)\n"; }
+    }
+
+    /** Send {@code size} bytes (pattern) as one datagram to host:port and report what comes back: length and first/last byte. */
+    @GetMapping("/udp")
+    public String udp(@RequestParam String host, @RequestParam int port, @RequestParam(defaultValue = "16") int size, @RequestParam(defaultValue = "false") boolean connect) {
+        try (java.nio.channels.DatagramChannel ch = java.nio.channels.DatagramChannel.open()) {
+            java.net.InetSocketAddress to = new java.net.InetSocketAddress(java.net.InetAddress.getByName(host), port);
+            java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(size);
+            for (int i = 0; i < size; i++) out.put((byte) (i * 7 + 3));
+            out.flip();
+            if (connect) { ch.connect(to); ch.write(out); } else ch.send(out, to);
+            ch.configureBlocking(false);
+            java.nio.channels.Selector sel = java.nio.channels.Selector.open();
+            ch.register(sel, java.nio.channels.SelectionKey.OP_READ);
+            if (sel.select(3000) == 0) { sel.close(); return "TIMEOUT\n"; }
+            sel.close();
+            java.nio.ByteBuffer in = java.nio.ByteBuffer.allocate(4096);
+            java.net.SocketAddress from = connect ? to : ch.receive(in);
+            if (connect) ch.read(in);
+            in.flip();
+            boolean same = in.remaining() == size;
+            for (int i = 0; same && i < size; i++) same = in.get(i) == (byte) (i * 7 + 3);
+            return "got " + in.remaining() + " from " + from + " identical=" + same + "\n";
+        } catch (Exception e) { return "ERROR " + e + "\n"; }
+    }
+
+    /** Bind a UDP port and wait for one datagram; report its text and sender. */
+    @GetMapping("/udp/listen")
+    public String udpListen(@RequestParam int port, @RequestParam(defaultValue = "5000") int waitMs) {
+        try (java.nio.channels.DatagramChannel ch = java.nio.channels.DatagramChannel.open()) {
+            ch.bind(new java.net.InetSocketAddress(port));
+            ch.configureBlocking(false);
+            java.nio.channels.Selector sel = java.nio.channels.Selector.open();
+            ch.register(sel, java.nio.channels.SelectionKey.OP_READ);
+            long end = System.currentTimeMillis() + waitMs;
+            java.nio.ByteBuffer in = java.nio.ByteBuffer.allocate(2048);
+            for (;;) {
+                long rem = end - System.currentTimeMillis();
+                if (rem <= 0 || sel.select(rem) == 0) { sel.close(); return "TIMEOUT\n"; }
+                java.net.SocketAddress from = ch.receive(in);
+                if (from == null) continue;
+                in.flip();
+                String text = java.nio.charset.StandardCharsets.UTF_8.decode(in).toString();
+                // answer to the sender so the test can see the reply path of a bound port
+                ch.send(java.nio.ByteBuffer.wrap(("re:" + text).getBytes()), from);
+                sel.close();
+                return "got [" + text + "]\n";
+            }
+        } catch (Exception e) { return "ERROR " + e + "\n"; }
+    }
+
     public static void main(String[] args) { SpringApplication.run(Hello.class, args); }
 }

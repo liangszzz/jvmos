@@ -164,6 +164,7 @@ final class NetStack {
         if (len < 42 || u16(rxf, 14) != 1 || u16(rxf, 16) != 0x0800) return;
         int op = u16(rxf, 20), sip = i32(rxf, 28), tip = i32(rxf, 38);
         if (op == 2 || (op == 1 && tip == ip)) arpCache.put(sip, java.util.Arrays.copyOfRange(rxf, 22, 28)); // learn
+        flushArpWait();
         if (op == 2) { resolvePending(); return; }
         if (op != 1 || tip != ip) return;
         byte[] f = txf;
@@ -258,6 +259,7 @@ final class NetStack {
         int proto = rxf[23] & 0xff;
         if (proto == 1) icmp(ihl, tot);
         else if (proto == 6) tcp(ihl, tot);
+        else if (proto == 17) udp(ihl, tot);
     }
 
     private void icmp(int ihl, int tot) {
@@ -700,10 +702,103 @@ final class NetStack {
         link.send(f, 54);
     }
 
+
+    // ---------------------------------------------------------------- UDP
+    /** A bound UDP port. {@link #datagram} runs on the packet loop and must copy what it keeps. */
+    interface Datagrams { void datagram(int srcIp, int srcPort, byte[] d, int off, int len); }
+
+    static final int MAX_UDP_PORTS = 512, MAX_UDP_PAYLOAD = 1472, ARP_WAIT_MAX = 8;
+    private final Map<Integer, Datagrams> udpPorts = new HashMap<>();
+    private final Map<Integer, java.util.ArrayDeque<byte[]>> arpWait = new HashMap<>(); // next hop -> frames waiting for its MAC
+    private int udpNext = 49152 + (int) (System.nanoTime() & 0x3fff);
+    long udpIn, udpOut, udpNoPort, udpDropped;
+
+    /** Bind {@code port} (0: an ephemeral one) to {@code r}; returns the port, or -1 if it is taken or the table is full. */
+    int udpBind(int port, Datagrams r) {
+        if (udpPorts.size() >= MAX_UDP_PORTS) return -1;
+        if (port == 0) {
+            for (int tries = 0; tries < 20000; tries++) {
+                udpNext = udpNext >= 65535 ? 49152 : udpNext + 1;
+                if (!udpPorts.containsKey(udpNext)) { port = udpNext; break; }
+            }
+            if (port == 0) return -1;
+        } else if (udpPorts.containsKey(port)) return -1;
+        udpPorts.put(port, r);
+        return port;
+    }
+
+    void udpUnbind(int port) { udpPorts.remove(port); }
+
+    /** Can a datagram to {@code dst} be sent at all (is there a next hop)? */
+    boolean hasRoute(int dst) { return nextHop(dst) != 0; }
+
+    /** Send one datagram. 0: sent or queued for ARP; -1: no route; -2: too big. */
+    int udpSend(int sport, int dst, int dport, byte[] d, int off, int len) {
+        if (len > MAX_UDP_PAYLOAD) return -2;
+        int hop = nextHop(dst);
+        if (hop == 0) return -1;
+        int ulen = 8 + len, tot = 20 + ulen;
+        byte[] f = new byte[14 + tot];
+        System.arraycopy(mac, 0, f, 6, 6); p16(f, 12, 0x0800);
+        ipHeader(f, tot, dst, 17);
+        int t = 34;
+        p16(f, t, sport); p16(f, t + 2, dport); p16(f, t + 4, ulen); p16(f, t + 6, 0);
+        System.arraycopy(d, off, f, t + 8, len);
+        long sum = (ip >>> 16) + (ip & 0xffff) + (dst >>> 16) + (dst & 0xffff) + 17 + ulen;
+        int ck = checksum(f, t, ulen, sum);
+        p16(f, t + 6, ck == 0 ? 0xffff : ck);
+        byte[] m = arpCache.get(hop);
+        udpOut++;
+        if (m != null) { System.arraycopy(m, 0, f, 0, 6); link.send(f, f.length); return 0; }
+        java.util.ArrayDeque<byte[]> q = arpWait.computeIfAbsent(hop, k -> new java.util.ArrayDeque<>());
+        if (q.size() >= ARP_WAIT_MAX) { q.poll(); udpDropped++; }
+        q.add(f);
+        arpRequest(hop);
+        return 0;
+    }
+
+    /** An ARP reply arrived: send the datagrams that were waiting for it. */
+    private void flushArpWait() {
+        if (arpWait.isEmpty()) return;
+        for (var it = arpWait.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            byte[] m = arpCache.get(e.getKey());
+            if (m == null) continue;
+            for (byte[] f : e.getValue()) { System.arraycopy(m, 0, f, 0, 6); link.send(f, f.length); }
+            it.remove();
+        }
+    }
+
+    private void udp(int ihl, int tot) {
+        int t = 14 + ihl, n = tot - ihl;
+        if (n < 8) return;
+        int src = i32(rxf, 26), sport = u16(rxf, t), dport = u16(rxf, t + 2), ulen = u16(rxf, t + 4), ck = u16(rxf, t + 6);
+        if (ulen < 8 || ulen > n) return;
+        if (ck != 0 && checksum(rxf, t, ulen, (src >>> 16) + (src & 0xffff) + (ip >>> 16) + (ip & 0xffff) + 17 + ulen) != 0) { badChecksum++; return; }
+        Datagrams r = udpPorts.get(dport);
+        if (r == null) { udpNoPort++; portUnreachable(ihl); return; }
+        udpIn++;
+        r.datagram(src, sport, rxf, t + 8, ulen - 8);
+    }
+
+    /** ICMP destination unreachable / port unreachable for the datagram in rxf. */
+    private void portUnreachable(int ihl) {
+        int quote = ihl + 8;
+        byte[] f = txf;
+        System.arraycopy(rxf, 6, f, 0, 6); System.arraycopy(mac, 0, f, 6, 6); p16(f, 12, 0x0800);
+        int dst = i32(rxf, 26), tot = 20 + 8 + quote;
+        ipHeader(f, tot, dst, 1);
+        f[34] = 3; f[35] = 3; p16(f, 36, 0); p32(f, 38, 0);
+        System.arraycopy(rxf, 14, f, 42, quote);
+        p16(f, 36, checksum(f, 34, 8 + quote, 0));
+        link.send(f, 14 + tot);
+    }
+
     private int ipId;
-    private void ipHeader(byte[] f, int totLen, int dst) {
+    private void ipHeader(byte[] f, int totLen, int dst) { ipHeader(f, totLen, dst, 6); }
+    private void ipHeader(byte[] f, int totLen, int dst, int proto) {
         f[14] = 0x45; f[15] = 0; p16(f, 16, totLen); p16(f, 18, ipId++); p16(f, 20, 0x4000);
-        f[22] = 64; f[23] = 6; p16(f, 24, 0); p32(f, 26, ip); p32(f, 30, dst);
+        f[22] = 64; f[23] = (byte) proto; p16(f, 24, 0); p32(f, 26, ip); p32(f, 30, dst);
         p16(f, 24, checksum(f, 14, 20, 0));
     }
 

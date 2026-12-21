@@ -31,7 +31,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *     waiting selects and blocking calls.</li>
  * </ul>
  * Supported: server sockets (blocking and non-blocking accept), stream sockets accepted from them,
- * selectors (OP_ACCEPT/OP_READ/OP_WRITE). Not supported: outgoing connects, datagrams, pipes.
+ * selectors (OP_ACCEPT/OP_READ/OP_WRITE), outgoing connections, datagram channels (UDP, {@link Dgram}).
+ * Not supported: pipes, multicast, {@code java.net.Socket}/{@code DatagramSocket} (they bypass the provider).
  */
 public final class NioProvider extends SelectorProvider {
     static final int RX_CAP = 128 * 1024, OUT_CAP = 256 * 1024;
@@ -105,8 +106,11 @@ public final class NioProvider extends SelectorProvider {
 
     public NioProvider() { }
 
-    public java.nio.channels.DatagramChannel openDatagramChannel() throws IOException { throw new UnsupportedOperationException("datagrams"); }
-    public java.nio.channels.DatagramChannel openDatagramChannel(ProtocolFamily family) throws IOException { throw new UnsupportedOperationException("datagrams"); }
+    public java.nio.channels.DatagramChannel openDatagramChannel() throws IOException { return new Dgram(this); }
+    public java.nio.channels.DatagramChannel openDatagramChannel(ProtocolFamily family) throws IOException {
+        if (family != null && family != StandardProtocolFamily.INET) throw new UnsupportedOperationException("only IPv4");
+        return new Dgram(this);
+    }
     public Pipe openPipe() throws IOException { throw new UnsupportedOperationException("pipes"); }
     public AbstractSelector openSelector() throws IOException { return new Sel(this); }
     public ServerSocketChannel openServerSocketChannel() throws IOException { return new Srv(this); }
@@ -478,6 +482,216 @@ public final class NioProvider extends SelectorProvider {
             }
             return adapter;
         }
+    }
+
+
+    // ------------------------------------------------------------------ datagram channel (UDP)
+    static final int DG_QUEUE_BYTES = 128 * 1024, DG_QUEUE_MAX = 512, DG_INFLIGHT_MAX = 256;
+    // -Djkern.main.udp=N  UDP channels the main class may have open at once (default 64)
+    static final int MAX_UDP = Integer.getInteger("jkern.main.udp", 64);
+    static final java.util.concurrent.atomic.AtomicInteger UDP_LIVE = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile long udpDroppedFull;
+
+    /** Run {@code f} on the packet loop and wait for its result (an application thread must not touch the stack). */
+    static <T> T onLoop(java.util.function.Supplier<T> f) throws IOException {
+        Object[] box = new Object[2];
+        Kernel.post(() -> {
+            try { box[0] = f.get(); } catch (Throwable t) { box[1] = t; }
+            synchronized (box) { box[1] = box[1] == null ? Boolean.TRUE : box[1]; box.notifyAll(); }
+        });
+        synchronized (box) {
+            while (box[1] == null) {
+                try { box.wait(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new ClosedByInterruptException(); }
+            }
+        }
+        if (box[1] instanceof Throwable t) throw new IOException(t);
+        @SuppressWarnings("unchecked") T r = (T) box[0];
+        return r;
+    }
+
+    static final class Dgram extends java.nio.channels.DatagramChannel implements NetStack.Datagrams, Ready {
+        record Pkt(int ip, int port, byte[] data) { }
+        final NioProvider prov;
+        private final ArrayDeque<Pkt> q = new ArrayDeque<>();
+        private int qBytes;
+        private volatile int lport; // 0: not bound
+        private volatile InetSocketAddress remote; // set when connected
+        private final java.util.concurrent.atomic.AtomicInteger inflight = new java.util.concurrent.atomic.AtomicInteger();
+
+        Dgram(NioProvider p) throws IOException {
+            super(p); prov = p;
+            if (UDP_LIVE.incrementAndGet() > MAX_UDP) { UDP_LIVE.decrementAndGet(); throw new SocketException("Too many UDP channels (quota " + MAX_UDP + ")"); }
+        }
+
+        // ---- packet-loop side
+        public void datagram(int srcIp, int srcPort, byte[] d, int off, int len) {
+            InetSocketAddress rm = remote;
+            if (rm != null && (ipOf(rm) != srcIp || rm.getPort() != srcPort)) return; // connected: only the peer
+            synchronized (q) {
+                if (q.size() >= DG_QUEUE_MAX || qBytes + len > DG_QUEUE_BYTES) { udpDroppedFull++; return; }
+                q.add(new Pkt(srcIp, srcPort, java.util.Arrays.copyOfRange(d, off, off + len)));
+                qBytes += len;
+            }
+            signal();
+        }
+
+        static int ipOf(InetSocketAddress a) { byte[] b = a.getAddress().getAddress(); return ((b[0] & 255) << 24) | ((b[1] & 255) << 16) | ((b[2] & 255) << 8) | (b[3] & 255); }
+
+        private static InetSocketAddress checkAddr(SocketAddress to) {
+            if (!(to instanceof InetSocketAddress ia)) throw new UnsupportedAddressTypeException();
+            if (ia.isUnresolved()) throw new UnresolvedAddressException();
+            if (ia.getAddress().getAddress().length != 4) throw new UnsupportedAddressTypeException();
+            return ia;
+        }
+
+        private void allowed(InetSocketAddress ia) throws IOException {
+            String ips = ia.getAddress().getHostAddress();
+            if (!connectAllowed(ips, ia.getPort())) {
+                deniedConnects++;
+                Kernel.log("udp denied: " + ips + ":" + ia.getPort() + " is not granted to the application");
+                throw new SocketException("Permission denied: " + ips + ":" + ia.getPort() + " is not granted");
+            }
+        }
+
+        private synchronized void ensureBound() throws IOException {
+            if (lport == 0) bind(null);
+        }
+
+        // ---- application side
+        public synchronized java.nio.channels.DatagramChannel bind(SocketAddress local) throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            if (lport != 0) throw new AlreadyBoundException();
+            int want = 0;
+            if (local != null) {
+                if (!(local instanceof InetSocketAddress ia)) throw new UnsupportedAddressTypeException();
+                want = ia.getPort();
+            }
+            if (want != 0 && GRANT != null && !GRANT.contains(want)) {
+                deniedBinds++;
+                Kernel.log("bind denied: udp port " + want + " is not granted to the application (granted: " + GRANT + ")");
+                throw new BindException("Permission denied: port " + want + " is not granted");
+            }
+            final int w = want;
+            int got = onLoop(() -> net().udpBind(w, this));
+            if (got < 0) throw new BindException(w == 0 ? "No free UDP port" : "Address already in use");
+            lport = got;
+            return this;
+        }
+
+        /** Take the next datagram; null if none and the channel is non-blocking. */
+        private Pkt take() throws IOException {
+            ensureBound();
+            for (;;) {
+                if (!isOpen()) throw new ClosedChannelException();
+                long v = version();
+                Pkt p;
+                synchronized (q) { p = q.poll(); if (p != null) qBytes -= p.data.length; }
+                if (p != null) return p;
+                if (!isBlocking()) return null;
+                await(v, 0);
+                if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
+            }
+        }
+
+        public SocketAddress receive(ByteBuffer dst) throws IOException {
+            Pkt p = take();
+            if (p == null) return null;
+            dst.put(p.data, 0, Math.min(dst.remaining(), p.data.length)); // the rest of a datagram that does not fit is discarded
+            return addr(p.ip, p.port);
+        }
+
+        public int send(ByteBuffer src, SocketAddress to) throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            InetSocketAddress ia = checkAddr(to);
+            if (remote != null && !remote.equals(ia)) throw new AlreadyConnectedException();
+            return sendTo(src, ia);
+        }
+
+        private int sendTo(ByteBuffer src, InetSocketAddress ia) throws IOException {
+            allowed(ia);
+            ensureBound();
+            int dst = ipOf(ia), port = ia.getPort(), n = src.remaining();
+            if (n > NetStack.MAX_UDP_PAYLOAD) throw new SocketException("Message too long");
+            if (!net().hasRoute(dst)) throw new SocketException("Network is unreachable");
+            if (inflight.get() >= DG_INFLIGHT_MAX) return n; // like a full NIC queue: the datagram is lost
+            byte[] d = new byte[n];
+            src.get(d);
+            inflight.incrementAndGet();
+            int lp = lport;
+            Kernel.post(() -> { inflight.decrementAndGet(); if (isOpen()) net().udpSend(lp, dst, port, d, 0, d.length); });
+            return n;
+        }
+
+        public int read(ByteBuffer dst) throws IOException {
+            if (remote == null) throw new NotYetConnectedException();
+            Pkt p = take();
+            if (p == null) return 0;
+            int n = Math.min(dst.remaining(), p.data.length);
+            dst.put(p.data, 0, n);
+            return n;
+        }
+        public long read(ByteBuffer[] dsts, int off, int len) throws IOException {
+            long total = 0;
+            for (int i = off; i < off + len && total == 0; i++) total += read(dsts[i]);
+            return total;
+        }
+        public int write(ByteBuffer src) throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            InetSocketAddress rm = remote;
+            if (rm == null) throw new NotYetConnectedException();
+            return sendTo(src, rm);
+        }
+        public long write(ByteBuffer[] srcs, int off, int len) throws IOException {
+            long total = 0;
+            for (int i = off; i < off + len; i++) total += write(srcs[i]);
+            return total;
+        }
+
+        public java.nio.channels.DatagramChannel connect(SocketAddress to) throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            InetSocketAddress ia = checkAddr(to);
+            if (remote != null) throw new AlreadyConnectedException();
+            allowed(ia);
+            ensureBound();
+            remote = ia;
+            synchronized (q) { q.removeIf(p -> p.ip != ipOf(ia) || p.port != ia.getPort()); qBytes = q.stream().mapToInt(p -> p.data.length).sum(); }
+            return this;
+        }
+        public java.nio.channels.DatagramChannel disconnect() throws IOException { if (!isOpen()) throw new ClosedChannelException(); remote = null; return this; }
+        public boolean isConnected() { return remote != null; }
+        public SocketAddress getRemoteAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return remote; }
+        public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return lport == 0 ? null : addr(Kernel.localIp, lport); }
+
+        public int ready(int ops) {
+            int r = 0;
+            if ((ops & SelectionKey.OP_READ) != 0) { synchronized (q) { if (!q.isEmpty()) r |= SelectionKey.OP_READ; } }
+            if ((ops & SelectionKey.OP_WRITE) != 0) r |= SelectionKey.OP_WRITE;
+            return r;
+        }
+
+        protected void implCloseSelectableChannel() {
+            int lp = lport;
+            lport = 0;
+            UDP_LIVE.decrementAndGet();
+            if (lp != 0) Kernel.post(() -> net().udpUnbind(lp));
+            signal();
+        }
+        protected void implConfigureBlocking(boolean block) { }
+
+        public java.net.DatagramSocket socket() { throw new UnsupportedOperationException("java.net.DatagramSocket adapter; use the channel directly"); }
+        public <T> java.nio.channels.DatagramChannel setOption(SocketOption<T> name, T value) throws IOException { return this; }
+        @SuppressWarnings("unchecked")
+        public <T> T getOption(SocketOption<T> name) throws IOException {
+            if (name == StandardSocketOptions.SO_RCVBUF) return (T) Integer.valueOf(DG_QUEUE_BYTES);
+            if (name == StandardSocketOptions.SO_SNDBUF) return (T) Integer.valueOf(65536);
+            if (name == StandardSocketOptions.SO_REUSEADDR || name == StandardSocketOptions.SO_BROADCAST) return (T) Boolean.FALSE;
+            return null;
+        }
+        public Set<SocketOption<?>> supportedOptions() {
+            return Set.of(StandardSocketOptions.SO_RCVBUF, StandardSocketOptions.SO_SNDBUF, StandardSocketOptions.SO_REUSEADDR, StandardSocketOptions.SO_BROADCAST);
+        }
+        public MembershipKey join(InetAddress group, NetworkInterface interf) { throw new UnsupportedOperationException("multicast"); }
+        public MembershipKey join(InetAddress group, NetworkInterface interf, InetAddress source) { throw new UnsupportedOperationException("multicast"); }
     }
 
     // ------------------------------------------------------------------ selector

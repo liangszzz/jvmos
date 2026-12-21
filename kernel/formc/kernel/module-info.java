@@ -9,4 +9,5 @@ module jkern.kernel {
     requires jdk.management;
     exports jkern.kernel to java.base; // the NIO provider is instantiated by java.base from a class name
     uses jkern.api.App;
+    provides java.net.spi.InetAddressResolverProvider with jkern.kernel.DnsProvider; // name resolution over the Java UDP stack
 }
