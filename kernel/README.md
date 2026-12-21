@@ -207,7 +207,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 | 为 LKL 预留的内存 | 96 MiB | 0 |
 | 符号表里的 Linux 代码 | 整个内核 | 无（只有几个桩函数，调用即报错） |
 
-**平台层新增**（`kernel/`，合计约 1700 行 C）：
+**平台层新增**（`kernel/`，合计约 1400 行 C）：
 - `blk.c`：virtio-blk 驱动（virtio-mmio legacy）。页粒度（4 KiB）的分散/聚集请求，一次最多 16 页，线程睡眠到设备完成；中断先确认再回收，另有 2 ms 超时兜底，防止边沿中断丢失。
 - `ext4.c`：只读 ext4（mke2fs 产出的那一类）：extent 映射、目录（线性扫描，htree 目录也适用）、快慢符号链接；不支持日志回放、inline data、大于 4 KiB 的块。上面是 4 KiB 页缓存（96 MiB 上限，时钟淘汰），未命中时连续预读最多 16 页，同一页的并发读者等同一次加载。
 - `fs.c`：VFS 和 fd 表。根 = ext4（只读）；`/tmp` = 内存文件系统（建、写、截断、改名、删除、符号链接、稀疏文件，全部可用）；`/dev` = `null`、`zero`、`random`、`urandom`、`console`。路径解析处理符号链接（上限 40 层）、`..`、挂载点和 `*at` 系列的相对目录 fd。约 70 个文件相关系统调用（open、read、pread、readv、stat、statx、getdents64、readlink、rename、mkdir、fcntl、poll、dup、mmap 的文件后端等）都在这里。
