@@ -97,6 +97,12 @@ public final class Kernel {
         Kernel.net = net; Kernel.localIp = ip;
         net.gw = NetStack.parseIp(System.getProperty("jkern.gw", "0.0.0.0")); // next hop for off-link destinations (QEMU user networking: 10.0.2.2)
         net.mask = NetStack.parseIp(System.getProperty("jkern.mask", "255.255.255.0"));
+        Sys.netif(ip, net.mask, nic.mac); // what the platform reports to NetworkInterface
+        if (NioProvider.class.getName().equals(System.getProperty("java.nio.channels.spi.SelectorProvider"))) {
+            SocketImpls.install((NioProvider) java.nio.channels.spi.SelectorProvider.provider());
+            // Netty would otherwise prefer its native epoll library, whose sockets bypass this stack
+            if (System.getProperty("io.netty.transport.noNative") == null) System.setProperty("io.netty.transport.noNative", "true");
+        }
         log(String.format("virtio-net %s mac %s event_idx %b ip %s, driver up in %.1f ms",
                 dev != null ? String.format("mmio @%x gsi %d", dev[0], dev[1]) : "pci " + nic.description,
                 hex(nic.mac), nic.eventIdx, System.getProperty("jkern.ip", "10.98.0.2"), (System.nanoTime() - t0) / 1e6));
@@ -244,6 +250,7 @@ public final class Kernel {
                 try { net.input(buf, off, len); } catch (OutOfMemoryError e) { Guard.oom(e); } catch (RuntimeException e) { log("frame dropped: " + e); }
             });
             long tf = System.nanoTime();
+            net.loopback();
             nic.flushTx();
             long now = System.nanoTime();
             if (n > 0) { long d = now - tf; txHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
@@ -251,6 +258,7 @@ public final class Kernel {
             Guard.check(now);
             runCommands();
             try { net.pump(); } catch (OutOfMemoryError e) { Guard.oom(e); }
+            net.loopback();
             nic.flushTx(); // frames queued by commands and pump go out now, not on the next round
             if (now - lastTimers > 10_000_000L) { try { net.timers(now); } catch (OutOfMemoryError e) { Guard.oom(e); } nic.flushTx(); lastTimers = now; }
             if (now - lastStats > 5_000_000_000L && Boolean.getBoolean("jkern.stats")) {
@@ -266,7 +274,7 @@ public final class Kernel {
                 log("flushTx log2ns hist: " + hist(txHist));
                 lastStats = now;
             }
-            if (n > 0 || !cmds.isEmpty()) continue;
+            if (n > 0 || !cmds.isEmpty() || net.loopbackPending()) continue;
             // nothing arrived: poll briefly, then sleep until the device interrupts
             long until = now + spinNs;
             boolean got = false;

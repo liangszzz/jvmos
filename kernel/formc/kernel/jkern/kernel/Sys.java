@@ -72,6 +72,13 @@ final class Sys {
         return v;
     }
 
+    /** Tell the platform the interface the Java stack serves (for the SIOCGIF* ioctls). */
+    static void netif(int ip, int mask, byte[] mac) {
+        long m = 0;
+        for (byte b : mac) m = m << 8 | (b & 0xff);
+        syscall(1014, ip & 0xffffffffL, mask & 0xffffffffL, m);
+    }
+
     /** Interrupt count of device i; blocks up to timeoutNs while it is still {@code seen}. */
     static long irqWait(int i, long seen, long timeoutNs) {
         return syscall(1002, i, seen, timeoutNs);

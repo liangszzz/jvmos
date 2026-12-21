@@ -488,7 +488,7 @@ void syscall_dispatch(struct regs *r)
 	SYS(324) /* membarrier */ ret = a0 == 0 ? 0 : 0; break;
 	SYS(135) /* personality */ ret = 0; break;
 	SYS(125) SYS(126) /* capget capset */ ret = 0; break;
-	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) SYS(1007) SYS(1008) SYS(1009) SYS(1010) SYS(1011) SYS(1012) SYS(1013) { extern long jk_syscall(u64, long, long, long); ret = jk_syscall(nr, a0, a1, a2); break; }
+	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) SYS(1007) SYS(1008) SYS(1009) SYS(1010) SYS(1011) SYS(1012) SYS(1013) SYS(1014) { extern long jk_syscall(u64, long, long, long); ret = jk_syscall(nr, a0, a1, a2); break; }
 	default:
 		ret = E(ENOSYS);
 		if (verbose || trace_syscalls) kprintf("jkern: unimplemented syscall %lu (tid %d, rip %lx)\n", nr, t->tid, r->rcx);

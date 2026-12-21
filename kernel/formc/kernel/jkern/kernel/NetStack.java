@@ -33,12 +33,16 @@ final class NetStack {
     static final int MAX_CONNS = 4096, MAX_SYN_RCVD = 256, MAX_OOO_SEGS = 64, INIT_CWND_SEGS = 10;
     static final long MIN_RTO = 200_000_000L, MAX_RTO = 60_000_000_000L, INIT_RTO = 1_000_000_000L;
     static final long TIME_WAIT_NS = 2_000_000_000L, IDLE_NS = 120_000_000_000L;
+    static final long LONG_IDLE_NS = Long.getLong("jkern.tcp.idleSec", 3600) * 1_000_000_000L;
 
     static final int SYN_SENT = 9;
     static final int SYN_RCVD = 1, ESTAB = 2, CLOSE_WAIT = 3, LAST_ACK = 4, FIN_WAIT_1 = 5, FIN_WAIT_2 = 6, CLOSING = 7, TIME_WAIT = 8;
     static final int FIN = 1, SYN = 2, RST = 4, PSH = 8, ACK = 16;
 
-    final Link link;
+    final Link link;   // emit(): the wire, or back to ourselves
+    private final Link wire;
+    private final java.util.ArrayDeque<byte[]> looped = new java.util.ArrayDeque<>(); // frames addressed to ourselves
+    static final int LOOP_MAX = 4096;
     final int ip; // host order
     final byte[] mac;
     final LongSupplier clock;
@@ -50,7 +54,24 @@ final class NetStack {
     long segsIn, segsOut, retransmits, fastRetransmits, timeouts, resets, requests, oooSegs, dupSegs,
             badChecksum, dropped, refused, probes, icmpEchos, connsOpened, connsClosed, windowStalls;
 
-    NetStack(Link link, byte[] mac, int ip, LongSupplier clock) { this.link = link; this.mac = mac; this.ip = ip; this.clock = clock; }
+    private boolean emit(byte[] f, int len) {
+        if (len >= 34 && f[12] == 8 && f[13] == 0 && i32(f, 30) == ip) { // loopback: queued, handled by the packet loop
+            if (looped.size() >= LOOP_MAX) return false;
+            looped.add(java.util.Arrays.copyOf(f, len));
+            return true;
+        }
+        return wire.send(f, len);
+    }
+
+    boolean loopbackPending() { return !looped.isEmpty(); }
+
+    /** Handle frames we sent to ourselves (packet-loop thread); what they cause is handled too, up to a budget. */
+    void loopback() {
+        byte[] f;
+        for (int i = 0; i < 1024 && (f = looped.poll()) != null; i++) inputFrame(f, f.length);
+    }
+
+    NetStack(Link link, byte[] mac, int ip, LongSupplier clock) { this.wire = link; this.link = this::emit; this.mac = mac; this.ip = ip; this.clock = clock; }
 
     /** Callbacks of an outgoing connection; they run on the packet loop and must not block. */
     interface Listener {
@@ -192,6 +213,7 @@ final class NetStack {
     private boolean resolve(Conn c) {
         if (c.macKnown) return true;
         int hop = nextHop(c.rip);
+        if (c.rip == ip) { System.arraycopy(mac, 0, c.rmac, 0, 6); return c.macKnown = true; }
         byte[] m = hop == 0 ? null : arpCache.get(hop);
         if (m == null) { if (hop != 0) arpRequest(hop); return false; }
         System.arraycopy(m, 0, c.rmac, 0, 6);
@@ -598,7 +620,11 @@ final class NetStack {
         for (Iterator<Conn> it = new ArrayList<>(conns.values()).iterator(); it.hasNext();) {
             Conn c = it.next();
             if (c.state == TIME_WAIT) { if (now >= c.twDeadline) remove(c); continue; }
-            if (now - c.lastActivity > IDLE_NS) { rawRstConn(c); remove(c); continue; }
+            // half-open connections and the built-in HTTP services are reaped quickly; a channel's connection belongs to its
+            // application (connection pools keep them idle for long), so only an abandoned one goes, much later
+            if (now - c.lastActivity > (c.listener != null && c.state == ESTAB ? LONG_IDLE_NS : IDLE_NS)) {
+                c.error = true; rawRstConn(c); remove(c); continue;
+            }
             if (c.rtoDeadline != 0 && now >= c.rtoDeadline) {
                 if (++c.rtoCount > (c.state == SYN_RCVD || c.state == SYN_SENT ? 5 : 12)) { c.error = true; if (c.state != SYN_SENT) rawRstConn(c); remove(c); continue; }
                 timeouts++;
@@ -747,7 +773,7 @@ final class NetStack {
         long sum = (ip >>> 16) + (ip & 0xffff) + (dst >>> 16) + (dst & 0xffff) + 17 + ulen;
         int ck = checksum(f, t, ulen, sum);
         p16(f, t + 6, ck == 0 ? 0xffff : ck);
-        byte[] m = arpCache.get(hop);
+        byte[] m = dst == ip ? mac : arpCache.get(hop);
         udpOut++;
         if (m != null) { System.arraycopy(m, 0, f, 0, 6); link.send(f, f.length); return 0; }
         java.util.ArrayDeque<byte[]> q = arpWait.computeIfAbsent(hop, k -> new java.util.ArrayDeque<>());

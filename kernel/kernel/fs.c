@@ -795,6 +795,64 @@ static long do_statfs(struct vnode *v, u8 *buf)
 	*(u64 *)(buf + 56) = 255; *(u64 *)(buf + 64) = 4096; *(u64 *)(buf + 72) = v->fs == FS_E4 ? 1 : 0;
 	return 0;
 }
+/* The one network interface, as the Java stack configured it (syscall 1014): what NetworkInterface asks for by ioctl. */
+static u32 if_ip, if_mask;
+static u64 if_mac;
+void fs_set_netif(u32 ip, u32 mask, u64 mac) { if_ip = ip; if_mask = mask; if_mac = mac; }
+
+static void sockaddr_ip(u8 *sa, u32 ip)
+{
+	memset(sa, 0, 16);
+	sa[0] = 2; /* AF_INET */
+	sa[4] = ip >> 24; sa[5] = ip >> 16; sa[6] = ip >> 8; sa[7] = ip;
+}
+
+#ifndef ENODEV
+#define ENODEV 19
+#endif
+static long if_ioctl(u64 req, u8 *arg)
+{
+	int n = if_ip ? 2 : 1; /* lo, and eth0 once the stack is up */
+	if (req == 0x8912) { /* SIOCGIFCONF: { int len; struct ifreq *req } */
+		int len = *(int *)arg;
+		u8 *out = *(u8 **)(arg + 8);
+		if (!out) { *(int *)arg = n * 40; return 0; }
+		int i = 0;
+		for (; i < n && (i + 1) * 40 <= len; i++) {
+			u8 *r = out + i * 40;
+			memset(r, 0, 40);
+			strcpy((char *)r, i ? "eth0" : "lo");
+			sockaddr_ip(r + 16, i ? if_ip : 0x7f000001);
+		}
+		*(int *)arg = i * 40;
+		return 0;
+	}
+	if (req == 0x8910) { /* SIOCGIFNAME: index -> name */
+		int idx = *(int *)(arg + 16);
+		if (idx < 1 || idx > n) return E(ENODEV);
+		strcpy((char *)arg, idx == 2 ? "eth0" : "lo");
+		return 0;
+	}
+	bool eth = !strcmp((char *)arg, "eth0") && n == 2;
+	if (!eth && strcmp((char *)arg, "lo")) return E(ENODEV);
+	u32 ip = eth ? if_ip : 0x7f000001, mask = eth ? if_mask : 0xff000000;
+	switch (req) {
+	case 0x8913: *(short *)(arg + 16) = eth ? 0x43 : 0x49; return 0;            /* flags: UP BROADCAST|LOOPBACK RUNNING */
+	case 0x8915: sockaddr_ip(arg + 16, ip); return 0;                            /* address */
+	case 0x891b: sockaddr_ip(arg + 16, mask); return 0;                          /* netmask */
+	case 0x8919: sockaddr_ip(arg + 16, eth ? ip | ~mask : 0); return 0;          /* broadcast */
+	case 0x8917: sockaddr_ip(arg + 16, 0); return 0;                             /* point-to-point destination */
+	case 0x8921: *(int *)(arg + 16) = eth ? 1500 : 65536; return 0;              /* MTU */
+	case 0x8933: *(int *)(arg + 16) = eth ? 2 : 1; return 0;                     /* index */
+	case 0x8927: /* hardware address */
+		memset(arg + 16, 0, 16);
+		*(u16 *)(arg + 16) = eth ? 1 : 772; /* ARPHRD_ETHER, ARPHRD_LOOPBACK */
+		for (int i = 0; eth && i < 6; i++) arg[18 + i] = if_mac >> (8 * (5 - i));
+		return 0;
+	}
+	return E(ENOTTY);
+}
+
 static long sock_stub(long domain, long type)
 {
 	if (domain != 2 && domain != 1) return E(EAFNOSUPPORT); /* IPv4 and AF_UNIX stubs: the JDK probes for them; real traffic goes through the Java stack */
@@ -818,6 +876,7 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 	case 8: return do_lseek(a0, a1, a2);
 	case 16: {
 		GETF(a0);
+		if (a1 >= 0x8900 && a1 < 0x8a00 && f->vn->fs == FS_DEV && f->vn->dev == DV_SOCK) return if_ioctl(a1, (u8 *)a2);
 		if (a1 == 0x541B /* FIONREAD */ && S_ISREG(f->vn->mode)) { *(int *)a2 = f->vn->size > f->pos ? f->vn->size - f->pos : 0; return 0; }
 		return E(ENOTTY);
 	}

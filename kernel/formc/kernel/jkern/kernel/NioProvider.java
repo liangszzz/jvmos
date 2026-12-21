@@ -32,7 +32,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * </ul>
  * Supported: server sockets (blocking and non-blocking accept), stream sockets accepted from them,
  * selectors (OP_ACCEPT/OP_READ/OP_WRITE), outgoing connections, datagram channels (UDP, {@link Dgram}).
- * Not supported: pipes, multicast, {@code java.net.Socket}/{@code DatagramSocket} (they bypass the provider).
+ * {@code java.net.Socket}/{@code ServerSocket}/{@code DatagramSocket} sit on these channels through {@link SocketImpls}; pipes
+ * are {@link Pipes}. 127.0.0.0/8 and 0.0.0.0 as a destination mean this machine (the stack's loopback).
+ * Not supported: multicast, IPv6.
  */
 public final class NioProvider extends SelectorProvider {
     static final int RX_CAP = 128 * 1024, OUT_CAP = 256 * 1024;
@@ -111,7 +113,25 @@ public final class NioProvider extends SelectorProvider {
         if (family != null && family != StandardProtocolFamily.INET) throw new UnsupportedOperationException("only IPv4");
         return new Dgram(this);
     }
-    public Pipe openPipe() throws IOException { throw new UnsupportedOperationException("pipes"); }
+    public Pipe openPipe() throws IOException { return new Pipes(this); }
+
+    /** The address the stack uses for a destination: this machine's own for loopback and "any". */
+    static int stackIp(InetAddress a) {
+        byte[] b = a.getAddress();
+        if (a.isLoopbackAddress() || a.isAnyLocalAddress()) return Kernel.localIp;
+        return ((b[0] & 255) << 24) | ((b[1] & 255) << 16) | ((b[2] & 255) << 8) | (b[3] & 255);
+    }
+    /** A peer as the application sees it: a connection from this machine comes from 127.0.0.1. */
+    static InetSocketAddress peer(int ip, int port) { return addr(ip == Kernel.localIp ? 0x7f000001 : ip, port); }
+
+    static long deadline(int ms) { return ms > 0 ? System.nanoTime() + ms * 1_000_000L : 0; }
+    /** Milliseconds left until {@code deadline} (at least 1); 0 = no deadline; throws when it has passed. */
+    static long remaining(long deadline, String what) throws SocketTimeoutException {
+        if (deadline == 0) return 0;
+        long ns = deadline - System.nanoTime();
+        if (ns <= 0) throw new SocketTimeoutException(what + " timed out");
+        return Math.max(1, ns / 1_000_000);
+    }
     public AbstractSelector openSelector() throws IOException { return new Sel(this); }
     public ServerSocketChannel openServerSocketChannel() throws IOException { return new Srv(this); }
     public SocketChannel openSocketChannel() throws IOException { return new Sock(this); }
@@ -130,6 +150,7 @@ public final class NioProvider extends SelectorProvider {
         int backlog = 128;
         private final ArrayDeque<Sock> q = new ArrayDeque<>();
         private ServerSocket adapter;
+        private volatile boolean loopbackOnly; // bound to 127.x: connections from outside are refused
 
         Srv(NioProvider p) { super(p); prov = p; }
 
@@ -146,10 +167,16 @@ public final class NioProvider extends SelectorProvider {
             if (net().services.containsKey(p) || net().acceptors.putIfAbsent(p, this) != null) throw new BindException("Address already in use");
             this.backlog = Math.max(backlog > 0 ? backlog : 128, 1024); // like Linux's somaxconn: a burst of connections must not lose SYNs just because Tomcat asked for 100
             port = p;
+            loopbackOnly = local instanceof InetSocketAddress ia && ia.getAddress() != null && ia.getAddress().isLoopbackAddress();
             return this;
         }
 
-        public SocketChannel accept() throws IOException {
+        public SocketChannel accept() throws IOException { return accept(0L); }
+
+        /** A blocking accept with a time limit (ServerSocket.setSoTimeout). */
+        Sock acceptTimed(int ms) throws IOException { return accept(deadline(ms)); }
+
+        private Sock accept(long until) throws IOException {
             for (;;) {
                 if (!isOpen()) throw new ClosedChannelException();
                 long v = version();
@@ -157,7 +184,7 @@ public final class NioProvider extends SelectorProvider {
                 synchronized (q) { s = q.poll(); }
                 if (s != null) return s;
                 if (!isBlocking()) return null;
-                await(v, 0);
+                await(v, remaining(until, "Accept"));
                 if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
             }
         }
@@ -170,7 +197,7 @@ public final class NioProvider extends SelectorProvider {
             synchronized (q) { return q.size() < backlog; }
         }
         public boolean resetOnRefuse() { return quotaHit; }
-        public NetStack.Listener accepted(NetStack.Conn c) { c.pull = true; LIVE.incrementAndGet(); return new Sock(prov, c, this); }
+        public NetStack.Listener accepted(NetStack.Conn c) { if (loopbackOnly && c.rip != Kernel.localIp) return null; c.pull = true; LIVE.incrementAndGet(); return new Sock(prov, c, this); }
         void offer(Sock s) { synchronized (q) { q.add(s); } signal(); }
 
         public int ready(int ops) { synchronized (q) { return (ops & SelectionKey.OP_ACCEPT) != 0 && !q.isEmpty() ? SelectionKey.OP_ACCEPT : 0; } }
@@ -187,7 +214,7 @@ public final class NioProvider extends SelectorProvider {
 
         public SocketAddress getLocalAddress() throws IOException {
             if (!isOpen()) throw new ClosedChannelException();
-            return port < 0 ? null : addr(Kernel.localIp, port);
+            return port < 0 ? null : addr(loopbackOnly ? 0x7f000001 : Kernel.localIp, port);
         }
         public <T> ServerSocketChannel setOption(SocketOption<T> name, T value) { return this; }
         @SuppressWarnings("unchecked")
@@ -283,7 +310,28 @@ public final class NioProvider extends SelectorProvider {
         private void requestFlush() { if (flushPending.compareAndSet(false, true)) Kernel.post(() -> { flushPending.set(false); flushOut(); }); }
 
         // ---- application side
-        public int read(ByteBuffer dst) throws IOException {
+        public int read(ByteBuffer dst) throws IOException { return read(dst, 0L); }
+
+        /** A blocking read with a time limit (Socket.setSoTimeout). */
+        int readTimed(ByteBuffer dst, int ms) throws IOException { return read(dst, deadline(ms)); }
+        int available() { synchronized (rx) { return rx.n; } }
+        int localPort() { return c == null ? 0 : c.lport; }
+
+        /** A blocking connect with a time limit. */
+        void connectTimed(SocketAddress to, int ms) throws IOException {
+            long until = deadline(ms);
+            configureBlocking(false);
+            if (!connect(to))
+                for (;;) {
+                    long v = version();
+                    if (finishConnect()) break;
+                    await(v, remaining(until, "Connect"));
+                    if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
+                }
+            configureBlocking(true);
+        }
+
+        private int read(ByteBuffer dst, long until) throws IOException {
             for (;;) {
                 if (!isOpen()) throw new ClosedChannelException();
                 if (!connected && !dead) throw new NotYetConnectedException();
@@ -298,7 +346,7 @@ public final class NioProvider extends SelectorProvider {
                 if (err) throw new IOException("Connection reset by peer");
                 if (fin) return -1;
                 if (!dst.hasRemaining() || !isBlocking()) return 0;
-                await(v, 0);
+                await(v, remaining(until, "Read"));
                 if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
             }
         }
@@ -371,8 +419,9 @@ public final class NioProvider extends SelectorProvider {
             Kernel.post(this::flushOut);
             return this;
         }
-        public boolean isConnected() { return isOpen() && connected && !dead; }
-        public boolean isConnectionPending() { return connecting && !connected; }
+        // established on the wire is not yet connected for the application: that is after finishConnect() (Netty relies on it)
+        public boolean isConnected() { return isOpen() && connected && !connecting && !dead; }
+        public boolean isConnectionPending() { return connecting; }
 
         public boolean connect(SocketAddress to) throws IOException {
             if (!isOpen()) throw new ClosedChannelException();
@@ -389,7 +438,7 @@ public final class NioProvider extends SelectorProvider {
                 throw new ConnectException("Permission denied: " + ips + ":" + ia.getPort() + " is not granted");
             }
             if (MAX_CONNS > 0 && LIVE.get() >= MAX_CONNS) { refusedByQuota++; throw new ConnectException("Connection quota exceeded"); }
-            int dst = ((a[0] & 255) << 24) | ((a[1] & 255) << 16) | ((a[2] & 255) << 8) | (a[3] & 255), port = ia.getPort();
+            int dst = stackIp(ia.getAddress()), port = ia.getPort();
             remote = ia; connecting = true;
             LIVE.incrementAndGet(); counted.set(true);
             Kernel.post(() -> {
@@ -425,7 +474,7 @@ public final class NioProvider extends SelectorProvider {
             }
         }
         public SocketChannel bind(SocketAddress local) throws IOException { throw new AlreadyBoundException(); }
-        public SocketAddress getRemoteAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return remote != null ? remote : c == null ? null : addr(c.rip, c.rport); }
+        public SocketAddress getRemoteAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return remote != null ? remote : c == null ? null : peer(c.rip, c.rport); }
         public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return c == null ? null : addr(Kernel.localIp, c.lport); }
         public <T> SocketChannel setOption(SocketOption<T> name, T value) { return this; }
         @SuppressWarnings("unchecked")
@@ -461,11 +510,11 @@ public final class NioProvider extends SelectorProvider {
                         public boolean getOOBInline() { return false; }
                         public void setTrafficClass(int t) { }
                         public int getTrafficClass() { return 0; }
-                        public InetAddress getInetAddress() { return addr(me.c.rip, me.c.rport).getAddress(); }
+                        public InetAddress getInetAddress() { return peer(me.c.rip, me.c.rport).getAddress(); }
                         public InetAddress getLocalAddress() { return addr(Kernel.localIp, me.c.lport).getAddress(); }
                         public int getPort() { return me.c.rport; }
                         public int getLocalPort() { return me.c.lport; }
-                        public SocketAddress getRemoteSocketAddress() { return addr(me.c.rip, me.c.rport); }
+                        public SocketAddress getRemoteSocketAddress() { return peer(me.c.rip, me.c.rport); }
                         public SocketAddress getLocalSocketAddress() { return addr(Kernel.localIp, me.c.lport); }
                         public boolean isConnected() { return me.isConnected(); }
                         public boolean isBound() { return true; }
@@ -524,7 +573,10 @@ public final class NioProvider extends SelectorProvider {
         }
 
         // ---- packet-loop side
+        private volatile boolean loopbackOnly;
+        private java.net.DatagramSocket adapter;
         public void datagram(int srcIp, int srcPort, byte[] d, int off, int len) {
+            if (loopbackOnly && srcIp != Kernel.localIp) return;
             InetSocketAddress rm = remote;
             if (rm != null && (ipOf(rm) != srcIp || rm.getPort() != srcPort)) return; // connected: only the peer
             synchronized (q) {
@@ -535,7 +587,7 @@ public final class NioProvider extends SelectorProvider {
             signal();
         }
 
-        static int ipOf(InetSocketAddress a) { byte[] b = a.getAddress().getAddress(); return ((b[0] & 255) << 24) | ((b[1] & 255) << 16) | ((b[2] & 255) << 8) | (b[3] & 255); }
+        static int ipOf(InetSocketAddress a) { return stackIp(a.getAddress()); }
 
         private static InetSocketAddress checkAddr(SocketAddress to) {
             if (!(to instanceof InetSocketAddress ia)) throw new UnsupportedAddressTypeException();
@@ -565,6 +617,7 @@ public final class NioProvider extends SelectorProvider {
             if (local != null) {
                 if (!(local instanceof InetSocketAddress ia)) throw new UnsupportedAddressTypeException();
                 want = ia.getPort();
+                loopbackOnly = ia.getAddress() != null && ia.getAddress().isLoopbackAddress();
             }
             if (want != 0 && GRANT != null && !GRANT.contains(want)) {
                 deniedBinds++;
@@ -579,16 +632,21 @@ public final class NioProvider extends SelectorProvider {
         }
 
         /** Take the next datagram; null if none and the channel is non-blocking. */
-        private Pkt take() throws IOException {
+        private Pkt take() throws IOException { return take(0L, false); }
+
+        /** For DatagramSocket: wait at most {@code ms} (0: forever), optionally leaving the datagram queued. */
+        Pkt takeTimed(int ms, boolean peek) throws IOException { return take(deadline(ms), peek); }
+
+        private Pkt take(long until, boolean peek) throws IOException {
             ensureBound();
             for (;;) {
                 if (!isOpen()) throw new ClosedChannelException();
                 long v = version();
                 Pkt p;
-                synchronized (q) { p = q.poll(); if (p != null) qBytes -= p.data.length; }
+                synchronized (q) { p = peek ? q.peek() : q.poll(); if (p != null && !peek) qBytes -= p.data.length; }
                 if (p != null) return p;
                 if (!isBlocking()) return null;
-                await(v, 0);
+                await(v, remaining(until, "Receive"));
                 if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
             }
         }
@@ -597,7 +655,7 @@ public final class NioProvider extends SelectorProvider {
             Pkt p = take();
             if (p == null) return null;
             dst.put(p.data, 0, Math.min(dst.remaining(), p.data.length)); // the rest of a datagram that does not fit is discarded
-            return addr(p.ip, p.port);
+            return peer(p.ip, p.port);
         }
 
         public int send(ByteBuffer src, SocketAddress to) throws IOException {
@@ -678,7 +736,22 @@ public final class NioProvider extends SelectorProvider {
         }
         protected void implConfigureBlocking(boolean block) { }
 
-        public java.net.DatagramSocket socket() { throw new UnsupportedOperationException("java.net.DatagramSocket adapter; use the channel directly"); }
+        public synchronized java.net.DatagramSocket socket() {
+            if (adapter == null) {
+                Dgram me = this;
+                adapter = new java.net.DatagramSocket(new SocketImpls.Datagram(this)) {
+                    // the channel is bound, connected and closed behind this view's back
+                    @Override public boolean isBound() { return me.lport != 0; }
+                    @Override public boolean isConnected() { return me.remote != null; }
+                    @Override public boolean isClosed() { return !me.isOpen(); }
+                    @Override public SocketAddress getLocalSocketAddress() { return me.lport == 0 ? null : addr(Kernel.localIp, me.lport); }
+                    @Override public int getLocalPort() { return me.lport; }
+                    @Override public SocketAddress getRemoteSocketAddress() { return me.remote; }
+                    @Override public java.nio.channels.DatagramChannel getChannel() { return me; }
+                };
+            }
+            return adapter;
+        }
         public <T> java.nio.channels.DatagramChannel setOption(SocketOption<T> name, T value) throws IOException { return this; }
         @SuppressWarnings("unchecked")
         public <T> T getOption(SocketOption<T> name) throws IOException {

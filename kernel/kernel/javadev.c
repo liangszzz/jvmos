@@ -55,6 +55,11 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 	switch (nr) {
 	case 1010:
 		return msi_alloc((u64 *)a0);
+	case 1014: {
+		extern void fs_set_netif(u32 ip, u32 mask, u64 mac);
+		fs_set_netif(a0, a1, a2);
+		return 0;
+	}
 	case 1012: { /* a0 = 1: how many buses it covers */
 		extern u64 pci_ecam;
 		extern int pci_buses;
