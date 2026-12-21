@@ -62,6 +62,19 @@ final class Sys {
     /** At most quotaUs of CPU per periodUs for thread tid (kernel scheduler); (0, 0) removes the cap. */
     static void cpuCap(int tid, long quotaUs, long periodUs) { syscall(1004, tid, quotaUs, periodUs); }
 
+    /** The application group (all threads that joined, and their children) may use quotaUs of CPU per periodUs; (0, 0) removes the cap. */
+    static void groupCap(long quotaUs, long periodUs) { syscall(1007, quotaUs, periodUs, 0); }
+    /** The calling thread and the threads it creates from now on belong to the application group. */
+    static void groupJoin() { syscall(1008, 0, 0, 0); }
+    /** { cpu ns used by the group, throttle events, used in this period (ns), quota per period (ns) } */
+    static long[] groupStat() {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment out = a.allocate(32);
+            syscall(1009, out.address(), 0, 0);
+            return out.toArray(JAVA_LONG);
+        }
+    }
+
     static long[] stats() {
         try (Arena a = Arena.ofConfined()) {
             MemorySegment out = a.allocate(64);

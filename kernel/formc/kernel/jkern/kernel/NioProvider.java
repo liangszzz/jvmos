@@ -84,7 +84,7 @@ public final class NioProvider extends SelectorProvider {
             if (c <= 0) continue;
             String k = kv.substring(0, c).trim();
             if (k.equals("conns")) n = Integer.parseInt(kv.substring(c + 1).trim());
-            else if (!k.equals("store")) Kernel.log("jkern.main.quota: '" + k + "' is not enforced for the main class (only conns and store are)");
+            else if (!k.equals("store") && !k.equals("heap") && !k.equals("cpu")) Kernel.log("jkern.main.quota: '" + k + "' is not enforced for the main class (only conns, store, heap and cpu are)");
         }
         return n;
     }
@@ -161,8 +161,8 @@ public final class NioProvider extends SelectorProvider {
         // NetStack.Acceptor, called on the packet loop
         private boolean quotaHit;
         public boolean admit() {
-            quotaHit = MAX_CONNS > 0 && LIVE.get() >= MAX_CONNS;
-            if (quotaHit) { refusedByQuota++; return false; }
+            quotaHit = (MAX_CONNS > 0 && LIVE.get() >= MAX_CONNS) || Guard.pressure;
+            if (quotaHit) { if (Guard.pressure) Guard.shed++; else refusedByQuota++; return false; }
             synchronized (q) { return q.size() < backlog; }
         }
         public boolean resetOnRefuse() { return quotaHit; }

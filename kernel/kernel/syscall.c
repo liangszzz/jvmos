@@ -128,6 +128,7 @@ static long do_clone(struct regs *r, u64 flags, u64 sp, u64 ptid, u64 ctid, u64 
 	struct thread *t = thread_create_user(&frame, (flags & CLONE_SETTLS) ? tls : fs);
 	fpu_save(t->fpu); /* child starts with the parent's live FPU state */
 	t->sigmask = cur->sigmask;
+	t->in_grp = cur->in_grp;
 	if (flags & CLONE_PARENT_SETTID) *(u32 *)ptid = t->tid;
 	if (flags & CLONE_CHILD_SETTID) *(u32 *)ctid = t->tid;
 	if (flags & CLONE_CHILD_CLEARTID) t->clear_child_tid = ctid;
@@ -487,7 +488,7 @@ void syscall_dispatch(struct regs *r)
 	SYS(324) /* membarrier */ ret = a0 == 0 ? 0 : 0; break;
 	SYS(135) /* personality */ ret = 0; break;
 	SYS(125) SYS(126) /* capget capset */ ret = 0; break;
-	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) { extern long jk_syscall(u64, long, long, long); ret = jk_syscall(nr, a0, a1, a2); break; }
+	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) SYS(1007) SYS(1008) SYS(1009) { extern long jk_syscall(u64, long, long, long); ret = jk_syscall(nr, a0, a1, a2); break; }
 	default:
 		ret = E(ENOSYS);
 		if (verbose || trace_syscalls) kprintf("jkern: unimplemented syscall %lu (tid %d, rip %lx)\n", nr, t->tid, r->rcx);

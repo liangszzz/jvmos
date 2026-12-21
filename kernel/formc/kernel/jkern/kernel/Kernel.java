@@ -94,6 +94,12 @@ public final class Kernel {
         log(String.format("virtio-net @%x gsi %d mac %s event_idx %b ip %s, driver up in %.1f ms",
                 dev[0], dev[1], hex(nic.mac), nic.eventIdx, System.getProperty("jkern.ip", "10.98.0.2"), (System.nanoTime() - t0) / 1e6));
 
+        for (String kv : System.getProperty("jkern.main.quota", "").split(","))
+            if (kv.trim().startsWith("cpu:")) { // percent of one CPU for the whole application, over a 10 ms period
+                long pct = Long.parseLong(kv.trim().substring(4)), period = 10_000;
+                Sys.groupCap(Math.max(1, pct * period / 100), period);
+                log("cpu quota: the application may use " + pct + "% of one CPU");
+            }
         Map<String, Set<Integer>> policy = parsePolicy(System.getProperty("jkern.grant", ""));
         for (String e : System.getProperty("jkern.quota", "").split(";")) {
             int eq = e.indexOf('=');
@@ -122,6 +128,7 @@ public final class Kernel {
             String a = System.getProperty("jkern.args", "").trim();
             String[] margs = a.isEmpty() ? new String[0] : a.split(" +");
             Thread.ofPlatform().name("jkern-main").start(() -> {
+                Sys.groupJoin(); // the application and every thread it creates share one CPU budget (jkern.main.quota=cpu:N)
                 try {
                     Class<?> k = Class.forName(mainClass, true, ClassLoader.getSystemClassLoader());
                     log("starting " + mainClass + " on the class path");
@@ -132,6 +139,15 @@ public final class Kernel {
                 }
             });
         }
+        if (Boolean.getBoolean("jkern.cpudebug")) Thread.ofPlatform().daemon().name("jkern-cpudebug").start(() -> { // CPU the application group used, once a second
+            long[] last = Sys.groupStat(); long lt = System.nanoTime();
+            for (;;) {
+                try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                long[] g = Sys.groupStat(); long t = System.nanoTime();
+                log(String.format("cpudebug: group used %.0f%% of one CPU over %.0f ms, %d throttle events", (g[0] - last[0]) * 100.0 / (t - lt), (t - lt) / 1e6, g[1] - last[1]));
+                last = g; lt = t;
+            }
+        });
         if (Boolean.getBoolean("jkern.kicktest")) Thread.ofPlatform().daemon().name("kicktest").start(() -> { // wake-up latency of the packet loop
             try { Thread.sleep(500); } catch (InterruptedException e) { }
             for (int i = 0; i < 12; i++) {
@@ -143,7 +159,15 @@ public final class Kernel {
                 try { Thread.sleep(50); } catch (InterruptedException e) { }
             }
         });
-        packetLoop(nic, net);
+        for (String kv : System.getProperty("jkern.main.quota", "").split(","))
+            if (kv.trim().startsWith("heap:")) Guard.limitPct = Integer.parseInt(kv.trim().substring(5));
+        for (;;) { // the packet loop must never die: anything it throws is logged and the round is dropped
+            try { packetLoop(nic, net); }
+            catch (Throwable t) {
+                if (t instanceof OutOfMemoryError) Guard.oom(t); else log("packet loop: " + t);
+                try { Thread.sleep(1); } catch (InterruptedException e) { }
+            }
+        }
     }
 
     static void loadApp(Path dir, String name, Set<Integer> ports, NetStack net) throws Exception {
@@ -188,22 +212,27 @@ public final class Kernel {
         for (;;) {
             long seen = Sys.irqWait(netDev, 0, 0); // current interrupt count
             long tw = System.nanoTime();
-            int n = nic.pollRx(net::input);
+            int n = nic.pollRx((buf, off, len) -> { // a frame that cannot be handled is dropped, but its buffer must go back to the ring
+                try { net.input(buf, off, len); } catch (OutOfMemoryError e) { Guard.oom(e); } catch (RuntimeException e) { log("frame dropped: " + e); }
+            });
             long tf = System.nanoTime();
             nic.flushTx();
             long now = System.nanoTime();
             if (n > 0) { long d = now - tf; txHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
             if (n > 0) { long d = now - tw; workHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
+            Guard.check(now);
             runCommands();
-            net.pump();
+            try { net.pump(); } catch (OutOfMemoryError e) { Guard.oom(e); }
             nic.flushTx(); // frames queued by commands and pump go out now, not on the next round
-            if (now - lastTimers > 10_000_000L) { net.timers(now); nic.flushTx(); lastTimers = now; }
+            if (now - lastTimers > 10_000_000L) { try { net.timers(now); } catch (OutOfMemoryError e) { Guard.oom(e); } nic.flushTx(); lastTimers = now; }
             if (now - lastStats > 5_000_000_000L && Boolean.getBoolean("jkern.stats")) {
                 long[] s = Sys.stats();
                 log(String.format("rx %d tx %d notify %d segs %d/%d req %d conns %d rexmit %d rst %d | sleeps %d irqs %d syscalls %d switches %d",
                         nic.rxFrames, nic.txFrames, nic.notifies, net.segsIn, net.segsOut, net.requests, net.connections(),
                         net.retransmits, net.resets, sleeps, s[6], s[0], s[3]));
                 for (Quotas.App a : apps) log(a.stats());
+                long[] g = Sys.groupStat();
+                if (g[3] > 0) log(String.format("app cpu group: %d ms used, %d throttle events, quota %d us per period", g[0] / 1_000_000, g[1], g[3] / 1000));
                 log("work  log2ns hist: " + hist(workHist));
                 log("sleep log2ns hist: " + hist(sleepHist));
                 log("flushTx log2ns hist: " + hist(txHist));

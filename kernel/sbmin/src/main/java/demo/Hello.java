@@ -64,5 +64,32 @@ public class Hello {
         }
     }
 
+    // ---- resource abuse, for tests of the kernel quotas: /leak?mb=N keeps N MiB alive, /burn?ms=N spins, /leak/clear frees
+    private static final java.util.List<byte[]> LEAK = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+    @GetMapping("/leak")
+    public String leak(@RequestParam(defaultValue = "16") int mb) {
+        try { for (int i = 0; i < mb; i++) LEAK.add(new byte[1 << 20]); return "holding " + LEAK.size() + " MiB\n"; }
+        catch (OutOfMemoryError e) { return "OOM after " + LEAK.size() + " MiB\n"; }
+    }
+
+    @GetMapping("/leak/clear")
+    public String leakClear() { LEAK.clear(); System.gc(); return "cleared\n"; }
+
+    @GetMapping("/burn")
+    public String burn(@RequestParam(defaultValue = "1000") long ms) {
+        long end = System.nanoTime() + ms * 1_000_000L; long x = 0;
+        while (System.nanoTime() < end) x += x ^ 0x9e3779b97f4a7c15L;
+        return "burned " + ms + " ms " + (x & 1) + "\n";
+    }
+
+    /** fixed amount of CPU work: how long it takes shows how much CPU the application gets */
+    @GetMapping("/spin")
+    public String spin(@RequestParam(defaultValue = "200000000") long iters) {
+        long t = System.nanoTime(), x = 1;
+        for (long i = 0; i < iters; i++) { x ^= x << 13; x ^= x >>> 7; x ^= x << 17; } // xorshift: a dependency chain the JIT cannot fold away
+        return (System.nanoTime() - t) / 1_000_000 + " " + (x & 1) + "\n";
+    }
+
     public static void main(String[] args) { SpringApplication.run(Hello.class, args); }
 }

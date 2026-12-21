@@ -70,6 +70,18 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 		t->cap_quota = (u64)a1 * 1000; t->cap_period = (u64)a2 * 1000; t->cap_end = 0; t->cap_used = 0;
 		return 0;
 	}
+	case 1007: /* jk_group_cap(quota_us, period_us): the application group may use quota of CPU (all CPUs together) per period; 0,0 removes it */
+		if (a0 <= 0 || a1 <= 0) { app_grp.period = 0; return 0; }
+		app_grp.quota = (u64)a0 * 1000; app_grp.period = (u64)a1 * 1000; app_grp.end = 0; app_grp.used = 0;
+		return 0;
+	case 1008: /* jk_group_join(): the calling thread, and the threads it creates from now on, belong to the application group */
+		current->in_grp = true; current->cap_mark = now_ns();
+		return 0;
+	case 1009: { /* jk_group_stat(u64 out[4]) = { cpu_ns used by members, throttle events, used in period, quota } */
+		u64 *o = (u64 *)a0;
+		o[0] = app_grp.total_ns; o[1] = app_grp.throttles; o[2] = app_grp.used; o[3] = app_grp.quota;
+		return 0;
+	}
 	case 1005: { /* jk_thread_stat(tid, u64 out[4]) = { cpu_ns, throttles, cap_used, state } */
 		struct thread *t = find_thread(a0);
 		if (!t) return -3;

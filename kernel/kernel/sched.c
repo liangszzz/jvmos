@@ -218,6 +218,59 @@ static void reap_zombie(void)
 	}
 }
 
+/* One CPU group for the application: all its threads share quota ns of CPU per period ns (jk_group_cap).
+   Members are the threads that called jk_group_join and their clones, except the JVM's own service threads
+   (GC, JIT, VM thread ...): throttling those would stall every thread at the next safepoint. */
+struct capgrp app_grp;
+static bool jvm_internal(const char *c)
+{
+	static const char *const pre[] = { "VM ", "GC ", "G1 ", "C1 ", "C2 ", "Service", "Monitor", "Signal", "Reference", "Finalizer",
+		"Common-Clean", "Notification", "Attach", "Sweeper", "Compiler", "jkern-", "ZGC", "Shenandoah", NULL };
+	for (int i = 0; pre[i]; i++) if (!strncmp(c, pre[i], strlen(pre[i]))) return true;
+	return false;
+}
+static inline bool grp_member(struct thread *t) { return t->in_grp && app_grp.period && !jvm_internal(t->comm); }
+/* A new period starts as soon as the old one is over: whoever looks first rolls it, so that threads woken at the
+   boundary see a fresh budget. Reservations of the old period are void (gen). */
+static inline void grp_roll(u64 now)
+{
+	if (now >= app_grp.end) { app_grp.end = now + app_grp.period; app_grp.used = 0; app_grp.gen++; }
+}
+static u64 next_deadline(u64 now);
+#define GRP_MIN 50000ULL /* ns: below this a reservation is not worth a timer interrupt */
+/* The budget is handed out in reservations: a thread that is switched in (or ticks) reserves a stretch of CPU time from
+   the group's budget in advance and gives back what it did not use. So the threads running on all CPUs together can
+   never hold more than the budget, and the overshoot is bounded by timer latency, not by the number of CPUs. */
+static u64 grp_unit(void) { u64 u = app_grp.quota / 2; return u < 1000000 ? 1000000 : u > 4000000 ? 4000000 : u; } /* every tick costs interrupt time that is charged too: not too small */
+static void grp_charge(struct thread *t, u64 now) /* what t ran since its mark */
+{
+	grp_roll(now);
+	if (!t->cap_mark || now < t->cap_mark) { t->cap_mark = now; return; } /* never marked: nothing to charge yet */
+	u64 d = now - t->cap_mark;
+	if (d > app_grp.period) d = app_grp.period; /* a stale mark (the group was configured while it ran) */
+	t->cap_mark = now;
+	app_grp.total_ns += d;
+	if (t->grp_gen != app_grp.gen) { t->grp_resv = 0; t->grp_gen = app_grp.gen; app_grp.used += d; return; } /* reserved in a past period */
+	if (d <= t->grp_resv) t->grp_resv -= d; else { app_grp.used += d - t->grp_resv; t->grp_resv = 0; }
+}
+/* make sure t holds a reservation; returns it (0: the group is out of budget until the period ends) */
+static u64 grp_reserve(struct thread *t, u64 now)
+{
+	grp_roll(now);
+	if (t->grp_gen != app_grp.gen) { t->grp_resv = 0; t->grp_gen = app_grp.gen; }
+	if (t->grp_resv >= GRP_MIN) return t->grp_resv;
+	u64 rem = app_grp.quota > app_grp.used ? app_grp.quota - app_grp.used : 0;
+	if (rem < GRP_MIN) return t->grp_resv;
+	u64 s = MIN(grp_unit(), rem);
+	app_grp.used += s; t->grp_resv += s;
+	return t->grp_resv;
+}
+static void grp_release(struct thread *t) /* t stops running: give back what it did not use */
+{
+	if (t->grp_gen == app_grp.gen) app_grp.used -= MIN(app_grp.used, t->grp_resv);
+	t->grp_resv = 0;
+}
+
 /* fold the time since cap_mark into the current period (a new period starts when the old one ends) */
 static void cap_account(struct thread *t, u64 now)
 {
@@ -231,7 +284,13 @@ static void context_switch(struct thread *prev, struct thread *next)
 	u64 now = now_ns();
 	prev->cpu_ns += now - prev->last_run;
 	if (prev->cap_period) cap_account(prev, now);
+	else if (grp_member(prev)) { grp_charge(prev, now); grp_release(prev); }
 	next->last_run = now;
+	if (grp_member(next) && next != this_cpu()->idle) {
+		next->cap_mark = now;
+		u64 r = grp_reserve(next, now);
+		timer_program(now + (r ? r : 1000)); /* no budget: the first tick throttles it */
+	}
 	if (next->cap_period && next != this_cpu()->idle) {
 		next->cap_mark = now;
 		if (now >= next->cap_end) { next->cap_end = now + next->cap_period; next->cap_used = 0; }
@@ -401,6 +460,15 @@ void ktimer_cancel(struct ktimer *t)
 	irq_restore(f);
 }
 
+static u64 next_deadline(u64 now)
+{
+	u64 next = ~0UL;
+	if (sleepers) next = sleepers->wake_at;
+	if (ktimers && ktimers->deadline < next) next = ktimers->deadline;
+	if (rq_head && current != idle_thread) next = MIN(next, now + TIMESLICE_NS);
+	return next;
+}
+
 /* timer interrupt (irqs off) */
 void timers_check(u64 now)
 {
@@ -410,10 +478,8 @@ void timers_check(u64 now)
 		ktimers = k->next; k->armed = false;
 		k->fn();
 	}
-	u64 next = ~0UL;
-	if (sleepers) next = sleepers->wake_at;
-	if (ktimers && ktimers->deadline < next) next = ktimers->deadline;
-	if (rq_head && current != idle_thread) next = MIN(next, now + TIMESLICE_NS);
+	u64 next = next_deadline(now);
+	if (current != idle_thread && grp_member(current)) next = MIN(next, now + (current->grp_resv > 1000 ? current->grp_resv : 1000));
 	if (next != ~0UL) timer_program(next);
 }
 
@@ -422,6 +488,12 @@ void sched_tick(void)
 {
 	struct thread *t = current;
 	struct percpu *c = this_cpu();
+	if (t != idle_thread && grp_member(t)) {
+		u64 now = now_ns();
+		grp_charge(t, now);
+		if (!grp_reserve(t, now)) { app_grp.throttles++; grp_release(t); block_on_timeout(NULL, app_grp.end); return; }
+		{ u64 nd = next_deadline(now); u64 mine = now + t->grp_resv; timer_program(nd < mine ? nd : mine); } /* the handler ran before this tick: re-arm for the reservation */
+	}
 	if (t->cap_period && t != idle_thread) {
 		u64 now = now_ns();
 		cap_account(t, now);
