@@ -7,9 +7,16 @@ extern char kernel_end[];
 u64 kernel_end_pa;
 
 /* ---------------- physical frames: bitmap below 4 GiB ---------------- */
-#define MAX_FRAMES (1UL << 20)
+#define PTE_P 1UL
+#define PTE_RW 2UL
+#define PTE_PS 0x80UL
+#define PTE_KEPT 0x200UL /* frame kept while not present (PROT_NONE) */
+#define PTE_ADDR 0x000ffffffffff000UL
+
+#define MAX_FRAMES (USER_BASE >> 12) /* all that the identity map can hold */
 static u64 frame_bitmap[MAX_FRAMES / 64]; /* 1 = used */
 static u64 nr_total, nr_free;
+u64 ram_end; /* physical address above all usable memory */
 static u64 scan_hint;
 
 struct hvm_start_info {
@@ -30,13 +37,24 @@ void pmm_init(void *si_)
 	memset(frame_bitmap, 0xff, sizeof frame_bitmap);
 	kernel_end_pa = ALIGN_UP((u64)kernel_end, PAGE_SIZE);
 	struct hvm_memmap_entry *mm = (void *)si->memmap_paddr;
+	/* the boot code maps 4 GiB; map the memory above it with 1 GiB pages, so that here too virtual = physical */
+	u32 ea, eb, ec, ed;
+	cpuid(0x80000001, 0, &ea, &eb, &ec, &ed);
+	bool gbpages = ed & (1 << 26);
+	for (u32 i = 0; i < si->memmap_entries; i++)
+		if (mm[i].type == 1 && mm[i].addr + mm[i].size > ram_end) ram_end = MIN(mm[i].addr + mm[i].size, USER_BASE);
+	if (!gbpages && ram_end > (1UL << 32)) ram_end = 1UL << 32;
+	for (u64 g = 4; g < (ram_end + (1UL << 30) - 1) >> 30; g++) {
+		extern u64 boot_pdpt[];
+		boot_pdpt[g] = (g << 30) | PTE_P | PTE_RW | PTE_PS;
+	}
 	for (u32 i = 0; i < si->memmap_entries; i++) {
 		if (mm[i].type != 1) continue;
 		u64 s = ALIGN_UP(mm[i].addr, PAGE_SIZE), e = ALIGN_DOWN(mm[i].addr + mm[i].size, PAGE_SIZE);
-		if (e > (MAX_FRAMES << 12)) e = MAX_FRAMES << 12;
-		if (e > 0xF0000000UL) e = 0xF0000000UL; /* uncached window */
+		if (e > ram_end) e = ram_end;
 		for (u64 a = s; a < e; a += PAGE_SIZE) {
 			if (a < 0x100000 || a < kernel_end_pa) continue;
+			if (a >= 0xF0000000UL && a < (1UL << 32)) continue; /* the uncached window */
 			bm_clr(a >> 12); nr_free++; nr_total++;
 		}
 	}
@@ -163,11 +181,6 @@ void mm_guard_null(void)
 }
 
 /* ---------------- user address space ---------------- */
-#define PTE_P 1UL
-#define PTE_RW 2UL
-#define PTE_PS 0x80UL
-#define PTE_KEPT 0x200UL /* frame kept while not present (PROT_NONE) */
-#define PTE_ADDR 0x000ffffffffff000UL
 
 #define PROT_READ 1
 #define PROT_WRITE 2

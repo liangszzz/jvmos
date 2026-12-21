@@ -68,7 +68,7 @@ final class Sys {
     /** Where the device registers at physical address {@code pa} can be accessed (uncached). */
     static long mmioMap(long pa, long size) {
         long v = syscall(1013, pa, size, 0);
-        if (v < 0x1_0000_0000L) throw new IllegalStateException("cannot map device registers at " + Long.toHexString(pa) + ": " + v);
+        if (v < 0x7f00_0000_0000L) throw new IllegalStateException("cannot map device registers at " + Long.toHexString(pa) + ": " + v);
         return v;
     }
 

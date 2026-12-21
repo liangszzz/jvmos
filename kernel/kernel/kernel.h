@@ -28,7 +28,7 @@ typedef unsigned long uintptr_t;
 #define likely(x) __builtin_expect(!!(x), 1)
 
 /* user address space (everything is ring 0, one address space) */
-#define USER_BASE 0x0000000100000000UL /* 4 GiB: below is the kernel identity map */
+#define USER_BASE 0x0000001000000000UL /* 64 GiB: below is the kernel identity map of physical memory */
 #define USER_END 0x00007f0000000000UL
 #define USER_STACK_TOP 0x00007e0000000000UL
 #define BRK_BASE 0x0000080000000000UL

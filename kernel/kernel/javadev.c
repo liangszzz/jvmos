@@ -61,7 +61,9 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 		return a0 == 1 ? (u64)pci_buses : pci_ecam;
 	}
 	case 1013:
-		if ((u64)a0 < 0x80000000UL || !a1 || (u64)a1 > (256UL << 20)) return -22; /* device space only, never RAM */
+		{ extern u64 ram_end; /* device space only, never RAM: the hole below 4 GiB, or above all memory */
+			bool hole = (u64)a0 >= 0x80000000UL && (u64)a0 < (1UL << 32);
+			if (!a1 || (u64)a1 > (256UL << 20) || (!hole && (u64)a0 < MAX(ram_end, 1UL << 32))) return -22; }
 		return mmio_map(a0, a1);
 	case 1011: {
 		extern int nvme_root_bdf(void);
