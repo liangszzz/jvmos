@@ -21,6 +21,9 @@ import java.util.concurrent.atomic.AtomicLong;
  *   jkern.apps    directory with one sub-directory (exploded module or jars) per application
  *   jkern.grant   policy, e.g. "app.items=8080;app.evil=" (app -> TCP ports it may serve)
  *   jkern.spinUs  busy-poll time before sleeping on the interrupt (default 30)
+ *   jkern.main    main class of an ordinary Java application to run on the class path, on top of the NIO
+ *                 provider (-Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider), e.g. Spring Boot's
+ *                 org.springframework.boot.loader.launch.JarLauncher; jkern.args = its arguments (space separated)
  */
 public final class Kernel {
     /** Something that answers HTTP GETs on one port. */
@@ -33,6 +36,26 @@ public final class Kernel {
     }
 
     static void log(String s) { System.out.println("[jkern-c] " + s); }
+
+    // ---- shared with the NIO provider: other threads hand work to the packet loop through this queue
+    static volatile NetStack net;
+    static volatile int localIp;
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Runnable> cmds = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static volatile boolean loopSleeping;
+
+    /** Run {@code r} on the packet loop (the only thread that may touch the network stack) and wake the loop. */
+    static void post(Runnable r) {
+        cmds.add(r);
+        if (loopSleeping) Sys.kick(0);
+    }
+
+    private static void runCommands() {
+        Runnable r;
+        while ((r = cmds.poll()) != null) {
+            NioProvider.tr("cmd");
+            try { r.run(); } catch (Throwable t) { log("command failed: " + t); }
+        }
+    }
     static final Map<String, Quotas.Spec> quotas = new HashMap<>();
     static final List<Quotas.App> apps = new ArrayList<>();
 
@@ -43,6 +66,7 @@ public final class Kernel {
         VirtioNet nic = new VirtioNet(dev[0], 0);
         int ip = NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
         NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
+        Kernel.net = net; Kernel.localIp = ip;
         log(String.format("virtio-net @%x gsi %d mac %s event_idx %b ip %s, driver up in %.1f ms",
                 dev[0], dev[1], hex(nic.mac), nic.eventIdx, System.getProperty("jkern.ip", "10.98.0.2"), (System.nanoTime() - t0) / 1e6));
 
@@ -68,6 +92,32 @@ public final class Kernel {
             try { Thread.sleep(exitAfter); } catch (InterruptedException e) { }
             log("exiting after " + exitAfter + " ms (training run)");
             System.exit(0);
+        });
+        String mainClass = System.getProperty("jkern.main");
+        if (mainClass != null) {
+            String a = System.getProperty("jkern.args", "").trim();
+            String[] margs = a.isEmpty() ? new String[0] : a.split(" +");
+            Thread.ofPlatform().name("jkern-main").start(() -> {
+                try {
+                    Class<?> k = Class.forName(mainClass, true, ClassLoader.getSystemClassLoader());
+                    log("starting " + mainClass + " on the class path");
+                    k.getMethod("main", String[].class).invoke(null, (Object) margs);
+                } catch (Throwable t) {
+                    log("main " + mainClass + " failed: " + (t.getCause() != null ? t.getCause() : t));
+                    (t.getCause() != null ? t.getCause() : t).printStackTrace();
+                }
+            });
+        }
+        if (Boolean.getBoolean("jkern.kicktest")) Thread.ofPlatform().daemon().name("kicktest").start(() -> { // wake-up latency of the packet loop
+            try { Thread.sleep(500); } catch (InterruptedException e) { }
+            for (int i = 0; i < 12; i++) {
+                java.util.concurrent.atomic.AtomicLong done = new java.util.concurrent.atomic.AtomicLong();
+                long t = System.nanoTime();
+                post(() -> done.set(System.nanoTime()));
+                while (done.get() == 0) Thread.onSpinWait();
+                log(String.format("kicktest: loop ran the command after %.1f us", (done.get() - t) / 1e3));
+                try { Thread.sleep(50); } catch (InterruptedException e) { }
+            }
         });
         packetLoop(nic, net);
     }
@@ -120,7 +170,9 @@ public final class Kernel {
             long now = System.nanoTime();
             if (n > 0) { long d = now - tf; txHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
             if (n > 0) { long d = now - tw; workHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++; }
+            runCommands();
             net.pump();
+            nic.flushTx(); // frames queued by commands and pump go out now, not on the next round
             if (now - lastTimers > 10_000_000L) { net.timers(now); nic.flushTx(); lastTimers = now; }
             if (now - lastStats > 5_000_000_000L && Boolean.getBoolean("jkern.stats")) {
                 long[] s = Sys.stats();
@@ -133,19 +185,22 @@ public final class Kernel {
                 log("flushTx log2ns hist: " + hist(txHist));
                 lastStats = now;
             }
-            if (n > 0) continue;
+            if (n > 0 || !cmds.isEmpty()) continue;
             // nothing arrived: poll briefly, then sleep until the device interrupts
             long until = now + spinNs;
             boolean got = false;
-            while (System.nanoTime() < until) if (nic.rxPending()) { got = true; break; } else Thread.onSpinWait();
+            while (System.nanoTime() < until) if (nic.rxPending() || !cmds.isEmpty()) { got = true; break; } else Thread.onSpinWait();
             if (got) continue;
             // edge-triggered line: acknowledge (line drops), then re-check the ring; a frame that
             // lands after the check raises a new edge, which ends the wait
             nic.ackAll();
             if (nic.rxPending()) continue;
+            loopSleeping = true;
+            if (!cmds.isEmpty()) { loopSleeping = false; continue; } // a command raced with the flag
             sleeps++;
             long ts = System.nanoTime();
             Sys.irqWait(0, seen, 20_000_000L);
+            loopSleeping = false;
             long d = System.nanoTime() - ts;
             sleepHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++;
         }

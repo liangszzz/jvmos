@@ -60,6 +60,38 @@ final class NetStack {
         void peerClosed(Conn c);
         /** The connection is gone (reset, refused, timed out, or fully closed). */
         void closed(Conn c, boolean error);
+        /** Pull mode ({@code Conn.pull}): bytes are waiting in {@code c.in}; take what you can with {@link #take}. */
+        default void readable(Conn c) { }
+        /** The send buffer has drained below the low-water mark: more data can be queued. */
+        default void writable(Conn c) { }
+    }
+
+    /** Raw TCP server side: gets every connection to a port (the HTTP {@code services} are the other kind). */
+    interface Acceptor {
+        boolean admit();
+        /** A SYN arrived; return the listener for the new connection (set {@code c.pull} if wanted), or null to refuse. */
+        Listener accepted(Conn c);
+    }
+    final Map<Integer, Acceptor> acceptors = new java.util.concurrent.ConcurrentHashMap<>();
+    static final int WRITABLE_LOW = 128 * 1024;
+
+    /** Move up to {@code len} received bytes into {@code dst} (packet-loop thread only). */
+    int take(Conn c, byte[] dst, int off, int len) {
+        int n = Math.min(len, c.in.n);
+        System.arraycopy(c.in.b, c.in.head, dst, off, n);
+        c.in.drop(n);
+        return n;
+    }
+
+    /** The application consumed data or queued data: re-run delivery, open the window, send (packet-loop thread only). */
+    void poke(Conn c) {
+        if (conns.get(c.key) != c) return;
+        long now = clock.getAsLong();
+        if (c.state != SYN_RCVD && c.state != SYN_SENT && c.state != TIME_WAIT) {
+            parseRequests(c);
+            if (advWnd(c) - c.lastAdv >= Math.min(RCV_BUF / 2, 2 * c.mss)) tx(c, ACK, c.sndNxt, null, 0, 0, 0); // window update
+            output(c, now);
+        }
     }
 
     int mask = 0xffffff00, gw; // next hop for off-link destinations
@@ -70,7 +102,7 @@ final class NetStack {
 
     static final class Conn {
         final int rip, rport, lport; final long key; final byte[] rmac = new byte[6];
-        Kernel.Service svc; Listener listener; boolean macKnown = true, error, closedNotified;
+        Kernel.Service svc; Listener listener; boolean macKnown = true, error, closedNotified, pull; int lastAdv;
         int state;
         // send side
         int iss, sndUna, sndNxt, sndMax, sndWnd, sndWscale, rcvWscale, mss = 536;
@@ -262,10 +294,17 @@ final class NetStack {
         if (c == null) {
             if (rst) return;
             Kernel.Service svc = services.get(dport);
-            if (syn && !ackf && !fin && svc != null) {
-                if (conns.size() >= MAX_CONNS || synRcvd >= MAX_SYN_RCVD || !svc.admit()) { refused++; rawRst(src, rxf, dport, sport, 0, seq + 1, true); return; }
+            Acceptor acc = svc == null ? acceptors.get(dport) : null;
+            if (syn && !ackf && !fin && (svc != null || acc != null)) {
+                if (conns.size() >= MAX_CONNS || synRcvd >= MAX_SYN_RCVD) { refused++; rawRst(src, rxf, dport, sport, 0, seq + 1, true); return; }
+                if (svc != null ? !svc.admit() : !acc.admit()) {
+                    refused++;
+                    if (svc != null) rawRst(src, rxf, dport, sport, 0, seq + 1, true); // a quota says no: tell the client
+                    return; // a full accept queue: drop the SYN like Linux does; the client retransmits it and the queue may have room by then
+                }
                 c = new Conn(src, sport, dport, key);
                 c.svc = svc;
+                if (acc != null && (c.listener = acc.accepted(c)) == null) { refused++; rawRst(src, rxf, dport, sport, 0, seq + 1, true); return; }
                 System.arraycopy(rxf, 6, c.rmac, 0, 6);
                 parseSynOptions(c, t + 20, doff - 20);
                 c.irs = seq; c.rcvNxt = seq + 1;
@@ -316,6 +355,7 @@ final class NetStack {
         if (c.state == SYN_RCVD) {
             if (ack != c.iss + 1) { rawRst(src, rxf, dport, sport, ack, 0, false); return; }
             c.state = ESTAB; synRcvd--; c.sndUna = ack; c.sndWnd = win << c.sndWscale;
+            if (c.listener != null) c.listener.connected(c);
             if (c.srtt < 0 && c.rttTime != 0) rttSample(c, now - c.rttTime);
             c.rttTime = 0; c.rtoCount = 0; c.rtoDeadline = 0;
         } else if (!seqGt(c.sndUna, ack)) {
@@ -361,6 +401,7 @@ final class NetStack {
                 else if (c.state == LAST_ACK) { remove(c); return; }
             }
             parseRequests(c); // send buffer drained: a paused pipeline can go on
+            if (c.listener != null && c.snd.n < WRITABLE_LOW) c.listener.writable(c);
         } else if (ack == c.sndUna && dlen == 0 && !fin && c.sndNxt != c.sndUna && c.sndWnd == oldWnd) {
             c.dupAcks++;
             if (c.dupAcks == 3 && !c.inRecovery) {
@@ -453,7 +494,8 @@ final class NetStack {
     // ---------------------------------------------------------------- HTTP
     /** Parse and answer complete requests, as long as the send buffer has room. */
     private void parseRequests(Conn c) {
-        if (c.listener != null) { // outgoing connection: hand the bytes to the application
+        if (c.listener != null) { // raw connection: hand the bytes to the application
+            if (c.pull) { c.listener.readable(c); return; }
             if (c.in.n > 0) { byte[] d = java.util.Arrays.copyOfRange(c.in.b, c.in.head, c.in.head + c.in.n); int n = d.length; c.in.drop(n); c.listener.data(c, d, n); }
             return;
         }
@@ -506,7 +548,7 @@ final class NetStack {
                 int room = wnd - off;
                 if (room <= 0) { if (c.sndWnd == 0) windowStalls++; break; }
                 int n = Math.min(Math.min(avail, c.mss), room);
-                if (n < Math.min(avail, c.mss) && off > 0) break; // do not send a small segment while data is in flight
+                // no Nagle: a small segment goes out at once (servers set TCP_NODELAY; Nagle against a delayed ACK stalls a response by tens of ms)
                 if (!tx(c, ACK | PSH, c.sndNxt, c.snd.b, c.snd.head + off, n, 0)) { wantOut.add(c); return; }
                 if (c.rttTime == 0) { c.rttTime = now; c.rttSeq = c.sndNxt; }
                 c.sndNxt += n;
@@ -604,6 +646,7 @@ final class NetStack {
         ipHeader(f, 20 + tcpLen, c.rip);
         int t = 34;
         int wnd = advWnd(c);
+        c.lastAdv = wnd;
         int w16 = c.wsOk || (flags & SYN) != 0 ? Math.min(0xffff, wnd >> RCV_WSCALE) : Math.min(0xffff, wnd);
         if ((flags & SYN) != 0) w16 = Math.min(0xffff, wnd); // never scaled in a SYN
         p16(f, t, c.lport); p16(f, t + 2, c.rport); p32(f, t + 4, seq); p32(f, t + 8, c.rcvNxt);

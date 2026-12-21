@@ -45,6 +45,9 @@ final class Sys {
         return syscall(1002, i, seen, timeoutNs);
     }
 
+    /** Wake the packet loop if it sleeps in {@link #irqWait}. */
+    static void kick(int dev) { syscall(1006, dev, 0, 0); }
+
     static int gettid() { return (int) syscall(186, 0, 0, 0); }
 
     /** At most quotaUs of CPU per periodUs for thread tid (kernel scheduler); (0, 0) removes the cap. */

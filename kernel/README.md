@@ -196,6 +196,34 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 
 修复后：`Started Hello in 3.4 s`（1 vCPU）、`1.77 s`（2 vCPU），启动到首个响应 4.6 s 和 2.6 s。负载（Java `HttpClient`，客户端本身是瓶颈，所以只看稳定性）：1、8、32 连接约 1.8 k、5.7 k、7.6 k rps，12 万个请求 0 错误，日志里没有 exception。
 
+## Spring Boot 跑在形态 C 的 Java 网络栈上（`NioProvider`）
+
+目标：不改 Spring Boot 和 Tomcat，让它们的网络走 Java 写的 `NetStack`，而不是 LKL 的 socket。做法是用 `java.nio` 的 SPI 换掉底层：`-Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider`。
+
+- **`NioProvider`**（`formc/kernel/jkern/kernel/NioProvider.java`）：`ServerSocketChannel`（阻塞和非阻塞 accept）、`SocketChannel`、`Selector`（OP_ACCEPT / OP_READ / OP_WRITE）、`Socket` 和 `ServerSocket` 适配器。不支持主动连接、UDP、pipe。
+- **线程模型**：`NetStack` 只在包循环线程上运行。Tomcat 的线程通过每连接的有界缓冲和命令队列（`Kernel.post`）与它交互：
+  - 接收：循环把 `c.in` 搬进 128 KiB 的 `rx`，放不下的留在栈里，通告窗口随之缩小（反压）；应用读走数据后发一个命令让循环继续搬并发窗口更新。
+  - 发送：写入先进 256 KiB 的 `out`，循环按窗口移进 TCP 发送缓冲，发送缓冲排到低水位时通知"可写"。
+  - 选择器的就绪状态由这些缓冲计算；任何状态变化都递增版本号并唤醒等待者。
+  - 循环睡眠时用平台调用 1006 `jk_kick` 唤醒（`Sys.kick`）；`loopSleeping` 标志加命令队列的双重检查避免丢唤醒。
+- **启动方式**：`-Djkern.main=org.springframework.boot.loader.launch.JarLauncher -cp /app/sbmin.jar --add-modules ALL-SYSTEM -Djkern.apps=/none`，`Kernel` 先起网卡和包循环，再在线程 `jkern-main` 里调用应用的 `main`。LKL 没有网络（日志里 `net none`），所有 TCP 都走 Java。
+- 隔离：这个方式下 Spring Boot 在类路径的未命名模块里运行，没有 JPMS 能力限制；`NioProvider` 暂时也没有按应用授权端口。能力模型只对 `jkern.apps` 里的模块应用生效。
+
+**测试**（`formc/test/spring-run.sh c|b [SMP]`，同一套检查对形态 B 和形态 C 都跑）：`/hello`；0 到 1 MiB 共 7 种大小的下载逐字节校验；32 MiB 下载 SHA 匹配（约 90 MiB/s，形态 B 约 75 MiB/s）；0 B 到 24 MiB 的 POST，服务端算出的长度与 SHA 匹配（约 150 MiB/s）；单连接 2000 个 keep-alive 请求；客户端停读 1.5 s 的 6 MB 下载；20 个客户端中途 RST；150 个并发连接各下载 200 KB；50 个空闲连接不影响服务。SMP=1、2、4 都通过，SMP=1 连跑 8 次、SMP=2 连跑 3 次无失败。
+
+| Spring Boot `/hello`（Java `HttpClient`，2 vCPU） | 1 连接 | 8 连接 | 32 连接 |
+| --- | --- | --- | --- |
+| 形态 B（Tomcat 走 LKL socket） | 1.8 k rps | 5.5 k | 7.1 k |
+| **形态 C（Tomcat 走 NioProvider + NetStack）** | 1.7 k | **14.6 k** | **16.7 k** |
+
+启动：`Started Hello in 1.7 s`（2 vCPU），首个响应约 2.6 s，两种形态一致，宿主 Linux 上是 1.4 s。客户端本身也占 CPU，所以只作相对比较。
+
+**途中发现并修掉的问题**
+1. **每个请求多出 22 ms**：响应命令在循环里排在 `nic.flushTx()` 之后，帧排进了发送队列却要等下一轮（`irqWait` 的 20 ms 超时）才通知网卡。用事件时间戳（`-Djkern.nio.trace=true`）定位到 `flushed` 到下一个请求之间正好 20.5 ms；命令执行完立即 `flushTx()`。单连接 keep-alive 延迟 p50 从 21.6 ms 降到约 1.1–1.8 ms。
+2. **Nagle**：栈里有一条"有数据在途时不发小段"的规则，遇到 Linux 客户端的延迟 ACK 会停顿；Tomcat 本来就设 `TCP_NODELAY`，所以去掉了（这条规则不是 22 ms 的原因，但它是一个真实的隐患）。
+3. **accept 队列满时回了 RST**：150 个同时到达的连接超过 Tomcat 的 `acceptCount`（100）时，多出来的 SYN 被我们 RST，客户端看到 `ConnectionReset`（`SMP=1` 下 6 次里出现 1 次）。改成和 Linux 一样悄悄丢弃 SYN，让客户端重传；配额拒绝仍然回 RST。
+4. 测试里原来的"4 KiB 接收缓冲"慢读者在 Linux 回环（MSS 64 KB）上会因糗窗口避免卡在持续定时器上，与本栈无关，已改成 64 KiB 缓冲加停读。
+
 ## 形态 C 的 TCP 与资源配额
 
 ### TCP（`NetStack.java`）
@@ -232,7 +260,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 
 - SMP 用一把巨锁（见下一节），内核代码在多个 CPU 上仍是串行的，只有用户代码和 LKL 内部在并行。设备中断固定发给 CPU 0。最多 8 个 CPU（`MAX_CPUS`）；CPU 的 x2APIC ID 假定等于序号（QEMU 默认拓扑如此）。
 - 形态 B 的 HTTP 服务在多 CPU 下反而更慢，原因见 SMP 一节。
-- 形态 C 的 TCP 没有 SACK、时间戳、延迟 ACK，IP 分片直接丢弃，仅 IPv4。主动连接只有 `NetStack` 层的异步 API，还没有开放给应用的能力对象。见下一节。
+- 形态 C 的 TCP 没有 SACK、时间戳、延迟 ACK，IP 分片直接丢弃，仅 IPv4。主动连接只有 `NetStack` 层的异步 API；`NioProvider` 暂不支持 `SocketChannel.connect`。见下一节。
 - 形态 C 的资源配额只能**限制**，不能做到堆的硬分区：所有应用共用一个 Java 堆；失控的 worker 线程无法被终止（Java 没有 `Thread.stop`），只能冻结并放弃，其已分配的内存不会回收。
 - 形态 C 仍用 LKL 提供 ext4 根文件系统（JVM 自身的文件）。只有网络路径是 Java。
 - 文件 mmap 按需读入但仍是每进程私有副本（不与 LKL 页缓存共享页面）。没有 vDSO（时钟走 syscall）。`flock` 返回 ENOSYS（hsperfdata 警告）。

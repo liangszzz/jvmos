@@ -1,0 +1,465 @@
+package jkern.kernel;
+
+import java.io.IOException;
+import java.net.*;
+import java.nio.ByteBuffer;
+import java.nio.channels.*;
+import java.nio.channels.spi.AbstractSelectableChannel;
+import java.nio.channels.spi.AbstractSelectionKey;
+import java.nio.channels.spi.AbstractSelector;
+import java.nio.channels.spi.SelectorProvider;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * {@code java.nio} channels on top of the Java network stack ({@link NetStack}), so that unmodified
+ * NIO servers (Tomcat, Netty, Jetty) run on it: {@code -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider}.
+ *
+ * The stack is single threaded (the packet loop); application threads never touch it. They talk to it
+ * through per-connection buffers and a command queue ({@link Kernel#post}):
+ * <ul>
+ * <li>receive: the loop moves bytes from the connection's receive buffer into a bounded {@code rx} buffer
+ *     (128 KiB); what does not fit stays in the stack, so the advertised TCP window shrinks (back-pressure).
+ *     A read that frees space asks the loop to pull more and to send a window update.</li>
+ * <li>send: a write copies into a bounded {@code out} buffer (256 KiB); the loop moves it into the TCP send
+ *     buffer as the windows allow and reports "writable" when the send buffer drains.</li>
+ * <li>selectors compute readiness from this state; every state change bumps a version counter and wakes
+ *     waiting selects and blocking calls.</li>
+ * </ul>
+ * Supported: server sockets (blocking and non-blocking accept), stream sockets accepted from them,
+ * selectors (OP_ACCEPT/OP_READ/OP_WRITE). Not supported: outgoing connects, datagrams, pipes.
+ */
+public final class NioProvider extends SelectorProvider {
+    static final int RX_CAP = 128 * 1024, OUT_CAP = 256 * 1024;
+
+    // ------------------------------------------------------------------ shared wakeup
+    private static final Object LOCK = new Object();
+    private static long version;
+
+    static long version() { synchronized (LOCK) { return version; } }
+    static void signal() { synchronized (LOCK) { version++; LOCK.notifyAll(); } }
+    /** Wait until the version differs from {@code v} (or the timeout, 0 = forever). */
+    static void await(long v, long ms) {
+        synchronized (LOCK) {
+            if (version != v || Thread.currentThread().isInterrupted()) return;
+            try { LOCK.wait(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+    }
+
+    static NetStack net() { return Kernel.net; }
+
+    // ---- optional event trace (-Djkern.nio.trace=true): where does a request spend its time?
+    static final boolean TRACE = Boolean.getBoolean("jkern.nio.trace");
+    private static final java.util.concurrent.ConcurrentLinkedQueue<String> TR = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    static void tr(String ev) { if (TRACE) TR.add(String.format("%d %s %s", System.nanoTime() / 1000, Thread.currentThread().getName(), ev)); }
+    static {
+        if (TRACE) Thread.ofPlatform().daemon().name("nio-trace").start(() -> {
+            for (;;) {
+                try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
+                int n = 0; String s;
+                while ((s = TR.poll()) != null) { if (n++ < 400) Kernel.log("tr " + s); }
+            }
+        });
+    }
+
+    public NioProvider() { }
+
+    public java.nio.channels.DatagramChannel openDatagramChannel() throws IOException { throw new UnsupportedOperationException("datagrams"); }
+    public java.nio.channels.DatagramChannel openDatagramChannel(ProtocolFamily family) throws IOException { throw new UnsupportedOperationException("datagrams"); }
+    public Pipe openPipe() throws IOException { throw new UnsupportedOperationException("pipes"); }
+    public AbstractSelector openSelector() throws IOException { return new Sel(this); }
+    public ServerSocketChannel openServerSocketChannel() throws IOException { return new Srv(this); }
+    public SocketChannel openSocketChannel() throws IOException { throw new UnsupportedOperationException("outgoing connections"); }
+
+    interface Ready { int ready(int ops); }
+
+    static InetSocketAddress addr(int ip, int port) {
+        try { return new InetSocketAddress(InetAddress.getByAddress(new byte[] { (byte) (ip >>> 24), (byte) (ip >>> 16), (byte) (ip >>> 8), (byte) ip }), port); }
+        catch (UnknownHostException e) { throw new IllegalStateException(e); }
+    }
+
+    // ------------------------------------------------------------------ server socket
+    static final class Srv extends ServerSocketChannel implements NetStack.Acceptor, Ready {
+        final NioProvider prov;
+        volatile int port = -1;
+        int backlog = 128;
+        private final ArrayDeque<Sock> q = new ArrayDeque<>();
+        private ServerSocket adapter;
+
+        Srv(NioProvider p) { super(p); prov = p; }
+
+        public ServerSocketChannel bind(SocketAddress local, int backlog) throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            if (port >= 0) throw new AlreadyBoundException();
+            int p = local == null ? 0 : ((InetSocketAddress) local).getPort();
+            if (p == 0) p = 20000 + (int) (System.nanoTime() % 20000);
+            if (net().services.containsKey(p) || net().acceptors.putIfAbsent(p, this) != null) throw new BindException("Address already in use");
+            this.backlog = backlog > 0 ? backlog : 128;
+            port = p;
+            return this;
+        }
+
+        public SocketChannel accept() throws IOException {
+            for (;;) {
+                if (!isOpen()) throw new ClosedChannelException();
+                long v = version();
+                Sock s;
+                synchronized (q) { s = q.poll(); }
+                if (s != null) return s;
+                if (!isBlocking()) return null;
+                await(v, 0);
+                if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
+            }
+        }
+
+        // NetStack.Acceptor, called on the packet loop
+        public boolean admit() { synchronized (q) { return q.size() < backlog; } }
+        public NetStack.Listener accepted(NetStack.Conn c) { c.pull = true; return new Sock(prov, c, this); }
+        void offer(Sock s) { synchronized (q) { q.add(s); } signal(); }
+
+        public int ready(int ops) { synchronized (q) { return (ops & SelectionKey.OP_ACCEPT) != 0 && !q.isEmpty() ? SelectionKey.OP_ACCEPT : 0; } }
+
+        protected void implCloseSelectableChannel() {
+            int p = port;
+            if (p >= 0) net().acceptors.remove(p, this);
+            Sock[] left;
+            synchronized (q) { left = q.toArray(new Sock[0]); q.clear(); }
+            for (Sock s : left) Kernel.post(() -> net().abort(s.c));
+            signal();
+        }
+        protected void implConfigureBlocking(boolean block) { }
+
+        public SocketAddress getLocalAddress() throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            return port < 0 ? null : addr(Kernel.localIp, port);
+        }
+        public <T> ServerSocketChannel setOption(SocketOption<T> name, T value) { return this; }
+        @SuppressWarnings("unchecked")
+        public <T> T getOption(SocketOption<T> name) {
+            if (name == StandardSocketOptions.SO_RCVBUF) return (T) Integer.valueOf(65536);
+            if (name == StandardSocketOptions.SO_REUSEADDR) return (T) Boolean.TRUE;
+            return null;
+        }
+        public Set<SocketOption<?>> supportedOptions() { return Set.of(StandardSocketOptions.SO_RCVBUF, StandardSocketOptions.SO_REUSEADDR); }
+
+        public synchronized ServerSocket socket() {
+            if (adapter == null) {
+                try {
+                    Srv me = this;
+                    adapter = new ServerSocket() {
+                        public void bind(SocketAddress a) throws IOException { me.bind(a, 50); }
+                        public void bind(SocketAddress a, int b) throws IOException { me.bind(a, b); }
+                        public void setReceiveBufferSize(int n) { }
+                        public int getReceiveBufferSize() { return 65536; }
+                        public void setReuseAddress(boolean b) { }
+                        public boolean getReuseAddress() { return true; }
+                        public void setSoTimeout(int t) { }
+                        public int getSoTimeout() { return 0; }
+                        public int getLocalPort() { return me.port; }
+                        public InetAddress getInetAddress() { return me.port < 0 ? null : addr(Kernel.localIp, me.port).getAddress(); }
+                        public SocketAddress getLocalSocketAddress() { return me.port < 0 ? null : addr(Kernel.localIp, me.port); }
+                        public boolean isBound() { return me.port >= 0; }
+                        public boolean isClosed() { return !me.isOpen(); }
+                        public void close() throws IOException { me.close(); }
+                        public ServerSocketChannel getChannel() { return me; }
+                        public <T> ServerSocket setOption(SocketOption<T> n, T v) { return this; }
+                        public void setPerformancePreferences(int a, int b, int c) { }
+                    };
+                } catch (IOException e) { throw new IllegalStateException(e); }
+            }
+            return adapter;
+        }
+    }
+
+    // ------------------------------------------------------------------ connected stream socket
+    static final class Sock extends SocketChannel implements NetStack.Listener, Ready {
+        final NioProvider prov; final NetStack.Conn c; final Srv srv;
+        final NetStack.ByteBuf rx = new NetStack.ByteBuf(8192), out = new NetStack.ByteBuf(8192);
+        volatile boolean eof, dead, error, closing, finSent, outShut, finPending;
+        private final AtomicBoolean pokePending = new AtomicBoolean(), flushPending = new AtomicBoolean();
+        private Socket adapter;
+
+        Sock(NioProvider p, NetStack.Conn c, Srv s) { super(p); prov = p; this.c = c; srv = s; }
+
+        // ---- packet-loop side (NetStack.Listener)
+        public void connected(NetStack.Conn conn) { srv.offer(this); }
+        public void data(NetStack.Conn conn, byte[] d, int n) { }
+        public void readable(NetStack.Conn conn) { pull(); }
+        public void peerClosed(NetStack.Conn conn) { finPending = true; pull(); }
+        public void closed(NetStack.Conn conn, boolean err) { error = err; dead = true; signal(); }
+        public void writable(NetStack.Conn conn) { flushOut(); signal(); }
+
+        private void pull() {
+            boolean any = false;
+            synchronized (rx) {
+                while (c.in.n > 0 && rx.n < RX_CAP) {
+                    int k = Math.min(c.in.n, RX_CAP - rx.n);
+                    rx.add(c.in.b, c.in.head, k);
+                    c.in.drop(k);
+                    any = true;
+                }
+            }
+            if (finPending && c.in.n == 0 && !eof) { eof = true; any = true; }
+            if (any) { tr("pull"); signal(); }
+        }
+
+        void flushOut() {
+            if (dead) return;
+            boolean moved = false;
+            synchronized (out) {
+                while (out.n > 0 && c.snd.n < NetStack.SND_BUF_MAX / 2) {
+                    int k = Math.min(out.n, 32768);
+                    net().send(c, out.b, out.head, k);
+                    out.drop(k);
+                    moved = true;
+                }
+            }
+            if ((closing || outShut) && !finSent && out.n == 0) { finSent = true; net().close(c); }
+            if (moved) { tr("flushed"); signal(); }
+        }
+
+        private void requestPoke() { if (pokePending.compareAndSet(false, true)) Kernel.post(() -> { pokePending.set(false); net().poke(c); }); }
+        private void requestFlush() { if (flushPending.compareAndSet(false, true)) Kernel.post(() -> { flushPending.set(false); flushOut(); }); }
+
+        // ---- application side
+        public int read(ByteBuffer dst) throws IOException {
+            for (;;) {
+                if (!isOpen()) throw new ClosedChannelException();
+                long v = version();
+                boolean fin = eof || dead, err = error; // sampled before rx: everything delivered before the flag is in rx
+                int n;
+                synchronized (rx) {
+                    n = Math.min(rx.n, dst.remaining());
+                    if (n > 0) { dst.put(rx.b, rx.head, n); rx.drop(n); }
+                }
+                if (n > 0) { tr("read " + n); requestPoke(); return n; }
+                if (err) throw new IOException("Connection reset by peer");
+                if (fin) return -1;
+                if (!dst.hasRemaining() || !isBlocking()) return 0;
+                await(v, 0);
+                if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
+            }
+        }
+
+        public long read(ByteBuffer[] dsts, int off, int len) throws IOException {
+            long total = 0;
+            for (int i = off; i < off + len; i++) {
+                if (!dsts[i].hasRemaining()) continue;
+                int n = read(dsts[i]);
+                if (n < 0) return total == 0 ? -1 : total;
+                total += n;
+                if (dsts[i].hasRemaining()) break;
+            }
+            return total;
+        }
+
+        public int write(ByteBuffer src) throws IOException {
+            for (;;) {
+                if (!isOpen()) throw new ClosedChannelException();
+                if (error || dead || outShut) throw new IOException("Broken pipe");
+                long v = version();
+                int n;
+                synchronized (out) {
+                    n = Math.min(OUT_CAP - out.n, src.remaining());
+                    if (n > 0) {
+                        if (src.hasArray()) { out.add(src.array(), src.arrayOffset() + src.position(), n); src.position(src.position() + n); }
+                        else { byte[] t = new byte[n]; src.get(t); out.add(t, 0, n); }
+                    }
+                }
+                if (n > 0) { tr("write " + n); requestFlush(); return n; }
+                if (!src.hasRemaining() || !isBlocking()) return 0;
+                await(v, 0);
+                if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
+            }
+        }
+
+        public long write(ByteBuffer[] srcs, int off, int len) throws IOException {
+            long total = 0;
+            for (int i = off; i < off + len; i++) {
+                if (!srcs[i].hasRemaining()) continue;
+                int n = write(srcs[i]);
+                total += n;
+                if (srcs[i].hasRemaining()) break;
+            }
+            return total;
+        }
+
+        public int ready(int ops) {
+            int r = 0;
+            if ((ops & SelectionKey.OP_READ) != 0) { synchronized (rx) { if (rx.n > 0 || eof || dead || error) r |= SelectionKey.OP_READ; } }
+            if ((ops & SelectionKey.OP_WRITE) != 0) { synchronized (out) { if (dead || error || out.n < OUT_CAP) r |= SelectionKey.OP_WRITE; } }
+            return r;
+        }
+
+        protected void implCloseSelectableChannel() {
+            closing = true;
+            Kernel.post(this::flushOut);
+            signal();
+        }
+        protected void implConfigureBlocking(boolean block) { }
+
+        public SocketChannel shutdownInput() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return this; }
+        public SocketChannel shutdownOutput() throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            outShut = true;
+            Kernel.post(this::flushOut);
+            return this;
+        }
+        public boolean isConnected() { return isOpen() && !dead; }
+        public boolean isConnectionPending() { return false; }
+        public boolean connect(SocketAddress remote) throws IOException { throw new AlreadyConnectedException(); }
+        public boolean finishConnect() throws IOException { return true; }
+        public SocketChannel bind(SocketAddress local) throws IOException { throw new AlreadyBoundException(); }
+        public SocketAddress getRemoteAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return addr(c.rip, c.rport); }
+        public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return addr(Kernel.localIp, c.lport); }
+        public <T> SocketChannel setOption(SocketOption<T> name, T value) { return this; }
+        @SuppressWarnings("unchecked")
+        public <T> T getOption(SocketOption<T> name) {
+            if (name == StandardSocketOptions.TCP_NODELAY || name == StandardSocketOptions.SO_KEEPALIVE) return (T) Boolean.FALSE;
+            if (name == StandardSocketOptions.SO_RCVBUF || name == StandardSocketOptions.SO_SNDBUF) return (T) Integer.valueOf(65536);
+            return null;
+        }
+        public Set<SocketOption<?>> supportedOptions() {
+            return Set.of(StandardSocketOptions.TCP_NODELAY, StandardSocketOptions.SO_KEEPALIVE, StandardSocketOptions.SO_RCVBUF, StandardSocketOptions.SO_SNDBUF);
+        }
+
+        public synchronized Socket socket() {
+            if (adapter == null) {
+                try {
+                    Sock me = this;
+                    adapter = new Socket() {
+                        public void setTcpNoDelay(boolean b) { }
+                        public boolean getTcpNoDelay() { return false; }
+                        public void setKeepAlive(boolean b) { }
+                        public boolean getKeepAlive() { return false; }
+                        public void setSoLinger(boolean on, int l) { }
+                        public int getSoLinger() { return -1; }
+                        public void setReuseAddress(boolean b) { }
+                        public boolean getReuseAddress() { return false; }
+                        public void setReceiveBufferSize(int n) { }
+                        public int getReceiveBufferSize() { return 65536; }
+                        public void setSendBufferSize(int n) { }
+                        public int getSendBufferSize() { return 65536; }
+                        public void setSoTimeout(int t) { }
+                        public int getSoTimeout() { return 0; }
+                        public void setOOBInline(boolean b) { }
+                        public boolean getOOBInline() { return false; }
+                        public void setTrafficClass(int t) { }
+                        public int getTrafficClass() { return 0; }
+                        public InetAddress getInetAddress() { return addr(me.c.rip, me.c.rport).getAddress(); }
+                        public InetAddress getLocalAddress() { return addr(Kernel.localIp, me.c.lport).getAddress(); }
+                        public int getPort() { return me.c.rport; }
+                        public int getLocalPort() { return me.c.lport; }
+                        public SocketAddress getRemoteSocketAddress() { return addr(me.c.rip, me.c.rport); }
+                        public SocketAddress getLocalSocketAddress() { return addr(Kernel.localIp, me.c.lport); }
+                        public boolean isConnected() { return me.isConnected(); }
+                        public boolean isBound() { return true; }
+                        public boolean isClosed() { return !me.isOpen(); }
+                        public boolean isInputShutdown() { return false; }
+                        public boolean isOutputShutdown() { return me.outShut; }
+                        public void close() throws IOException { me.close(); }
+                        public void shutdownInput() { }
+                        public void shutdownOutput() throws IOException { me.shutdownOutput(); }
+                        public SocketChannel getChannel() { return me; }
+                        public <T> Socket setOption(SocketOption<T> n, T v) { return this; }
+                    };
+                } catch (Exception e) { throw new IllegalStateException(e); }
+            }
+            return adapter;
+        }
+    }
+
+    // ------------------------------------------------------------------ selector
+    static final class Key extends AbstractSelectionKey {
+        final Sel sel; final SelectableChannel ch; volatile int interest; volatile int ready;
+        Key(Sel s, SelectableChannel c, int ops, Object att) { sel = s; ch = c; interest = ops; attach(att); }
+        public SelectableChannel channel() { return ch; }
+        public Selector selector() { return sel; }
+        public int interestOps() { if (!isValid()) throw new CancelledKeyException(); return interest; }
+        public SelectionKey interestOps(int ops) {
+            if (!isValid()) throw new CancelledKeyException();
+            if ((ops & ~ch.validOps()) != 0) throw new IllegalArgumentException();
+            interest = ops;
+            signal(); // a select that is waiting re-evaluates
+            return this;
+        }
+        public int readyOps() { if (!isValid()) throw new CancelledKeyException(); return ready; }
+    }
+
+    static final class Sel extends AbstractSelector {
+        private final Set<SelectionKey> keys = ConcurrentHashMap.newKeySet();
+        private final Set<SelectionKey> selected = new HashSet<>();
+        private volatile boolean woken;
+
+        Sel(SelectorProvider p) { super(p); }
+
+        public Set<SelectionKey> keys() { if (!isOpen()) throw new ClosedSelectorException(); return Collections.unmodifiableSet(keys); }
+        public Set<SelectionKey> selectedKeys() { if (!isOpen()) throw new ClosedSelectorException(); return selected; }
+
+        protected SelectionKey register(AbstractSelectableChannel ch, int ops, Object att) {
+            if (!(ch instanceof Ready)) throw new IllegalSelectorException();
+            Key k = new Key(this, ch, ops, att);
+            keys.add(k);
+            signal();
+            return k;
+        }
+
+        public int selectNow() throws IOException { woken = false; return doSelect(-1); }
+        public int select(long timeout) throws IOException { if (timeout < 0) throw new IllegalArgumentException(); return doSelect(timeout); }
+        public int select() throws IOException { return doSelect(0); }
+        public Selector wakeup() { woken = true; signal(); return this; }
+
+        private void flushCancelled() {
+            Set<SelectionKey> cancelled = cancelledKeys();
+            synchronized (cancelled) {
+                for (SelectionKey k : cancelled) { keys.remove(k); selected.remove(k); deregister((AbstractSelectionKey) k); }
+                cancelled.clear();
+            }
+        }
+
+        private int scan() {
+            int n = 0;
+            for (SelectionKey sk : keys) {
+                Key k = (Key) sk;
+                if (!k.isValid()) continue;
+                int r = ((Ready) k.ch).ready(k.interest);
+                if (r == 0) continue;
+                if (selected.contains(k)) { int old = k.ready; if ((old | r) != old) { k.ready = old | r; n++; } }
+                else { k.ready = r; selected.add(k); n++; }
+            }
+            return n;
+        }
+
+        /** timeout: -1 = do not wait, 0 = wait forever, >0 = milliseconds. */
+        private int doSelect(long timeout) throws IOException {
+            if (!isOpen()) throw new ClosedSelectorException();
+            long deadline = timeout > 0 ? System.nanoTime() + timeout * 1_000_000L : 0;
+            for (;;) {
+                long v = version();
+                flushCancelled();
+                int n = scan();
+                if (n > 0 || timeout < 0) { if (n > 0) tr("select " + n); return n; }
+                if (woken) { woken = false; return 0; }
+                if (Thread.currentThread().isInterrupted()) return 0;
+                long wait = 0;
+                if (timeout > 0) {
+                    long rem = deadline - System.nanoTime();
+                    if (rem <= 0) return 0;
+                    wait = Math.max(1, rem / 1_000_000L);
+                }
+                await(v, wait);
+                if (!isOpen()) throw new ClosedSelectorException();
+            }
+        }
+
+        protected void implCloseSelector() throws IOException {
+            wakeup();
+            for (SelectionKey k : new HashSet<>(keys)) k.cancel();
+            flushCancelled();
+        }
+    }
+}

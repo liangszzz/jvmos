@@ -6,6 +6,7 @@
  *   1002 jk_irq_wait(index, seen, ns)     -> interrupt count (blocks while == seen)
  *   1003 jk_stats(u64 out[8])             -> platform counters
  *   1004 jk_cpu_cap(tid, quota_us, period_us) -> CPU bandwidth cap for a thread
+ *   1006 jk_kick(index)                   -> wake the sleeper of jk_irq_wait
  *   1005 jk_thread_stat(tid, u64 out[4])  -> cpu ns, throttle count, used in period, state
  */
 #include "kernel.h"
@@ -55,6 +56,12 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 			if (!(t->sigpending & ~t->sigmask)) block_on_timeout(&d->q, now_ns() + a2);
 		}
 		return d->count;
+	}
+	case 1006: { /* jk_kick(index): behave as if the device interrupted (wakes a jk_irq_wait sleeper) */
+		if (a0 < 0 || a0 >= nr_jdevs) return -19;
+		jdevs[a0].count++;
+		wake_all_preempt(&jdevs[a0].q);
+		return 0;
 	}
 	case 1004: { /* jk_cpu_cap(tid, quota_us, period_us): at most quota of CPU per period; 0,0 removes the cap */
 		struct thread *t = find_thread(a0);
