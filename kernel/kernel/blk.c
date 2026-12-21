@@ -137,6 +137,7 @@ static long blk_xfer(int write, u64 sector, const u64 *pages, int n)
 /* read n pages starting at 4 KiB block `blk` into the (physical == virtual) pages */
 long blk_read_pages(u64 blk, const u64 *pages, int n)
 {
+	{ extern bool nvme_active(void); extern long nvme_read_pages(u64, const u64 *, int); if (nvme_active()) return nvme_read_pages(blk, pages, n); }
 	if (!blk_up) return -5;
 	if ((blk + n) * 8 > blk_sectors) return -5;
 	while (n > 0) {

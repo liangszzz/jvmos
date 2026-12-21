@@ -21,14 +21,25 @@ PROG=${PROG:-/lib64/ld-linux-x86-64.so.2 /jre/bin/java}
 RSNAP=,snapshot=on
 [ "${PERSIST:-0}" = 1 ] && RSNAP=
 # DATA=file: a second virtio-blk disk, persistent (never snapshotted); form C hands it to Java
-# DATABUS=nvme: the data disk is an NVMe controller on PCIe instead (the machine then needs ACPI and PCIe: QEMU microvm has
-# PCIe only with acpi=on); NVME_LBA=4096 gives it 4 KiB logical blocks.
-DATADISK=(); MACHINE=microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off
+# ROOTBUS=nvme / DATABUS=nvme: the root / data disk is an NVMe controller on PCIe instead of virtio-mmio (the machine then needs
+# ACPI and PCIe: QEMU microvm has PCIe only with acpi=on); NVME_LBA=4096 gives the controllers 4 KiB logical blocks.
+MACHINE=${MACHINE:-microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off}
+NVMEOPT=${NVME_LBA:+,logical_block_size=$NVME_LBA,physical_block_size=$NVME_LBA}
+if [ "${ROOTBUS:-virtio}" = nvme ] || { [ -n "${DATA:-}" ] && [ "${DATABUS:-virtio}" = nvme ]; }; then
+  MACHINE=microvm,acpi=on,pcie=on,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off
+  KARGS="$KARGS jk.virtio_irq_base=16" # with PCIe QEMU wires the virtio-mmio transports to GSI 16+i, not 5+i; no command line entries list them
+fi
+ROOTDISK=(-drive id=root,file="$DISK",format=raw,if=none,cache=unsafe$RSNAP)
+if [ "${ROOTBUS:-virtio}" = nvme ]; then
+  KARGS="$KARGS jk.root=nvme"
+  ROOTDISK+=(-device nvme,drive=root,serial=jkroot$NVMEOPT) # declared before the data disk: the kernel takes the first controller
+else
+  ROOTDISK+=(-device virtio-blk-device,drive=root)
+fi
+DATADISK=()
 if [ -n "${DATA:-}" ]; then
   if [ "${DATABUS:-virtio}" = nvme ]; then
-    MACHINE=microvm,acpi=on,pcie=on,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off
-    KARGS="$KARGS jk.virtio_irq_base=16" # with PCIe QEMU wires the virtio-mmio transports to GSI 16+i, not 5+i; no command line entries list them
-    DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device nvme,drive=data,serial=jkdata${NVME_LBA:+,logical_block_size=$NVME_LBA,physical_block_size=$NVME_LBA})
+    DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device nvme,drive=data,serial=jkdata$NVMEOPT)
   else
     DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device virtio-blk-device,drive=data)
   fi
@@ -38,7 +49,7 @@ qemu-system-x86_64 -machine $MACHINE \
   -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \
   -kernel "$KERNEL" \
   -append "$KARGS -- $PROG $*" \
-  -drive id=root,file="$DISK",format=raw,if=none,cache=unsafe$RSNAP -device virtio-blk-device,drive=root \
+  "${ROOTDISK[@]}" \
   "${DATADISK[@]}" \
   "${net[@]}" \
   -device isa-debug-exit,iobase=0xf4,iosize=4 ${PIDFILE:+-pidfile $PIDFILE}

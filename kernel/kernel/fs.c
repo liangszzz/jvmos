@@ -687,13 +687,14 @@ static void fs_setup_stdio(void)
 
 /* GSI of virtio-mmio transport 0 when the command line does not say (QEMU microvm: 5; with ACPI + PCIe: 16): jk.virtio_irq_base= */
 int virtio_irq_base = 5;
+bool root_nvme; /* jk.root=nvme: the root is on NVMe even if there are virtio disks (they then belong to Java) */
 
 static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
 {
 	u32 id = *(volatile u32 *)(base + 8);
 	if (id == 1 && (base == java_dev_base || java_dev_base == 1)) { jdev_add(base, gsi); java_dev_base = base; return have_blk; }
-	if (id == 2 && !have_blk && blk_init(base, gsi) == 0) { *took_blk = true; return true; }
-	if (id == 2 && have_blk && java_dev_base) { jdev_add(base, gsi); }
+	if (id == 2 && !have_blk && !root_nvme && blk_init(base, gsi) == 0) { *took_blk = true; return true; }
+	if (id == 2 && (have_blk || root_nvme) && java_dev_base) { jdev_add(base, gsi); }
 	return have_blk; /* a further disk belongs to Java (the data store) */
 }
 
@@ -719,12 +720,18 @@ void fs_boot(const char *devices)
 			if (*(volatile u32 *)base != 0x74726976) continue;
 			have_blk = virtio_probe(base, virtio_irq_base + i, have_blk, &took);
 		}
-	if (!have_blk) panic("no virtio-blk disk");
+	if (!have_blk) { /* no virtio root disk: an NVMe controller on PCIe */
+		extern int nvme_init(void);
+		int r = nvme_init();
+		if (r == 0) have_blk = true;
+		else if (root_nvme) panic("jk.root=nvme: no usable NVMe disk (%d)", r);
+	}
+	if (!have_blk) panic("no root disk (virtio-blk or NVMe)");
 	if (e4_mount() < 0) panic("cannot mount the root file system");
 	vroot = e4_root();
 	dev_init();
 	fs_setup_stdio();
-	kprintf("jkern: native root (ext4 read-only on virtio-blk, tmpfs on /tmp) ready in %lu ms\n", (now_ns() - t0) / 1000000);
+	kprintf("jkern: native root (ext4 read-only, tmpfs on /tmp) ready in %lu ms\n", (now_ns() - t0) / 1000000);
 }
 
 long fs_read_all(const char *path, u8 **buf, size_t *len)

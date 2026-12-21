@@ -58,6 +58,9 @@ final class Sys {
         }
     }
 
+    /** bus<<8|dev<<3|fn of the NVMe controller the platform layer reads the root file system from, or -1. */
+    static long rootDisk() { return syscall(1011, 0, 0, 0); }
+
     /** Interrupt count of device i; blocks up to timeoutNs while it is still {@code seen}. */
     static long irqWait(int i, long seen, long timeoutNs) {
         return syscall(1002, i, seen, timeoutNs);
