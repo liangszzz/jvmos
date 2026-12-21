@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # What an application can do to the kernel through shared resources: heap exhaustion and CPU hogging.
 # heap-probe.sh: heap full + a burst of connections (default guard, heap:80 shedding, heap:100 = shedding off, kernel hits OOM itself)
+# safepoint-test.sh: a tight loop in one application thread must not hold up safepoints (and with them the kernel)
 # cpu-test.sh:   jkern.main.quota=cpu:N shares N% of one CPU between all threads of the application
 fails=0
 for args in "" "-Djkern.main.quota=heap:80" "-Djkern.main.quota=heap:100"; do
@@ -8,5 +9,7 @@ for args in "" "-Djkern.main.quota=heap:80" "-Djkern.main.quota=heap:100"; do
   [ "$r" = "FAILURES: 0" ] || fails=$((fails+1))
 done
 r=$(/data/formbc/formc/test/cpu-test.sh 2>&1 | grep -E "ok  |FAIL|FAILURES"); echo "$r"
+echo "$r" | grep -q "FAILURES: 0" || fails=$((fails+1))
+r=$(/data/formbc/formc/test/safepoint-test.sh 2>&1 | grep -E "ok  |FAIL|FAILURES|System.gc"); echo "$r"
 echo "$r" | grep -q "FAILURES: 0" || fails=$((fails+1))
 echo "FAILURES: $fails"

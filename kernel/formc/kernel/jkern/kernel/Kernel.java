@@ -139,12 +139,33 @@ public final class Kernel {
                 }
             });
         }
+        if (Boolean.getBoolean("jkern.looplat")) Thread.ofPlatform().daemon().name("jkern-looplat").start(() -> { // how long the packet loop takes to run a command
+            double max = 0; long lastLog = System.nanoTime();
+            for (;;) {
+                try { Thread.sleep(20); } catch (InterruptedException e) { return; }
+                java.util.concurrent.atomic.AtomicLong done = new java.util.concurrent.atomic.AtomicLong();
+                long t = System.nanoTime();
+                post(() -> done.set(System.nanoTime()));
+                while (done.get() == 0 && System.nanoTime() - t < 30_000_000_000L) Thread.onSpinWait();
+                max = Math.max(max, ((done.get() == 0 ? System.nanoTime() : done.get()) - t) / 1e6);
+                if (System.nanoTime() - lastLog > 1_000_000_000L) { log(String.format("looplat: max %.1f ms in the last second", max)); max = 0; lastLog = System.nanoTime(); }
+            }
+        });
         if (Boolean.getBoolean("jkern.cpudebug")) Thread.ofPlatform().daemon().name("jkern-cpudebug").start(() -> { // CPU the application group used, once a second
             long[] last = Sys.groupStat(); long lt = System.nanoTime();
             for (;;) {
                 try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
                 long[] g = Sys.groupStat(); long t = System.nanoTime();
                 log(String.format("cpudebug: group used %.0f%% of one CPU over %.0f ms, %d throttle events", (g[0] - last[0]) * 100.0 / (t - lt), (t - lt) / 1e6, g[1] - last[1]));
+                if ("dump".equals(System.getProperty("jkern.cpudebug.mode"))) // what the application's threads are doing
+                    for (var e : Thread.getAllStackTraces().entrySet()) {
+                        String n = e.getKey().getName();
+                        if (!n.startsWith("http-nio") && !n.startsWith("Catalina")) continue;
+                        StringBuilder sb = new StringBuilder(n + " " + e.getKey().getState());
+                        StackTraceElement[] st = e.getValue();
+                        for (int i = 0; i < Math.min(5, st.length); i++) sb.append(" < ").append(st[i].getClassName().replaceAll("^.*\\.", "")).append('.').append(st[i].getMethodName());
+                        log("dump: " + sb);
+                    }
                 last = g; lt = t;
             }
         });

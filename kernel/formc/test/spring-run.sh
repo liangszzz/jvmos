@@ -6,7 +6,7 @@ set -uo pipefail
 M=${1:-c}; N=${2:-2}; PIDF=/tmp/spr.pid; rm -f $PIDF
 COMMON="DISK=$FBC/out/root-sb.ext4 SMP=$N MEM=1G PIDFILE=$PIDF NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080"
 if [ $M = c ]; then
-  env JAVADEV=1 $COMMON NET=user taskset -c 2-$((N+3)) ./run.sh --module-path /formc/mods --add-modules $JK_MODS --enable-native-access=jkern.kernel --illegal-native-access=deny \
+  env JAVADEV=1 $COMMON NET=user taskset -c 2-$((N+3)) ./run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel --illegal-native-access=deny \
     -cp /app/sbmin.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
     -Djkern.main=org.springframework.boot.loader.launch.JarLauncher -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > /tmp/spr.log 2>&1 < /dev/null &
 else

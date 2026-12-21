@@ -215,6 +215,7 @@ struct thread {
 	   until the period ends. cap_period == 0: no cap. */
 	u64 enq_ns; /* when it was put on the run queue */
 	u64 cap_quota, cap_period, cap_used, cap_end, cap_mark, cap_throttles;
+	u64 grp_pused, grp_pgen; /* CPU time it ran in the group's current period (fairness) */
 	u64 grp_resv, grp_gen; /* CPU time reserved from the application group's budget, and the period it was reserved in */
 	bool in_grp; /* member of the application CPU group (jk_group_join; inherited by clone) */
 	void (*kfn)(void *); void *karg;

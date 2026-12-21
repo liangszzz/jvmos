@@ -250,6 +250,8 @@ static void grp_charge(struct thread *t, u64 now) /* what t ran since its mark *
 	if (d > app_grp.period) d = app_grp.period; /* a stale mark (the group was configured while it ran) */
 	t->cap_mark = now;
 	app_grp.total_ns += d;
+	if (t->grp_pgen != app_grp.gen) { t->grp_pgen = app_grp.gen; t->grp_pused = 0; }
+	t->grp_pused += d;
 	if (t->grp_gen != app_grp.gen) { t->grp_resv = 0; t->grp_gen = app_grp.gen; app_grp.used += d; return; } /* reserved in a past period */
 	if (d <= t->grp_resv) t->grp_resv -= d; else { app_grp.used += d - t->grp_resv; t->grp_resv = 0; }
 }
@@ -491,7 +493,16 @@ void sched_tick(void)
 	if (t != idle_thread && grp_member(t)) {
 		u64 now = now_ns();
 		grp_charge(t, now);
-		if (!grp_reserve(t, now)) { app_grp.throttles++; grp_release(t); block_on_timeout(NULL, app_grp.end); return; }
+		if (!grp_reserve(t, now)) {
+			/* Out of budget until the period ends. Fairness: all throttled threads wake at the boundary and the first ones
+			   reserve the whole budget, so a thread that wants a little (a request handler) would always be last behind
+			   CPU hogs. The less a thread ran in this period, the earlier it wakes (max-min fairness, 1/16 ns per ns used). */
+			u64 used = t->grp_pgen == app_grp.gen ? t->grp_pused : 0, delay = used >> 4;
+			if (delay > 500000) delay = 500000;
+			app_grp.throttles++; grp_release(t);
+			block_on_timeout(NULL, app_grp.end + delay);
+			return;
+		}
 		{ u64 nd = next_deadline(now); u64 mine = now + t->grp_resv; timer_program(nd < mine ? nd : mine); } /* the handler ran before this tick: re-arm for the reservation */
 	}
 	if (t->cap_period && t != idle_thread) {
