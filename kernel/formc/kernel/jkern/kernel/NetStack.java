@@ -71,6 +71,8 @@ final class NetStack {
         boolean admit();
         /** A SYN arrived; return the listener for the new connection (set {@code c.pull} if wanted), or null to refuse. */
         Listener accepted(Conn c);
+        /** After admit() said no: answer with RST (a quota) instead of dropping the SYN (a full accept queue). */
+        default boolean resetOnRefuse() { return false; }
     }
     final Map<Integer, Acceptor> acceptors = new java.util.concurrent.ConcurrentHashMap<>();
     static final int WRITABLE_LOW = 128 * 1024;
@@ -299,7 +301,7 @@ final class NetStack {
                 if (conns.size() >= MAX_CONNS || synRcvd >= MAX_SYN_RCVD) { refused++; rawRst(src, rxf, dport, sport, 0, seq + 1, true); return; }
                 if (svc != null ? !svc.admit() : !acc.admit()) {
                     refused++;
-                    if (svc != null) rawRst(src, rxf, dport, sport, 0, seq + 1, true); // a quota says no: tell the client
+                    if (svc != null || acc.resetOnRefuse()) rawRst(src, rxf, dport, sport, 0, seq + 1, true); // a quota says no: tell the client
                     return; // a full accept queue: drop the SYN like Linux does; the client retransmits it and the queue may have room by then
                 }
                 c = new Conn(src, sport, dport, key);

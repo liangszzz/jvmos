@@ -241,7 +241,8 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
   - 选择器的就绪状态由这些缓冲计算；任何状态变化都递增版本号并唤醒等待者。
   - 循环睡眠时用平台调用 1006 `jk_kick` 唤醒（`Sys.kick`）；`loopSleeping` 标志加命令队列的双重检查避免丢唤醒。
 - **启动方式**：`-Djkern.main=org.springframework.boot.loader.launch.JarLauncher -cp /app/sbmin.jar --add-modules ALL-SYSTEM -Djkern.apps=/none`，`Kernel` 先起网卡和包循环，再在线程 `jkern-main` 里调用应用的 `main`。LKL 没有网络（日志里 `net none`），所有 TCP 都走 Java。
-- 隔离：这个方式下 Spring Boot 在类路径的未命名模块里运行，没有 JPMS 能力限制；`NioProvider` 暂时也没有按应用授权端口。能力模型只对 `jkern.apps` 里的模块应用生效。
+- 隔离：Spring Boot 在类路径的未命名模块里运行，没有 JPMS 能力限制，类加载和反射不受约束；能力模型（对象能力、JPMS 边界）只对 `jkern.apps` 里的模块生效。网络这一面有授权和配额，见下。
+- **端口授权和连接配额**（只约束主类走 `NioProvider` 的网络）：`-Djkern.main.grant=8080,9090` 只允许绑这些端口（空值：一个也不允许；不设该属性：不限制，保持原行为）；`-Djkern.main.quota=conns:N` 限制同时存活的 TCP 连接数，超出的 SYN 回 RST（与 `Service` 的配额一致；accept 队列满仍是静默丢 SYN）。被拒绝的 `bind` 抛 `BindException`，内核日志里有一行 `bind denied`。`formc/test/grant-test.sh`：未授权端口时 Tomcat 起不来；授权 8080 加 `conns:4` 时 8 个连接恰好服务 4 个、拒绝 4 个，连接关闭后名额归还。暂不支持 `rate`、`cpu` 等其他配额键（给了会在日志里提示未生效）。
 
 **测试**（`formc/test/spring-run.sh c|b [SMP]`，同一套检查对形态 B 和形态 C 都跑）：`/hello`；0 到 1 MiB 共 7 种大小的下载逐字节校验；32 MiB 下载 SHA 匹配（约 90 MiB/s，形态 B 约 75 MiB/s）；0 B 到 24 MiB 的 POST，服务端算出的长度与 SHA 匹配（约 150 MiB/s）；单连接 2000 个 keep-alive 请求；客户端停读 1.5 s 的 6 MB 下载；20 个客户端中途 RST；150 个并发连接各下载 200 KB；50 个空闲连接不影响服务。SMP=1、2、4 都通过，SMP=1 连跑 8 次、SMP=2 连跑 3 次无失败。
 

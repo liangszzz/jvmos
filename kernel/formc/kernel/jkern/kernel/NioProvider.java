@@ -52,6 +52,31 @@ public final class NioProvider extends SelectorProvider {
 
     static NetStack net() { return Kernel.net; }
 
+    // ---- what the main class (an ordinary application on the class path) may do ----
+    // -Djkern.main.grant=8080,9090  TCP ports it may bind (empty: none; property absent: unrestricted)
+    // -Djkern.main.quota=conns:N    concurrent TCP connections (more are refused with RST)
+    static final java.util.Set<Integer> GRANT = parseGrant(System.getProperty("jkern.main.grant"));
+    static final int MAX_CONNS = parseConns(System.getProperty("jkern.main.quota", ""));
+    static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile long refusedByQuota, deniedBinds;
+    private static java.util.Set<Integer> parseGrant(String s) {
+        if (s == null) return null;
+        java.util.Set<Integer> r = new java.util.HashSet<>();
+        for (String p : s.split(",")) if (!p.isBlank()) r.add(Integer.parseInt(p.trim()));
+        return r;
+    }
+    private static int parseConns(String s) {
+        int n = 0;
+        for (String kv : s.split(",")) {
+            int c = kv.indexOf(':');
+            if (c <= 0) continue;
+            String k = kv.substring(0, c).trim();
+            if (k.equals("conns")) n = Integer.parseInt(kv.substring(c + 1).trim());
+            else Kernel.log("jkern.main.quota: '" + k + "' is not enforced for the main class (only conns is)");
+        }
+        return n;
+    }
+
     // ---- optional event trace (-Djkern.nio.trace=true): where does a request spend its time?
     static final boolean TRACE = Boolean.getBoolean("jkern.nio.trace");
     private static final java.util.concurrent.ConcurrentLinkedQueue<String> TR = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -96,6 +121,11 @@ public final class NioProvider extends SelectorProvider {
             if (!isOpen()) throw new ClosedChannelException();
             if (port >= 0) throw new AlreadyBoundException();
             int p = local == null ? 0 : ((InetSocketAddress) local).getPort();
+            if (GRANT != null && !GRANT.contains(p)) {
+                deniedBinds++;
+                Kernel.log("bind denied: port " + p + " is not granted to the application (granted: " + GRANT + ")");
+                throw new BindException("Permission denied: port " + p + " is not granted");
+            }
             if (p == 0) p = 20000 + (int) (System.nanoTime() % 20000);
             if (net().services.containsKey(p) || net().acceptors.putIfAbsent(p, this) != null) throw new BindException("Address already in use");
             this.backlog = Math.max(backlog > 0 ? backlog : 128, 1024); // like Linux's somaxconn: a burst of connections must not lose SYNs just because Tomcat asked for 100
@@ -117,8 +147,14 @@ public final class NioProvider extends SelectorProvider {
         }
 
         // NetStack.Acceptor, called on the packet loop
-        public boolean admit() { synchronized (q) { return q.size() < backlog; } }
-        public NetStack.Listener accepted(NetStack.Conn c) { c.pull = true; return new Sock(prov, c, this); }
+        private boolean quotaHit;
+        public boolean admit() {
+            quotaHit = MAX_CONNS > 0 && LIVE.get() >= MAX_CONNS;
+            if (quotaHit) { refusedByQuota++; return false; }
+            synchronized (q) { return q.size() < backlog; }
+        }
+        public boolean resetOnRefuse() { return quotaHit; }
+        public NetStack.Listener accepted(NetStack.Conn c) { c.pull = true; LIVE.incrementAndGet(); return new Sock(prov, c, this); }
         void offer(Sock s) { synchronized (q) { q.add(s); } signal(); }
 
         public int ready(int ops) { synchronized (q) { return (ops & SelectionKey.OP_ACCEPT) != 0 && !q.isEmpty() ? SelectionKey.OP_ACCEPT : 0; } }
@@ -190,7 +226,8 @@ public final class NioProvider extends SelectorProvider {
         public void data(NetStack.Conn conn, byte[] d, int n) { }
         public void readable(NetStack.Conn conn) { pull(); }
         public void peerClosed(NetStack.Conn conn) { finPending = true; pull(); }
-        public void closed(NetStack.Conn conn, boolean err) { error = err; dead = true; signal(); }
+        private final AtomicBoolean counted = new AtomicBoolean(true);
+        public void closed(NetStack.Conn conn, boolean err) { if (counted.getAndSet(false)) LIVE.decrementAndGet(); error = err; dead = true; signal(); }
         public void writable(NetStack.Conn conn) { flushOut(); signal(); }
 
         private void pull() {
