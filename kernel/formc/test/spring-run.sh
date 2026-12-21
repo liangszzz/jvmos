@@ -2,11 +2,11 @@
 # Boot the Spring Boot sample on jkern and run checks.   spring-run.sh c|b [SMP]
 #   c: form C (Tomcat on the Java network stack through NioProvider)   b: form B (Tomcat on LKL sockets)
 set -uo pipefail
-FBC=${FBC:-/data/formbc}; cd $FBC; . /data/jvmos/env.sh; export FBC
+. /data/formbc/formc/modules.sh; FBC=${FBC:-/data/formbc}; cd $FBC; . /data/jvmos/env.sh; export FBC
 M=${1:-c}; N=${2:-2}; PIDF=/tmp/spr.pid; rm -f $PIDF
 COMMON="DISK=$FBC/out/root-sb.ext4 SMP=$N MEM=1G PIDFILE=$PIDF NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080"
 if [ $M = c ]; then
-  env JAVADEV=1 $COMMON NET=user taskset -c 2-$((N+3)) ./run.sh --module-path /formc/mods --add-modules ALL-SYSTEM --enable-native-access=jkern.kernel --illegal-native-access=deny \
+  env JAVADEV=1 $COMMON NET=user taskset -c 2-$((N+3)) ./run.sh --module-path /formc/mods --add-modules $JK_MODS --enable-native-access=jkern.kernel --illegal-native-access=deny \
     -cp /app/sbmin.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
     -Djkern.main=org.springframework.boot.loader.launch.JarLauncher -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > /tmp/spr.log 2>&1 < /dev/null &
 else
