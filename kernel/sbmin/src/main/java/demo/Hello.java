@@ -26,5 +26,29 @@ public class Hello {
         return body.length + " " + java.util.HexFormat.of().formatHex(md.digest(body)) + "\n";
     }
 
+    // ---- the persistent store (jkern.api.Store): a data disk managed by the Java kernel
+    @PutMapping("/kv/{key}")
+    public String kvPut(@PathVariable String key, @RequestBody(required = false) byte[] body) throws Exception {
+        jkern.api.Store.system().put(key, body == null ? new byte[0] : body);
+        return "stored " + key + "\n";
+    }
+
+    @GetMapping(value = "/kv/{key}", produces = "application/octet-stream")
+    public org.springframework.http.ResponseEntity<byte[]> kvGet(@PathVariable String key) throws Exception {
+        byte[] v = jkern.api.Store.system().get(key);
+        return v == null ? org.springframework.http.ResponseEntity.notFound().build() : org.springframework.http.ResponseEntity.ok(v);
+    }
+
+    @DeleteMapping("/kv/{key}")
+    public org.springframework.http.ResponseEntity<String> kvDelete(@PathVariable String key) throws Exception {
+        return jkern.api.Store.system().delete(key) ? org.springframework.http.ResponseEntity.ok("deleted\n") : org.springframework.http.ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/kv")
+    public String kvKeys(@RequestParam(defaultValue = "") String prefix) {
+        var s = jkern.api.Store.system();
+        return String.join("\n", s.keys(prefix)) + "\n" + s.liveBytes() + " live bytes\n";
+    }
+
     public static void main(String[] args) { SpringApplication.run(Hello.class, args); }
 }

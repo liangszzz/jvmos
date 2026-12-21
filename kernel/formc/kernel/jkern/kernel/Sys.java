@@ -40,6 +40,15 @@ final class Sys {
         }
     }
 
+    /** {mmio base, gsi, index} of the first device reserved for Java whose virtio device id is {@code id} (1 net, 2 blk), or null. */
+    static long[] deviceByType(int id, int skip) {
+        for (int i = 0; ; i++) {
+            long[] d = device(i);
+            if (d == null) return null;
+            if (mmio(d[0], 16).get(JAVA_INT, 8) == id && skip-- == 0) return new long[] { d[0], d[1], i };
+        }
+    }
+
     /** Interrupt count of device i; blocks up to timeoutNs while it is still {@code seen}. */
     static long irqWait(int i, long seen, long timeoutNs) {
         return syscall(1002, i, seen, timeoutNs);

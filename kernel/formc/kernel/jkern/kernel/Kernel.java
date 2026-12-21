@@ -46,7 +46,7 @@ public final class Kernel {
     /** Run {@code r} on the packet loop (the only thread that may touch the network stack) and wake the loop. */
     static void post(Runnable r) {
         cmds.add(r);
-        if (loopSleeping) Sys.kick(0);
+        if (loopSleeping) Sys.kick(netDev);
     }
 
     private static void runCommands() {
@@ -58,12 +58,34 @@ public final class Kernel {
     }
     static final Map<String, Quotas.Spec> quotas = new HashMap<>();
     static final List<Quotas.App> apps = new ArrayList<>();
+    static volatile int netDev;
+
+    /** The data disk (a second virtio-blk device reserved for Java) becomes the persistent store. */
+    static void openStore() {
+        try {
+            if ("off".equals(System.getProperty("jkern.main.store"))) StoreHolder.allowed = false;
+            long[] d = Sys.deviceByType(2, 0);
+            if (d == null) { log("store: no data disk"); return; }
+            long t = System.nanoTime();
+            VirtioBlk blk = new VirtioBlk(d[0], (int) d[2]);
+            LogStore s = new LogStore(blk);
+            for (String kv : System.getProperty("jkern.main.quota", "").split(","))
+                if (kv.trim().startsWith("store:")) s.setQuota(Quotas.Spec.size(kv.trim().substring(6)));
+            StoreHolder.store = s;
+            log(String.format("store: %d MiB disk, flush %b, generation %d, %d keys (%d records replayed), %d live bytes, mounted in %.1f ms",
+                    blk.size() >> 20, blk.flushSupported(), s.generation(), s.count(), s.replayed, s.liveBytes(), (System.nanoTime() - t) / 1e6));
+        } catch (Throwable e) {
+            log("store: not available: " + e);
+        }
+    }
 
     public static void main(String[] args) throws Exception {
         long t0 = System.nanoTime();
-        long[] dev = Sys.device(0);
-        if (dev == null) throw new IllegalStateException("no device reserved for Java (boot with jk.javadev=net)");
-        VirtioNet nic = new VirtioNet(dev[0], 0);
+        long[] dev = Sys.deviceByType(1, 0);
+        if (dev == null) throw new IllegalStateException("no network device reserved for Java (boot with jk.javadev=net)");
+        netDev = (int) dev[2];
+        VirtioNet nic = new VirtioNet(dev[0], netDev);
+        openStore();
         int ip = NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
         NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
         Kernel.net = net; Kernel.localIp = ip;
@@ -162,7 +184,7 @@ public final class Kernel {
         long spinNs = Long.getLong("jkern.spinUs", 30) * 1000;
         long lastTimers = System.nanoTime(), lastStats = lastTimers, sleeps = 0;
         for (;;) {
-            long seen = Sys.irqWait(0, 0, 0); // current interrupt count
+            long seen = Sys.irqWait(netDev, 0, 0); // current interrupt count
             long tw = System.nanoTime();
             int n = nic.pollRx(net::input);
             long tf = System.nanoTime();
@@ -199,7 +221,7 @@ public final class Kernel {
             if (!cmds.isEmpty()) { loopSleeping = false; continue; } // a command raced with the flag
             sleeps++;
             long ts = System.nanoTime();
-            Sys.irqWait(0, seen, 20_000_000L);
+            Sys.irqWait(netDev, seen, 20_000_000L);
             loopSleeping = false;
             long d = System.nanoTime() - ts;
             sleepHist[Math.min(63, 64 - Long.numberOfLeadingZeros(d))]++;

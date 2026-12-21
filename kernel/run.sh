@@ -18,15 +18,18 @@ fi
 KERNEL=$FBC/kernel/jkern.elf
 if [ -n "${JAVADEV:-}" ] && [ "${NOLKL:-1}" = 1 ]; then KARGS="$KARGS jk.nolkl=1"; [ -f $FBC/kernel/jkern-c.elf ] && KERNEL=$FBC/kernel/jkern-c.elf; fi
 PROG=${PROG:-/lib64/ld-linux-x86-64.so.2 /jre/bin/java}
-SNAP=()
-[ "${PERSIST:-0}" = 1 ] || SNAP=(-snapshot)
+RSNAP=,snapshot=on
+[ "${PERSIST:-0}" = 1 ] && RSNAP=
+# DATA=file: a second virtio-blk disk, persistent (never snapshotted); form C hands it to Java
+DATADISK=()
+[ -n "${DATA:-}" ] && DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device virtio-blk-device,drive=data)
 set +e
 qemu-system-x86_64 -machine microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off \
   -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \
-  "${SNAP[@]}" \
   -kernel "$KERNEL" \
   -append "$KARGS -- $PROG $*" \
-  -drive id=root,file="$DISK",format=raw,if=none,cache=unsafe -device virtio-blk-device,drive=root \
+  -drive id=root,file="$DISK",format=raw,if=none,cache=unsafe$RSNAP -device virtio-blk-device,drive=root \
+  "${DATADISK[@]}" \
   "${net[@]}" \
   -device isa-debug-exit,iobase=0xf4,iosize=4 ${PIDFILE:+-pidfile $PIDFILE}
 rc=$?

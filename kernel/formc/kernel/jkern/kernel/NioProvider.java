@@ -72,7 +72,7 @@ public final class NioProvider extends SelectorProvider {
             if (c <= 0) continue;
             String k = kv.substring(0, c).trim();
             if (k.equals("conns")) n = Integer.parseInt(kv.substring(c + 1).trim());
-            else Kernel.log("jkern.main.quota: '" + k + "' is not enforced for the main class (only conns is)");
+            else if (!k.equals("store")) Kernel.log("jkern.main.quota: '" + k + "' is not enforced for the main class (only conns and store are)");
         }
         return n;
     }

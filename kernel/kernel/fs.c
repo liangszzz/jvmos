@@ -698,7 +698,8 @@ void fs_boot(const char *devices)
 		if (!base) continue;
 		u32 id = *(volatile u32 *)(base + 8);
 		if (id == 1 && (base == java_dev_base || java_dev_base == 1)) { jdev_add(base, gsi); java_dev_base = base; continue; }
-		if (id == 2 && !have_blk && blk_init(base, gsi) == 0) have_blk = true;
+		if (id == 2 && !have_blk && blk_init(base, gsi) == 0) { have_blk = true; continue; }
+		if (id == 2 && have_blk && java_dev_base) { jdev_add(base, gsi); continue; } /* a further disk belongs to Java (the data store) */
 	}
 	if (!have_blk) panic("no virtio-blk disk");
 	if (e4_mount() < 0) panic("cannot mount the root file system");
