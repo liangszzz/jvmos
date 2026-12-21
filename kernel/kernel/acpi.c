@@ -45,6 +45,14 @@ void acpi_init(const u8 *rsdp)
 		const u8 *t = (const u8 *)s;
 		if (!memcmp(s->sig, "APIC", 4)) madt(t, s->len);
 		else if (!memcmp(s->sig, "FACP", 4) && s->len >= 116) { acpi_pm_port = le32(t + 76); acpi_pm_32bit = le32(t + 112) & (1 << 8); }
+		else if (!memcmp(s->sig, "DMAR", 4)) /* remapping structures; type 0: a unit, its registers at +8 */
+			for (u32 e = 48; e + 16 <= s->len && le32(t + e) >> 16 >= 4; e += le32(t + e) >> 16) {
+				if ((le32(t + e) & 0xffff) == 0) iommu_add(le64(t + e + 8), false);
+			}
+		else if (!memcmp(s->sig, "IVRS", 4)) /* IVHD blocks (types 0x10, 0x11, 0x40): registers at +8 */
+			for (u32 e = 48; e + 16 <= s->len && le32(t + e) >> 16 >= 4; e += le32(t + e) >> 16) {
+				if (t[e] == 0x10 || t[e] == 0x11 || t[e] == 0x40) iommu_add(le64(t + e + 8), true);
+			}
 		else if (!memcmp(s->sig, "MCFG", 4))
 			for (u32 e = 44; e + 16 <= s->len; e += 16)
 				if (!(t[e + 8] | t[e + 9]) && t[e + 10] == 0) { acpi_ecam = le64(t + e); acpi_ecam_buses = t[e + 11] + 1; }

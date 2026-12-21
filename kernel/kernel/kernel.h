@@ -147,6 +147,7 @@ void tlb_shootdown(void); /* all CPUs flush their TLBs; returns once they have *
 
 /* ---------- mm.c ---------- */
 void pmm_init(void *start_info);
+void iommu_add(u64 pa, bool amd);
 void crash_lock(void);
 u64 mmio_map(u64 pa, u64 size);
 u64 mmio_map_wc(u64 pa, u64 size);

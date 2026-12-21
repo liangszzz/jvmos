@@ -270,12 +270,14 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
   - **测试**：512 和 4096 字节块，数据盘分别在 virtio 和 NVMe 上：内核根盘是 NVMe、Spring 提供服务、存储可用、两个控制器时内核用 00:01.0 而 Java 用 00:02.0；整个根镜像逐文件摘要（`fs-test.sh`）、Spring 套件、存储测试（含 kill -9）都在 NVMe 根盘上通过。
   - 限制：只读；仍然是靠 QEMU 的直接内核启动（`-kernel`）把 jkern 装进内存，**不是从 NVMe 盘上引导内核**（那需要引导扇区或 UEFI 应用）；只在 QEMU 上验证过。
 - **数据盘保护**（`formc/test/disk-guard-test.sh`）：存储层以前把任何没有 jkern 头部的盘当成空盘直接格式化；在真机上这会毁掉它找到的第一块盘。现在只在盘是空的时候才创建存储（首 1 MiB、中点起 1 MiB、末 1 MiB 全零，覆盖分区表、文件系统超级块和备份 GPT），否则拒绝写入；`-Djkern.store.format=true` 显式覆盖。NVMe 自测同样只在空盘上运行。测试：带 ext4、GPT、只有末尾有数据的盘在 virtio 和 NVMe 上都逐字节不变。限制：这是启发式检查，数据只在其他位置的盘仍会被当成空盘，所以真机上应当只给 jkern 专用的盘。
-- **UEFI 启动**（`run-uefi.sh`，`formc/test/uefi-test.sh`）：OVMF 固件 → GRUB（EFI）→ multiboot2 装载 jkern，根文件系统作为引导模块整个放在内存里，不接任何盘。CPU 列表和 PCI 配置空间地址从 ACPI（MADT、MCFG）读，不再写死；设备寄存器映射到用户空间之上的非缓存窗口。新增 Java 的 virtio-net PCI 驱动（1.0 接口，MSI-X），和 virtio-mmio 驱动共用收发环。q35 机器上 Stress（1/4/8 CPU）和 Spring Boot 全套检查通过。限制：只在 QEMU/OVMF 里验证过；没有真机网卡（RTL8168）驱动；PCI 只扫 0 号总线，不过桥；没处理 IOMMU。
+- **UEFI 启动**（`run-uefi.sh`，`formc/test/uefi-test.sh`）：OVMF 固件 → GRUB（EFI）→ multiboot2 装载 jkern，根文件系统作为引导模块整个放在内存里，不接任何盘。CPU 列表和 PCI 配置空间地址从 ACPI（MADT、MCFG）读，不再写死；设备寄存器映射到用户空间之上的非缓存窗口。新增 Java 的 virtio-net PCI 驱动（1.0 接口，MSI-X），和 virtio-mmio 驱动共用收发环。q35 机器上 Stress（1/4/8 CPU）和 Spring Boot 全套检查通过。限制：只在 QEMU/OVMF 里验证过；没有真机网卡（RTL8168）驱动。
 - **真机前置：时钟、屏幕、U 盘镜像**（`mkusb.sh`，`formc/test/usb-test.sh`）：
   - 没有 kvmclock 时用 ACPI PM 定时器（或 PIT）校准 TSC，时间取自 CMOS（按 UTC 解释）；支持没有 x2APIC 的 CPU（xAPIC 模式，Ryzen 2700X 就是这一类）；修掉了 TSC 时间换算约 80 分钟后溢出的问题。
   - multiboot2 帧缓冲上的文本控制台（24/32 位，写合并映射），串口输出同时显示在屏幕上；多个 CPU 同时崩溃时只让第一个打印。
   - `./mkusb.sh [java 参数]` 生成 `out/jkern-usb.img`（GPT + FAT32 EFI 分区，约 300 MiB，不需要 root 和 mtools）。用任意“按原始镜像写入”的工具（Windows 上 Rufus 的 DD 模式）写进 U 盘，关闭 Secure Boot，从 U 盘启动。默认跑 Stress 自检，结束后停在屏幕上，按电源键关机。整个过程不访问机器上的任何盘和网络。
-  - 只在 QEMU/OVMF 里验证过（含“无 kvmclock、无 x2APIC、无 TSC-deadline”的虚拟 CPU 和模拟 U 盘），没有在任何真机上启动过。最多用 8 个 CPU。
+  - 只在 QEMU/OVMF 里验证过（含“无 kvmclock、无 x2APIC、无 TSC-deadline”的虚拟 CPU 和模拟 U 盘），没有在任何真机上启动过。最多用 32 个 CPU。
+- **PCI 桥、多核、IOMMU**（`formc/test/uefi-test.sh`、`iommu-test.sh`）：沿 PCI 桥扫描后面的总线（总线号和 BAR 用固件配好的，不自己改）；有固件时只配置驱动实际要用的设备；CPU 上限 8 → 32（QEMU 测到 16）。启动时从 ACPI 找到 Intel / AMD IOMMU，固件开着就关掉（`jk.iommu.test=1` 仅供测试：先把它开成全部拦截）。测试：网卡、根盘、数据盘各在一个根端口后面；两种 IOMMU 开着时能关掉并启动，对照组（不关）读不到盘。
+- **仍缺**（真机方面）：RTL8168 网卡驱动（QEMU 没法验证）；物理内存只用 4 GiB 以下的部分（用户地址空间从 4 GiB 开始，要用更多内存得改地址布局）；多 PCI 段和热插拔不支持。以上全部只在 QEMU 里验证过。
 - **端口授权和连接配额**（只约束主类走 `NioProvider` 的网络）：`-Djkern.main.grant=8080,9090` 只允许绑这些端口（空值：一个也不允许；不设该属性：不限制，保持原行为）；`-Djkern.main.quota=conns:N` 限制同时存活的 TCP 连接数，超出的 SYN 回 RST（与 `Service` 的配额一致；accept 队列满仍是静默丢 SYN）。被拒绝的 `bind` 抛 `BindException`，内核日志里有一行 `bind denied`。`formc/test/grant-test.sh`：未授权端口时 Tomcat 起不来；授权 8080 加 `conns:4` 时 8 个连接恰好服务 4 个、拒绝 4 个，连接关闭后名额归还。暂不支持 `rate`、`cpu` 等其他配额键（给了会在日志里提示未生效）。
 
 **测试**（`formc/test/spring-run.sh c|b [SMP]`，同一套检查对形态 B 和形态 C 都跑）：`/hello`；0 到 1 MiB 共 7 种大小的下载逐字节校验；32 MiB 下载 SHA 匹配（约 90 MiB/s，形态 B 约 75 MiB/s）；0 B 到 24 MiB 的 POST，服务端算出的长度与 SHA 匹配（约 150 MiB/s）；单连接 2000 个 keep-alive 请求；客户端停读 1.5 s 的 6 MB 下载；20 个客户端中途 RST；150 个并发连接各下载 200 KB；50 个空闲连接不影响服务。SMP=1、2、4 都通过，SMP=1 连跑 8 次、SMP=2 连跑 3 次无失败。

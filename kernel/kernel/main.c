@@ -187,6 +187,8 @@ void kmain(void *start_info)
 		acpi_init((const u8 *)((u64 *)start_info)[4]);
 		extern int acpi_ecam_buses, pci_buses;
 		if (acpi_ecam) { pci_ecam = acpi_ecam; pci_buses = acpi_ecam_buses; }
+		extern void iommu_init(bool test, bool keep);
+		iommu_init(strstr(cmdline, "jk.iommu.test=1") != NULL, strstr(cmdline, "jk.iommu=keep") != NULL);
 	}
 	time_init();
 	sched_init();
