@@ -71,7 +71,8 @@ public final class Kernel {
             if (d != null) blk = new VirtioBlk(d[0], (int) d[2]);
             else if (!want.equals("virtio")) blk = Nvme.open(0);
             if (blk == null) { log("store: no data disk"); return; }
-            if (blk instanceof Nvme nv && Boolean.getBoolean("jkern.nvme.selftest")) log("nvme selftest (destroys the disk's contents): " + nv.selfTest());
+            if (blk instanceof Nvme nv && Boolean.getBoolean("jkern.nvme.selftest")) // destructive: only ever on an empty disk
+                log("nvme selftest (destroys the disk's contents): " + (LogStore.blank(blk) ? nv.selfTest() : "refused, the disk is not empty"));
             long t = System.nanoTime();
             LogStore s = new LogStore(blk);
             for (String kv : System.getProperty("jkern.main.quota", "").split(","))

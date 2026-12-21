@@ -269,6 +269,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
   - **两个驱动分工**：内核先扫总线 0 并给**所有**设备分配 BAR，Java 的 `Pci` 只看到已分配的 BAR（两个分配器不会撞）；内核用第一个 NVMe 控制器，系统调用 1011 告诉 Java 是哪一个，Java 驱动跳过它，用下一个控制器做存储。
   - **测试**：512 和 4096 字节块，数据盘分别在 virtio 和 NVMe 上：内核根盘是 NVMe、Spring 提供服务、存储可用、两个控制器时内核用 00:01.0 而 Java 用 00:02.0；整个根镜像逐文件摘要（`fs-test.sh`）、Spring 套件、存储测试（含 kill -9）都在 NVMe 根盘上通过。
   - 限制：只读；仍然是靠 QEMU 的直接内核启动（`-kernel`）把 jkern 装进内存，**不是从 NVMe 盘上引导内核**（那需要引导扇区或 UEFI 应用）；只在 QEMU 上验证过。
+- **数据盘保护**（`formc/test/disk-guard-test.sh`）：存储层以前把任何没有 jkern 头部的盘当成空盘直接格式化；在真机上这会毁掉它找到的第一块盘。现在只在盘是空的时候才创建存储（首 1 MiB、中点起 1 MiB、末 1 MiB 全零，覆盖分区表、文件系统超级块和备份 GPT），否则拒绝写入；`-Djkern.store.format=true` 显式覆盖。NVMe 自测同样只在空盘上运行。测试：带 ext4、GPT、只有末尾有数据的盘在 virtio 和 NVMe 上都逐字节不变。限制：这是启发式检查，数据只在其他位置的盘仍会被当成空盘，所以真机上应当只给 jkern 专用的盘。
 - **端口授权和连接配额**（只约束主类走 `NioProvider` 的网络）：`-Djkern.main.grant=8080,9090` 只允许绑这些端口（空值：一个也不允许；不设该属性：不限制，保持原行为）；`-Djkern.main.quota=conns:N` 限制同时存活的 TCP 连接数，超出的 SYN 回 RST（与 `Service` 的配额一致；accept 队列满仍是静默丢 SYN）。被拒绝的 `bind` 抛 `BindException`，内核日志里有一行 `bind denied`。`formc/test/grant-test.sh`：未授权端口时 Tomcat 起不来；授权 8080 加 `conns:4` 时 8 个连接恰好服务 4 个、拒绝 4 个，连接关闭后名额归还。暂不支持 `rate`、`cpu` 等其他配额键（给了会在日志里提示未生效）。
 
 **测试**（`formc/test/spring-run.sh c|b [SMP]`，同一套检查对形态 B 和形态 C 都跑）：`/hello`；0 到 1 MiB 共 7 种大小的下载逐字节校验；32 MiB 下载 SHA 匹配（约 90 MiB/s，形态 B 约 75 MiB/s）；0 B 到 24 MiB 的 POST，服务端算出的长度与 SHA 匹配（约 150 MiB/s）；单连接 2000 个 keep-alive 请求；客户端停读 1.5 s 的 6 MB 下载；20 个客户端中途 RST；150 个并发连接各下载 200 KB；50 个空闲连接不影响服务。SMP=1、2、4 都通过，SMP=1 连跑 8 次、SMP=2 连跑 3 次无失败。

@@ -65,10 +65,28 @@ final class LogStore implements Store {
         dev.write(half * region, b, 0, SEC);
     }
 
+    /**
+     * Whether nothing seems to live on the disk: the first and last MiB (partition tables, file system superblocks, the
+     * backup GPT) and the MiB where the second half starts are all zero.
+     */
+    static boolean blank(BlockDev dev) throws IOException {
+        long size = dev.size() & ~4095L;
+        byte[] b = new byte[(int) Math.min(1 << 20, size)];
+        for (long off : new long[] { 0, (size / 2) & ~4095L, size - b.length }) {
+            int n = (int) Math.min(b.length, size - off);
+            dev.read(off, b, 0, n);
+            for (int i = 0; i < n; i++) if (b[i] != 0) return false;
+        }
+        return true;
+    }
+
     private void mount() throws IOException {
         long[] h0 = readHeader(0), h1 = readHeader(1);
         int half;
-        if (h0 == null && h1 == null) { // blank disk
+        if (h0 == null && h1 == null) { // no store yet: only ever create one on an empty disk
+            if (!Boolean.getBoolean("jkern.store.format") && !blank(dev))
+                throw new IOException("the data disk holds other data (no jkern store header, not all zero): refusing to write to it"
+                        + " (-Djkern.store.format=true overwrites it)");
             writeHeader(0, 1, 1); dev.flush();
             half = 0; gen = 1; nextSeq = 1;
         } else if (h1 == null || (h0 != null && h0[0] > h1[0])) { half = 0; gen = h0[0]; nextSeq = h0[1]; }
