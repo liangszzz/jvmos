@@ -1,8 +1,8 @@
 out/
 *.cpio*
 *.img
-prototypes/v5/disk.img
-prototypes/v6/classes/
-prototypes/v6/results/*.log
+research/prototypes/v5/disk.img
+research/prototypes/v6/classes/
+research/prototypes/v6/results/*.log
 target/
 lib/
