@@ -1,0 +1,4 @@
+config=formc run=st-base2 cpus=2,3 launch_to_first_response_ms=756
+idle_rss_mib=240
+conns=1 rps=12641 p50=55.0us p99=185.8us p999=3492.9us max=20.2ms errors=0
+rss_after_load_mib=252

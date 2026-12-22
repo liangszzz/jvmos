@@ -1,0 +1,4 @@
+config=formc run=st-aot2 cpus=2,3 launch_to_first_response_ms=710
+idle_rss_mib=234
+conns=1 rps=13732 p50=50.4us p99=162.6us p999=3208.4us max=22.4ms errors=0
+rss_after_load_mib=250

@@ -1,0 +1,6 @@
+config=formc run=nullguard cpus=2,3 launch_to_first_response_ms=765
+idle_rss_mib=192
+conns=1 rps=18253 p50=43.0us p99=126.1us p999=2036.0us max=21.5ms errors=0
+conns=8 rps=57792 p50=108.2us p99=472.2us p999=3529.1us max=6.9ms errors=0
+conns=32 rps=69213 p50=359.8us p99=3330.7us p999=4199.4us max=7.5ms errors=0
+rss_after_load_mib=206

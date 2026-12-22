@@ -1,0 +1,6 @@
+config=jkern run=r1 cpus=2,3 launch_to_first_response_ms=1339
+idle_rss_mib=238
+conns=1 rps=9936 p50=97.8us p99=131.6us p999=319.0us max=15.1ms errors=0
+conns=8 rps=29903 p50=183.3us p99=410.4us p999=642.1us max=4.2ms errors=2
+conns=32 rps=37278 p50=833.3us p99=1597.7us p999=2083.9us max=5.6ms errors=0
+rss_after_load_mib=248

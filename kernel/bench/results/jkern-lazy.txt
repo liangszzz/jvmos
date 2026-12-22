@@ -1,0 +1,6 @@
+config=jkern run=lazy cpus=2,3 launch_to_first_response_ms=1294
+idle_rss_mib=176
+conns=1 rps=6096 p50=112.5us p99=2160.2us p999=3784.6us max=17.0ms errors=0
+conns=8 rps=20377 p50=215.3us p99=2613.4us p999=3923.4us max=7.8ms errors=2
+conns=32 rps=27840 p50=933.0us p99=4348.5us p999=5577.0us max=8.5ms errors=0
+rss_after_load_mib=188
