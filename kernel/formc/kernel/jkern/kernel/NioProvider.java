@@ -947,6 +947,7 @@ public final class NioProvider extends SelectorProvider {
         private final Set<SelectionKey> keys = ConcurrentHashMap.newKeySet();
         private final Set<SelectionKey> selected = new HashSet<>();
         private volatile boolean woken;
+        private boolean anyReady; // the last scan() found a ready channel, newly or not
 
         Sel(SelectorProvider p) { super(p); }
 
@@ -976,11 +977,13 @@ public final class NioProvider extends SelectorProvider {
 
         private int scan() {
             int n = 0;
+            anyReady = false;
             for (SelectionKey sk : keys) {
                 Key k = (Key) sk;
                 if (!k.isValid()) continue;
                 int r = ((Ready) k.ch).ready(k.interest);
                 if (r == 0) continue;
+                anyReady = true;
                 if (selected.contains(k)) { int old = k.ready; if ((old | r) != old) { k.ready = old | r; n++; } }
                 else { k.ready = r; selected.add(k); n++; }
             }
@@ -995,7 +998,9 @@ public final class NioProvider extends SelectorProvider {
                 long v = version();
                 flushCancelled();
                 int n = scan();
-                if (n > 0 || timeout < 0) { if (n > 0) tr("select " + n); return n; }
+                // like epoll (level-triggered): a channel that is ready ends the wait, also if its key was selected before and the
+                // count is therefore 0
+                if (n > 0 || anyReady || timeout < 0) { if (n > 0) tr("select " + n); return n; }
                 if (woken) { woken = false; return 0; }
                 if (Thread.currentThread().isInterrupted()) return 0;
                 long wait = 0;

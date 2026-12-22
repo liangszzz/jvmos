@@ -60,6 +60,14 @@ public final class Kernel {
     static final List<Quotas.App> apps = new ArrayList<>();
     static volatile int netDev;
 
+    /** An application disk (deploy.inc): a tar archive that begins with jkern.conf. */
+    private static boolean isApplicationDisk(BlockDev blk) throws java.io.IOException {
+        byte[] h = new byte[512];
+        blk.read(0, h, 0, h.length);
+        return new String(h, 0, 11, java.nio.charset.StandardCharsets.ISO_8859_1).equals("jkern.conf\0")
+                && new String(h, 257, 5, java.nio.charset.StandardCharsets.ISO_8859_1).equals("ustar");
+    }
+
     /** The data disk (a second virtio-blk device reserved for Java) becomes the persistent store. */
     static void openStore() {
         try {
@@ -70,6 +78,7 @@ public final class Kernel {
             long[] d = want.equals("nvme") ? null : Sys.deviceByType(2, 0);
             if (d != null) blk = new VirtioBlk(d[0], (int) d[2]);
             else if (!want.equals("virtio")) blk = Nvme.open(0);
+            if (blk != null && isApplicationDisk(blk)) blk = null; // never the store, not even to format
             if (blk == null) { log("store: no data disk"); return; }
             if (blk instanceof Nvme nv && Boolean.getBoolean("jkern.nvme.selftest")) // destructive: only ever on an empty disk
                 log("nvme selftest (destroys the disk's contents): " + (LogStore.blank(blk) ? nv.selfTest() : "refused, the disk is not empty"));

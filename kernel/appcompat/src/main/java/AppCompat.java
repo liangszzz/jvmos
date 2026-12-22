@@ -63,6 +63,29 @@ public class AppCompat {
 
     public static void main(String[] args) throws Exception {
         Path dir = Files.createTempDirectory("app");
+        check("selector: does not sleep while a key it has already selected is still ready", () -> {
+            try (var sel = java.nio.channels.Selector.open(); var server = java.nio.channels.ServerSocketChannel.open()) {
+                server.bind(new InetSocketAddress("127.0.0.1", 0));
+                server.configureBlocking(false);
+                server.register(sel, java.nio.channels.SelectionKey.OP_ACCEPT);
+                try (var client = java.nio.channels.SocketChannel.open(server.getLocalAddress())) {
+                    client.write(ByteBuffer.wrap(new byte[10]));
+                    Thread.sleep(300); // the data is there before the connection is accepted
+                    require(sel.select(2000) == 1, "no accept");
+                    sel.selectedKeys().clear();
+                    try (var peer = server.accept()) {
+                        peer.configureBlocking(false);
+                        var key = peer.register(sel, java.nio.channels.SelectionKey.OP_READ);
+                        sel.selectNow();
+                        require(sel.selectedKeys().contains(key), "data waiting at registration is not seen");
+                        long t = System.nanoTime();
+                        sel.select(3000); // the key stays selected: still readable, so this returns at once (JDK's HttpServer does this)
+                        long ms = (System.nanoTime() - t) / 1_000_000;
+                        require(ms < 1000, "select slept " + ms + " ms with a readable channel");
+                    }
+                }
+            }
+        });
         check("files: directories, rename, append, truncate, random access, fsync, delete", () -> {
             Path d = Files.createDirectories(dir.resolve("a/b/c"));
             Path f = d.resolve("x.txt");
