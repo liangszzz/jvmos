@@ -59,6 +59,7 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jk.trace=", 9)) syscall_trace(strtol(tok + 9, NULL, 10));
 		else if (!strncmp(tok, "jk.stats=", 9)) { show_stats = strtol(tok + 9, NULL, 10); { extern volatile int bkl_prof; bkl_prof = show_stats >= 3; } }
 		else if (!strncmp(tok, "jk.root=", 8)) { extern bool root_nvme; root_nvme = !strncmp(tok + 8, "nvme", 4); }
+		else if (!strncmp(tok, "jk.data=", 8)) { extern bool data_nvme; data_nvme = !strncmp(tok + 8, "nvme", 4); }
 		else if (!strncmp(tok, "jk.nolkl=", 9)) { extern bool nolkl; nolkl = strtol(tok + 9, NULL, 10) != 0; }
 		else if (!strncmp(tok, "jk.virtio_irq_base=", 19)) { extern int virtio_irq_base; virtio_irq_base = strtol(tok + 19, NULL, 10); }
 		else if (!strncmp(tok, "jk.steal=", 9)) { extern u64 steal_ns; steal_ns = strtol(tok + 9, NULL, 10) * 1000; }

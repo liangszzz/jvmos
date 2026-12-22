@@ -33,11 +33,10 @@ final class Nvme implements BlockDev {
     final String model;
     long requests, bytes;
 
-    /** The {@code skip}-th NVMe controller that the platform layer does not use for the root file system, or null. */
+    /** The {@code skip}-th NVMe controller that the platform layer does not keep (root file system, /data), or null. */
     static Nvme open(int skip) throws IOException {
-        long root = Sys.rootDisk();
         for (Pci.Dev d : Pci.scan())
-            if (d.cls == 0x010802 && ((d.bus << 8) | (d.dev << 3) | d.fn) != root && skip-- == 0) return new Nvme(d);
+            if (d.cls == 0x010802 && !Sys.platformDisk((d.bus << 8) | (d.dev << 3) | d.fn) && skip-- == 0) return new Nvme(d);
         return null;
     }
 

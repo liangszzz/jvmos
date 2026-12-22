@@ -155,42 +155,106 @@ static long blk_xfer(struct vblk *d, int type, u64 sector, const u64 *pages, int
 	return r;
 }
 
-/* ---- the data disk: claimed only if its first bytes say it is ours, everything else is left alone ---- */
+/* ---- the data disk (/data) ----
+   Claimed only if it says it is ours: the disk, or one partition of its GPT, starts with "JKDATA01". Everything else is only
+   read, never written; reads and writes of /data cannot leave the disk or partition that carries the mark. */
+extern int nvme_disk(int idx, u64 *sectors, int *lbs);
+extern void nvme_release(int idx);
+extern long nvme_io(int idx, bool write, u64 sector, const u64 *pages, int n);
+extern long nvme_flush(int idx);
+static struct { bool on, nvme; int unit; u64 start, sectors; } data; /* in 512-byte sectors */
+
+static long raw_io(bool nvme, int unit, bool write, u64 sector, const u64 *pages, int n)
+{
+	u64 f = irq_save();
+	long r = 0;
+	if (nvme) r = nvme_io(unit, write, sector, pages, n);
+	else
+		while (n > 0 && !r) {
+			int c = MIN(n, MAXSEG);
+			r = blk_xfer(&disks[unit], write ? T_OUT : T_IN, sector, pages, c);
+			sector += c * 8UL; pages += c; n -= c;
+		}
+	irq_restore(f);
+	return r;
+}
+
+static bool marked(bool nvme, int unit, u64 sector, u64 pg) { return !raw_io(nvme, unit, false, sector, &pg, 1) && !memcmp((void *)pg, "JKDATA01", 8); }
+
+/* the byte at offset off of the disk, through the one-page cache pg (which holds the page at *have) */
+static u8 *disk_at(bool nvme, int unit, u64 off, u64 pg, u64 *have)
+{
+	u64 page = off & ~4095UL;
+	if (*have != page) {
+		if (raw_io(nvme, unit, false, page / 512, &pg, 1)) return NULL;
+		*have = page;
+	}
+	return (u8 *)pg + (off - page);
+}
+
+static bool claim(bool nvme, int unit, u64 sectors, int lbs)
+{
+	if (data.on || sectors < 512) return false;
+	u64 pg = pmm_alloc_zero(), pg2 = pmm_alloc_zero(), have = ~0UL;
+	u64 start = 0, len = 0;
+	int part = 0;
+	if (marked(nvme, unit, 0, pg)) len = sectors;
+	else {
+		u8 *h = disk_at(nvme, unit, lbs, pg, &have);
+		if (h && !memcmp(h, "EFI PART", 8)) {
+			u64 table = *(u64 *)(h + 72) * lbs;
+			u32 count = *(u32 *)(h + 80), esize = *(u32 *)(h + 84);
+			for (u32 i = 0; i < count && i < 128 && esize == 128 && !len; i++) {
+				u8 *e = disk_at(nvme, unit, table + i * 128UL, pg, &have);
+				if (!e) break;
+				if (!(*(u64 *)e | *(u64 *)(e + 8))) continue; /* unused entry */
+				u64 first = *(u64 *)(e + 32), last = *(u64 *)(e + 40);
+				if (last < first || first * lbs < 4096 || last >= sectors / (lbs / 512)) continue;
+				u64 s = first * (lbs / 512), l = (last - first + 1) * (lbs / 512);
+				if (l >= 512 && marked(nvme, unit, s, pg2)) { start = s; len = l; part = i + 1; }
+			}
+		}
+	}
+	pmm_free(pg); pmm_free(pg2);
+	if (!len) return false;
+	data.on = true; data.nvme = nvme; data.unit = unit; data.start = start; data.sectors = len;
+	if (part) kprintf("jkern: /data disk: partition %d of %s, %lu MiB\n", part, nvme ? "an NVMe disk" : "a virtio disk", len / 2048);
+	else kprintf("jkern: /data disk: a whole %s disk, %lu MiB\n", nvme ? "NVMe" : "virtio", len / 2048);
+	return true;
+}
+
 int blk_data_probe(u64 base, int gsi)
 {
 	struct vblk *d = &disks[1];
-	if (d->up || vblk_init(d, base, gsi)) return -1;
-	u64 pg = pmm_alloc_zero();
-	u64 f = irq_save();
-	long r = d->sectors >= 8 ? blk_xfer(d, T_IN, 0, &pg, 1) : -5;
-	irq_restore(f);
-	bool ours = !r && !memcmp((void *)pg, "JKDATA01", 8);
-	pmm_free(pg);
-	if (!ours) { d->up = false; wr(d, R_STATUS, 0); return -1; }
-	return 0;
+	if (d->up || data.on || vblk_init(d, base, gsi)) return -1;
+	if (claim(false, 1, d->sectors, 512)) return 0;
+	d->up = false; wr(d, R_STATUS, 0);
+	return -1;
 }
-u64 blk_data_blocks(void) { return disks[1].up ? disks[1].sectors / 8 : 0; }
+/* jk.data=nvme: look for the mark on the NVMe disks. Those without it are stopped again and left to Java. */
+void blk_data_probe_nvme(void)
+{
+	for (int i = 0; !data.on; i++) {
+		u64 sectors;
+		int lbs, r = nvme_disk(i, &sectors, &lbs);
+		if (r == -1) break;
+		if (!r && !claim(true, i, sectors, lbs)) nvme_release(i);
+	}
+	if (!data.on) kprintf("jkern: jk.data=nvme: no NVMe disk or partition is marked JKDATA01, /data stays in memory\n");
+}
+u64 blk_data_blocks(void) { return data.on ? data.sectors / 8 : 0; }
 /* n pages from/to 4 KiB block `blk` of the data disk */
 long blk_data_io(bool write, u64 blk, const u64 *pages, int n)
 {
-	struct vblk *d = &disks[1];
-	if (!d->up || (blk + n) * 8 > d->sectors) return -5;
-	while (n > 0) {
-		int c = MIN(n, MAXSEG);
-		u64 f = irq_save();
-		long r = blk_xfer(d, write ? T_OUT : T_IN, blk * 8, pages, c);
-		irq_restore(f);
-		if (r) return r;
-		blk += c; pages += c; n -= c;
-	}
-	return 0;
+	if (!data.on || (blk + n) * 8 > data.sectors) return -5;
+	return raw_io(data.nvme, data.unit, write, data.start + blk * 8, pages, n);
 }
 long blk_data_flush(void)
 {
-	struct vblk *d = &disks[1];
-	if (!d->flush) return 0; /* without the feature the device writes through */
 	u64 f = irq_save();
-	long r = blk_xfer(d, T_FLUSH, 0, NULL, 0);
+	long r = 0;
+	if (data.nvme) r = nvme_flush(data.unit);
+	else if (disks[data.unit].flush) r = blk_xfer(&disks[data.unit], T_FLUSH, 0, NULL, 0); /* without the feature the device writes through */
 	irq_restore(f);
 	return r;
 }

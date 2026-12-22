@@ -59,7 +59,7 @@ final class Sys {
     }
 
     /** bus<<8|dev<<3|fn of the NVMe controller the platform layer reads the root file system from, or -1. */
-    static long rootDisk() { return syscall(1011, 0, 0, 0); }
+    static boolean platformDisk(int bdf) { return syscall(1015, bdf, 0, 0) == 1; }
 
     /** Physical address of PCI configuration space, as the platform found it (ACPI MCFG). */
     static long ecam() { return syscall(1012, 0, 0, 0); }

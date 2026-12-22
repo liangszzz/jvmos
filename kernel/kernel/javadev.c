@@ -74,6 +74,10 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 		extern int nvme_root_bdf(void);
 		return nvme_root_bdf();
 	}
+	case 1015: {
+		extern bool nvme_owns(int bdf); /* is the NVMe function at a0 the platform layer's (root or /data)? */
+		return nvme_owns(a0);
+	}
 	case 1000: {
 		size_t pages = ALIGN_UP((u64)a0, PAGE_SIZE) / PAGE_SIZE;
 		u64 p = pmm_alloc_contig(pages);

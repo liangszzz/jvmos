@@ -734,6 +734,7 @@ static void fs_setup_stdio(void)
 
 /* GSI of virtio-mmio transport 0 when the command line does not say (QEMU microvm: 5; with ACPI + PCIe: 16): jk.virtio_irq_base= */
 int virtio_irq_base = 5;
+bool data_nvme; /* jk.data=nvme: /data may be on an NVMe disk or partition */
 bool root_nvme; /* jk.root=nvme: the root is on NVMe even if there are virtio disks (they then belong to Java) */
 
 static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
@@ -784,6 +785,7 @@ void fs_boot(const char *devices)
 	data_root = tmp_new(S_IFDIR | 0755); data_root->refs = 1; data_root->tparent = vroot;
 	proc_init();
 	proc_root->tparent = vroot;
+	if (data_nvme) { extern void blk_data_probe_nvme(void); blk_data_probe_nvme(); }
 	ds_mount();
 	strcpy(cwd_path, "/data");
 	fs_setup_stdio();

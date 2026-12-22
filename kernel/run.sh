@@ -25,7 +25,7 @@ RSNAP=,snapshot=on
 # ACPI and PCIe: QEMU microvm has PCIe only with acpi=on); NVME_LBA=4096 gives the controllers 4 KiB logical blocks.
 MACHINE=${MACHINE:-microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off}
 NVMEOPT=${NVME_LBA:+,logical_block_size=$NVME_LBA,physical_block_size=$NVME_LBA}
-if [ "${ROOTBUS:-virtio}" = nvme ] || { [ -n "${DATA:-}" ] && [ "${DATABUS:-virtio}" = nvme ]; }; then
+if [ "${ROOTBUS:-virtio}" = nvme ] || { [ -n "${DATA:-}" ] && [ "${DATABUS:-virtio}" = nvme ]; } || { [ -n "${VOL:-}" ] && [ "${VOLBUS:-virtio}" = nvme ]; }; then
   MACHINE=microvm,acpi=on,pcie=on,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off
   KARGS="$KARGS jk.virtio_irq_base=16" # with PCIe QEMU wires the virtio-mmio transports to GSI 16+i, not 5+i; no command line entries list them
 fi
@@ -44,8 +44,13 @@ if [ -n "${DATA:-}" ]; then
     DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device virtio-blk-device,drive=data)
   fi
 fi
-# VOL=file: the disk /data is kept on (its first 8 bytes must be JKDATA01: printf JKDATA01 | dd of=file conv=notrunc)
-if [ -n "${VOL:-}" ]; then DATADISK+=(-drive id=vol,file="$VOL",format=raw,if=none -device virtio-blk-device,drive=vol); fi
+# VOL=file: the disk /data is kept on: the disk itself, or a partition of its GPT, starts with JKDATA01
+# (printf JKDATA01 | dd of=file conv=notrunc [bs=512 seek=<first sector of the partition>]). VOLBUS=nvme: on NVMe.
+if [ -n "${VOL:-}" ]; then
+  DATADISK+=(-drive id=vol,file="$VOL",format=raw,if=none)
+  if [ "${VOLBUS:-virtio}" = nvme ]; then DATADISK+=(-device nvme,drive=vol,serial=jkvol$NVMEOPT); KARGS="$KARGS jk.data=nvme"
+  else DATADISK+=(-device virtio-blk-device,drive=vol); fi
+fi
 # GRACEFUL=1: Ctrl-C goes to the guest (SIGTERM for the application, shutdown hooks run) instead of killing QEMU
 SERIAL=(-serial stdio)
 if [ -n "${GRACEFUL:-}" ]; then SERIAL=(-chardev stdio,id=s0,signal=off -serial chardev:s0); fi
