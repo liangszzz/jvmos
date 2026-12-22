@@ -954,6 +954,11 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 	}
 	case 22: return make_pair((int *)a0, false, 0);
 	case 293: return make_pair((int *)a0, false, a1);
+	case 319: { /* memfd_create: a file without a name (ZGC keeps the heap in one) */
+		struct vnode *v = tmp_new(S_IFREG | 0600);
+		v->unlinked = true; v->nlink = 0;
+		return fd_install(file_new(v, 2 /* read and write */, NULL), 0, a1 & 1 /* MFD_CLOEXEC */);
+	}
 	case 253: return inotify_new(0);
 	case 294: return inotify_new(a0);
 	case 254: return inotify_add(a0, (void *)a1, a2);

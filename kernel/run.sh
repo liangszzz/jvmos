@@ -46,9 +46,12 @@ if [ -n "${DATA:-}" ]; then
 fi
 # VOL=file: the disk /data is kept on (its first 8 bytes must be JKDATA01: printf JKDATA01 | dd of=file conv=notrunc)
 if [ -n "${VOL:-}" ]; then DATADISK+=(-drive id=vol,file="$VOL",format=raw,if=none -device virtio-blk-device,drive=vol); fi
+# GRACEFUL=1: Ctrl-C goes to the guest (SIGTERM for the application, shutdown hooks run) instead of killing QEMU
+SERIAL=(-serial stdio)
+if [ -n "${GRACEFUL:-}" ]; then SERIAL=(-chardev stdio,id=s0,signal=off -serial chardev:s0); fi
 set +e
 qemu-system-x86_64 -machine $MACHINE \
-  -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \
+  -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic "${SERIAL[@]}" \
   -kernel "$KERNEL" \
   -append "$KARGS -- $PROG $*" \
   "${ROOTDISK[@]}" \

@@ -138,6 +138,8 @@ static void mount_root(void)
 	lkl_sys(LNR_clock_settime, 0, (long)&ts, 0, 0, 0, 0);
 }
 
+static void console_watch(void *arg);
+
 void jk_shutdown(int code)
 {
 	sti();
@@ -221,6 +223,7 @@ void kmain(void *start_info)
 	if (!argc) { kprintf("jkern: nothing to run\n"); jk_shutdown(0); }
 	{ extern void mm_guard_null(void); mm_guard_null(); }
 	exec_start(argc, argv, envc, envp);
+	thread_create_kernel("console", console_watch, NULL);
 	/* the init thread now just waits */
 	cli();
 	for (;;) {
@@ -268,6 +271,27 @@ void kmain(void *start_info)
 				memcpy(sl, d, sizeof sl);
 				{ extern void bkl_prof_dump(void); bkl_prof_dump(); }
 			}
+		}
+	}
+}
+
+/* Stopping cleanly: Ctrl-C on the serial console asks the application to end (SIGTERM, so the JVM runs its shutdown hooks and
+   /data is written); a second one stops the machine at once. */
+static void console_watch(void *arg)
+{
+	(void)arg;
+	bool asked = false;
+	for (;;) {
+		u64 f = irq_save();
+		sleep_until(now_ns() + 100000000UL);
+		irq_restore(f);
+		while (inb(0x3fd) != 0xff && (inb(0x3fd) & 1)) {
+			if (inb(0x3f8) != 3) continue;
+			if (asked) { kprintf("jkern: stopping now\n"); jk_shutdown(130); }
+			asked = true;
+			kprintf("jkern: stop requested on the console, sending SIGTERM\n");
+			extern long sys_tgkill(int tgid, int tid, int sig);
+			sys_tgkill(1, 1, 15);
 		}
 	}
 }

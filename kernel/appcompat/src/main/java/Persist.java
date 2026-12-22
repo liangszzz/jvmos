@@ -29,6 +29,14 @@ public class Persist {
             case "verify" -> verify();
             case "churn" -> churn();
             case "churned" -> churned();
+            case "hook" -> {
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    try { Files.writeString(D.resolve("hooked"), "by the shutdown hook"); System.out.println("HOOK RAN"); } catch (Exception e) { System.out.println("HOOK FAILED " + e); }
+                }));
+                System.out.println("READY");
+                Thread.sleep(600_000);
+            }
+            case "hooked" -> check("what the shutdown hook wrote", Files.readString(D.resolve("hooked")).equals("by the shutdown hook"));
         }
         System.out.println("FAILURES: " + failures);
     }

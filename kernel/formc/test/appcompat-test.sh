@@ -14,4 +14,5 @@ for i in $(seq 4000); do grep -aq "^FAILURES\|panic" $LOG && break; kill -0 $! 2
 tr -d "\r" < $LOG | grep -a "^  ok\|^  FAIL\|^FAILURES\|panic" | cut -c1-600
 grep -aq "^FAILURES: 0" $LOG && ok "all checks inside the guest" || bad "checks inside the guest"
 [ -f $PIDF ] && kill $(cat $PIDF) 2>/dev/null; sleep 1
+if [ -z "${AC_ARGS:-}" ]; then AC_ARGS=-XX:+UseZGC bash $0 2>&1 | grep -q "^FAILURES: 0" && ok "all checks again with ZGC" || bad "under ZGC"; fi
 echo "FAILURES: $fails"

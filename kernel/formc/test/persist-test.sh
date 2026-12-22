@@ -7,12 +7,12 @@ fails=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fails=$((fails+1)
 IMG=$FBC/out/root-ac.ext4 SIZE=1200M JRE=$FBC/out/jre-sb APP_JARS=$FBC/appcompat/target/appcompat.jar rootfs/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 VOLIMG=1; DATA=$FBC/out/jk-persist.img; LOG=/tmp/pe.log; PIDF=/tmp/pe.pid
 mkdisk() { rm -f $DATA; truncate -s $1 $DATA; [ "${2:-}" = blank ] || printf JKDATA01 | dd of=$DATA conv=notrunc status=none; }
-boot() { # boot <mode>
+boot() { # boot <mode> [stdin]
   rm -f $PIDF
   env JAVADEV=1 DISK=$FBC/out/root-ac.ext4 VOL=$DATA DATA=${STORE:-} SMP=2 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user taskset -c 2-5 \
     ./run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel,ALL-UNNAMED --illegal-native-access=deny \
     -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
-    -Djkern.main=Persist -Djkern.args=$1 -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+    -Djkern.main=Persist -Djkern.args=$1 -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < ${2:-/dev/null} &
   QPID=$!
 }
 wait_for() { for i in $(seq 900); do grep -aq "$1\|panic\|fatal signal" $LOG && return 0; kill -0 $QPID 2>/dev/null || return 1; sleep 0.1; done; return 1; }
@@ -47,6 +47,15 @@ mkdisk 64M blank; printf 'somebody else' | dd of=$DATA conv=notrunc status=none;
 boot churn; wait_for "^FAILURES"; stop -9
 grep -aq "/data is persistent" $LOG && bad "took an unmarked disk" || ok "unmarked disk not used for /data"
 [ "$(sha256sum < $DATA)" = "$SUM" ] && ok "unmarked disk unchanged" || bad "unmarked disk was written"
+echo "== Ctrl-C on the console: the application stops by itself, its shutdown hook runs"
+mkdisk 64M; FIFO=/tmp/pe.fifo; rm -f $FIFO; mkfifo $FIFO; exec 7<>$FIFO; GRACEFUL=1 boot hook $FIFO
+wait_for "^READY"; printf "\003" >&7
+for i in $(seq 200); do kill -0 $QPID 2>/dev/null || break; sleep 0.1; done
+kill -0 $QPID 2>/dev/null && { bad "still running after Ctrl-C"; stop -9; } || ok "the machine stopped"
+grep -aq "^HOOK RAN" $LOG && ok "shutdown hook ran" || { bad "no shutdown hook"; show; tail -5 $LOG; }
+exec 7>&-; rm -f $FIFO
+boot hooked; wait_for "^FAILURES"; grep -aq "^FAILURES: 0" $LOG && ok "written by the hook and kept" || { bad "hook output lost"; show; }; stop
+
 echo "== both disks: the Java store and /data"
 STORE=$FBC/out/jk-store.img; rm -f $STORE; truncate -s 64M $STORE; mkdisk 64M
 boot churn; wait_for "^FAILURES"; stop -9; boot churned; wait_for "^FAILURES"
