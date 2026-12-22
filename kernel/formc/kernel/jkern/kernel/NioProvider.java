@@ -44,6 +44,15 @@ public final class NioProvider extends SelectorProvider {
     private static long version;
 
     static long version() { synchronized (LOCK) { return version; } }
+    static final class Signal {
+        private long n;
+        synchronized long version() { return n; }
+        synchronized void fire() { n++; notifyAll(); }
+        synchronized void await(long seen, long ms) {
+            if (n != seen) return;
+            try { wait(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+    }
     static void signal() { synchronized (LOCK) { version++; LOCK.notifyAll(); } }
     /** Wait until the version differs from {@code v} (or the timeout, 0 = forever). */
     static void await(long v, long ms) {
@@ -262,13 +271,17 @@ public final class NioProvider extends SelectorProvider {
         volatile boolean eof, dead, error, closing, finSent, outShut, finPending;
         private final AtomicBoolean pokePending = new AtomicBoolean(), flushPending = new AtomicBoolean();
         private Socket adapter;
+        /* Blocking reads, writes and connects wait on the channel they concern, not on the shared condition: with a thread per
+           connection a shared one wakes thousands of threads for every segment. Selectors do wait on the shared one. */
+        private final Signal sig = new Signal();
+        void changed() { sig.fire(); if (isRegistered()) signal(); }
 
         Sock(NioProvider p, NetStack.Conn c, Srv s) { super(p); prov = p; this.c = c; srv = s; connected = true; }
         /** An outgoing connection, not yet connected. */
         Sock(NioProvider p) { super(p); prov = p; srv = null; counted.set(false); }
 
         // ---- packet-loop side (NetStack.Listener)
-        public void connected(NetStack.Conn conn) { if (srv != null) srv.offer(this); else { connected = true; signal(); } }
+        public void connected(NetStack.Conn conn) { if (srv != null) srv.offer(this); else { connected = true; changed(); } }
         public void data(NetStack.Conn conn, byte[] d, int n) { }
         public void readable(NetStack.Conn conn) { pull(); }
         public void peerClosed(NetStack.Conn conn) { finPending = true; pull(); }
@@ -278,9 +291,9 @@ public final class NioProvider extends SelectorProvider {
             uncount();
             // the connection is about to be forgotten: take over everything received, also beyond what is normally buffered
             if (!err) synchronized (rx) { if (conn.in.n > 0) { rx.add(conn.in.b, conn.in.head, conn.in.n); conn.in.drop(conn.in.n); } }
-            error = err; dead = true; signal();
+            error = err; dead = true; changed();
         }
-        public void writable(NetStack.Conn conn) { flushOut(); signal(); }
+        public void writable(NetStack.Conn conn) { flushOut(); changed(); }
 
         private void pull() {
             boolean any = false;
@@ -293,7 +306,7 @@ public final class NioProvider extends SelectorProvider {
                 }
             }
             if (finPending && c.in.n == 0 && !eof) { eof = true; any = true; }
-            if (any) { tr("pull"); signal(); }
+            if (any) { tr("pull"); changed(); }
         }
 
         void flushOut() {
@@ -308,7 +321,7 @@ public final class NioProvider extends SelectorProvider {
                 }
             }
             if ((closing || outShut) && !finSent && out.n == 0) { finSent = true; net().close(c); }
-            if (moved) { tr("flushed"); signal(); }
+            if (moved) { tr("flushed"); changed(); }
         }
 
         private void requestPoke() { if (c != null && pokePending.compareAndSet(false, true)) Kernel.post(() -> { pokePending.set(false); net().poke(c); }); }
@@ -328,9 +341,9 @@ public final class NioProvider extends SelectorProvider {
             configureBlocking(false);
             if (!connect(to))
                 for (;;) {
-                    long v = version();
+                    long v = sig.version();
                     if (finishConnect()) break;
-                    await(v, remaining(until, "Connect"));
+                    sig.await(v, remaining(until, "Connect"));
                     if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
                 }
             configureBlocking(true);
@@ -340,7 +353,7 @@ public final class NioProvider extends SelectorProvider {
             for (;;) {
                 if (!isOpen()) throw new ClosedChannelException();
                 if (!connected && !dead) throw new NotYetConnectedException();
-                long v = version();
+                long v = sig.version();
                 boolean fin = eof || dead, err = error; // sampled before rx: everything delivered before the flag is in rx
                 int n;
                 synchronized (rx) {
@@ -351,7 +364,7 @@ public final class NioProvider extends SelectorProvider {
                 if (err) throw new IOException("Connection reset by peer");
                 if (fin) return -1;
                 if (!dst.hasRemaining() || !isBlocking()) return 0;
-                await(v, remaining(until, "Read"));
+                sig.await(v, remaining(until, "Read"));
                 if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
             }
         }
@@ -373,7 +386,7 @@ public final class NioProvider extends SelectorProvider {
                 if (!isOpen()) throw new ClosedChannelException();
                 if (!connected && !dead) throw new NotYetConnectedException();
                 if (error || dead || outShut) throw new IOException("Broken pipe");
-                long v = version();
+                long v = sig.version();
                 int n;
                 synchronized (out) {
                     n = Math.min(OUT_CAP - out.n, src.remaining());
@@ -384,7 +397,7 @@ public final class NioProvider extends SelectorProvider {
                 }
                 if (n > 0) { tr("write " + n); requestFlush(); return n; }
                 if (!src.hasRemaining() || !isBlocking()) return 0;
-                await(v, 0);
+                sig.await(v, 0);
                 if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
             }
         }
@@ -411,9 +424,9 @@ public final class NioProvider extends SelectorProvider {
 
         protected void implCloseSelectableChannel() {
             closing = true;
-            if (!connected && c != null) { Kernel.post(() -> { if (!connected) net().abort(c); }); signal(); return; } // still connecting: give up
+            if (!connected && c != null) { Kernel.post(() -> { if (!connected) net().abort(c); }); changed(); return; } // still connecting: give up
             Kernel.post(this::flushOut);
-            signal();
+            changed();
         }
         protected void implConfigureBlocking(boolean block) { }
 
@@ -448,15 +461,15 @@ public final class NioProvider extends SelectorProvider {
             LIVE.incrementAndGet(); counted.set(true);
             Kernel.post(() -> {
                 NetStack.Conn cc = closing ? null : net().connect(dst, port, this);
-                if (cc == null) { error = true; dead = true; uncount(); signal(); return; } // no route, table full, or closed meanwhile
+                if (cc == null) { error = true; dead = true; uncount(); changed(); return; } // no route, table full, or closed meanwhile
                 cc.pull = true;
                 c = cc;
             });
             if (!isBlocking()) return false;
             for (;;) {
-                long v = version();
+                long v = sig.version();
                 if (connected || dead) return finishConnect();
-                await(v, 0);
+                sig.await(v, 0);
                 if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
             }
         }
@@ -466,7 +479,7 @@ public final class NioProvider extends SelectorProvider {
             if (connected) { connecting = false; return true; }
             if (!connecting) throw new NoConnectionPendingException();
             for (;;) {
-                long v = version();
+                long v = sig.version();
                 if (connected) { connecting = false; return true; }
                 if (dead || error) {
                     connecting = false;
@@ -474,7 +487,7 @@ public final class NioProvider extends SelectorProvider {
                     throw new ConnectException(c == null ? "Network is unreachable" : "Connection refused");
                 }
                 if (!isBlocking()) return false;
-                await(v, 0);
+                sig.await(v, 0);
                 if (Thread.interrupted()) { close(); throw new ClosedByInterruptException(); }
             }
         }

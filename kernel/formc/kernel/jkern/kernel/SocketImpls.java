@@ -152,7 +152,7 @@ final class SocketImpls {
             if (l != null) l.close();
         }
 
-        protected void shutdownInput() throws IOException { inputShut = true; NioProvider.signal(); }
+        protected void shutdownInput() throws IOException { inputShut = true; var s = sock; if (s != null) s.changed(); }
         protected void shutdownOutput() throws IOException { sock().shutdownOutput(); }
         protected boolean supportsUrgentData() { return false; }
         protected void sendUrgentData(int data) throws IOException { throw new SocketException("urgent data is not supported"); }
