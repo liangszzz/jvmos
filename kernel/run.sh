@@ -10,7 +10,7 @@ KARGS="jk.ncpu=${SMP:-1} jk.verbose=${VERBOSE:-0} jk.stats=${STATS:-0} jk.trace=
 net=()
 if [ -n "${NET:-}" ]; then
   # NETDEV overrides the tap (e.g. NETDEV="user,hostfwd=tcp::18080-:8080" NET=user IP=10.0.2.15 GW=10.0.2.2)
-  net=(-netdev "${NETDEV:-tap,id=n0,ifname=$NET,script=no,downscript=no,vhost=${VHOST:-on}}" -device virtio-net-device,netdev=n0)
+  net=(-netdev "${NETDEV:-tap,id=n0,ifname=$NET,script=no,downscript=no,vhost=${VHOST:-on}}" -device virtio-net-device,netdev=n0${MAC:+,mac=$MAC})
   KARGS="$KARGS jk.ip=${IP:-10.98.0.2}"
 fi
 [ -n "${JAVADEV:-}" ] && KARGS="${KARGS/jk.ip=*/} jk.javadev=net"

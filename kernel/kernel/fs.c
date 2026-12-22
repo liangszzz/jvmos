@@ -914,7 +914,7 @@ static long if_ioctl(u64 req, u8 *arg)
 	if (!eth && strcmp((char *)arg, "lo")) return E(ENODEV);
 	u32 ip = eth ? if_ip : 0x7f000001, mask = eth ? if_mask : 0xff000000;
 	switch (req) {
-	case 0x8913: *(short *)(arg + 16) = eth ? 0x43 : 0x49; return 0;            /* flags: UP BROADCAST|LOOPBACK RUNNING */
+	case 0x8913: *(short *)(arg + 16) = eth ? 0x1043 : 0x49; return 0;            /* flags: UP BROADCAST|LOOPBACK RUNNING */
 	case 0x8915: sockaddr_ip(arg + 16, ip); return 0;                            /* address */
 	case 0x891b: sockaddr_ip(arg + 16, mask); return 0;                          /* netmask */
 	case 0x8919: sockaddr_ip(arg + 16, eth ? ip | ~mask : 0); return 0;          /* broadcast */

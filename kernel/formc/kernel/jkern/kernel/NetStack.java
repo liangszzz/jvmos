@@ -2,6 +2,7 @@ package jkern.kernel;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -278,7 +279,13 @@ final class NetStack {
         int ihl = (rxf[14] & 15) * 4;
         int tot = u16(rxf, 16);
         if (ihl < 20 || 14 + tot > len || tot < ihl) return;
-        // not for us, except a DHCP server that answers a renewal by broadcast
+        // not for us, except a DHCP server that answers a renewal by broadcast and the multicast groups we are in
+        if (multicast(i32(rxf, 30))) {
+            if (checksum(rxf, 14, ihl, 0) != 0 || (u16(rxf, 20) & 0x3fff) != 0) return;
+            if (rxf[23] == 2) igmp(ihl, tot);
+            else if (rxf[23] == 17 && groups.containsKey(i32(rxf, 30))) udp(ihl, tot);
+            return;
+        }
         if (i32(rxf, 30) != ip && !(i32(rxf, 30) == -1 && rxf[23] == 17 && tot >= ihl + 8 && u16(rxf, 14 + ihl + 2) == 68 && udpPorts.containsKey(68))) return;
         if (checksum(rxf, 14, ihl, 0) != 0) { badChecksum++; return; }
         if ((u16(rxf, 20) & 0x3fff) != 0) { dropped++; return; } // fragment: not reassembled
@@ -735,7 +742,12 @@ final class NetStack {
 
     // ---------------------------------------------------------------- UDP
     /** A bound UDP port. {@link #datagram} runs on the packet loop and must copy what it keeps. */
-    interface Datagrams { void datagram(int srcIp, int srcPort, byte[] d, int off, int len); }
+    interface Datagrams {
+        void datagram(int srcIp, int srcPort, byte[] d, int off, int len);
+        default boolean member(int group) { return false; }
+        /** A datagram to a group; only members take it. */
+        default void multicast(int group, int srcIp, int srcPort, byte[] d, int off, int len) { if (member(group)) datagram(srcIp, srcPort, d, off, len); }
+    }
 
     static final int MAX_UDP_PORTS = 512, MAX_UDP_PAYLOAD = 1472, ARP_WAIT_MAX = 8;
     private final Map<Integer, Datagrams> udpPorts = new HashMap<>();
@@ -744,7 +756,10 @@ final class NetStack {
     long udpIn, udpOut, udpNoPort, udpDropped;
 
     /** Bind {@code port} (0: an ephemeral one) to {@code r}; returns the port, or -1 if it is taken or the table is full. */
-    int udpBind(int port, Datagrams r) {
+    int udpBind(int port, Datagrams r) { return udpBind(port, r, false); }
+
+    /** {@code share}: others that also ask to share may bind the same port (what multicast applications do). */
+    int udpBind(int port, Datagrams r, boolean share) {
         if (udpPorts.size() >= MAX_UDP_PORTS) return -1;
         if (port == 0) {
             for (int tries = 0; tries < 20000; tries++) {
@@ -752,15 +767,91 @@ final class NetStack {
                 if (!udpPorts.containsKey(udpNext)) { port = udpNext; break; }
             }
             if (port == 0) return -1;
-        } else if (udpPorts.containsKey(port)) return -1;
-        udpPorts.put(port, r);
+        }
+        Datagrams have = udpPorts.get(port);
+        if (have == null) udpPorts.put(port, share ? new Shared(r) : r);
+        else if (share && have instanceof Shared s && s.all.size() < MAX_UDP_PORTS) s.all.add(r);
+        else return -1;
         return port;
     }
 
     void udpUnbind(int port) { udpPorts.remove(port); }
+    /** One of those sharing a port leaves. */
+    void udpUnbind(int port, Datagrams r) {
+        Datagrams have = udpPorts.get(port);
+        if (have == r || have instanceof Shared s && s.all.remove(r) && s.all.isEmpty()) udpPorts.remove(port);
+    }
+
+    /** Several receivers on one port: a multicast datagram goes to each member of the group, anything else to the first. */
+    private static final class Shared implements Datagrams {
+        final List<Datagrams> all = new ArrayList<>();
+        Shared(Datagrams first) { all.add(first); }
+        public void datagram(int src, int sport, byte[] d, int off, int len) { if (!all.isEmpty()) all.get(0).datagram(src, sport, d, off, len); }
+        public boolean member(int group) { return all.stream().anyMatch(r -> r.member(group)); }
+        public void multicast(int group, int src, int sport, byte[] d, int off, int len) {
+            for (Datagrams r : all) r.multicast(group, src, sport, d, off, len);
+        }
+    }
+
+    // ---- multicast: IGMPv2 (RFC 2236) ----
+    private final Map<Integer, Integer> groups = new HashMap<>(); // group -> members in this machine
+    static boolean multicast(int a) { return (a >>> 28) == 0xe; }
+
+    void joinGroup(int group) {
+        if (groups.merge(group, 1, Integer::sum) == 1) igmpSend(0x16, group, group);
+    }
+    void leaveGroup(int group) {
+        Integer n = groups.get(group);
+        if (n == null) return;
+        if (n > 1) groups.put(group, n - 1);
+        else { groups.remove(group); igmpSend(0x17, 0xe0000002, group); }
+    }
+
+    private void igmp(int ihl, int tot) {
+        int t = 14 + ihl;
+        if (tot - ihl < 8 || rxf[t] != 0x11 || checksum(rxf, t, tot - ihl, 0) != 0) return; // membership query
+        int asked = i32(rxf, t + 4);
+        for (int g : groups.keySet()) if (asked == 0 || asked == g) igmpSend(0x16, g, g);
+    }
+
+    private void igmpSend(int type, int dst, int group) {
+        if (group >>> 8 == 0xe00000) return; // 224.0.0.x is never reported
+        byte[] f = new byte[60];
+        multicastMac(f, dst);
+        System.arraycopy(mac, 0, f, 6, 6); p16(f, 12, 0x0800);
+        ipHeader(f, 28, dst, 2);
+        f[22] = 1; p16(f, 24, 0); p16(f, 24, checksum(f, 14, 20, 0)); // TTL 1
+        f[34] = (byte) type; p32(f, 38, group);
+        p16(f, 36, checksum(f, 34, 8, 0));
+        wire.send(f, 60);
+    }
+
+    private static void multicastMac(byte[] f, int group) {
+        f[0] = 1; f[1] = 0; f[2] = 0x5e; f[3] = (byte) ((group >>> 16) & 127); f[4] = (byte) (group >>> 8); f[5] = (byte) group;
+    }
+
+    /** A datagram to a group: on the wire, and ({@code loop}) to the members in this machine. */
+    int udpMulticast(int sport, int group, int dport, byte[] d, int ttl, boolean loop) {
+        if (d.length > MAX_UDP_PAYLOAD) return -2;
+        int ulen = 8 + d.length, tot = 20 + ulen;
+        byte[] f = new byte[14 + tot];
+        multicastMac(f, group);
+        System.arraycopy(mac, 0, f, 6, 6); p16(f, 12, 0x0800);
+        ipHeader(f, tot, group, 17);
+        f[22] = (byte) ttl; p16(f, 24, 0); p16(f, 24, checksum(f, 14, 20, 0));
+        p16(f, 34, sport); p16(f, 36, dport); p16(f, 38, ulen);
+        System.arraycopy(d, 0, f, 42, d.length);
+        int ck = checksum(f, 34, ulen, (ip >>> 16) + (ip & 0xffff) + (group >>> 16) + (group & 0xffff) + 17 + ulen);
+        p16(f, 40, ck == 0 ? 0xffff : ck);
+        udpOut++;
+        wire.send(f, f.length);
+        Datagrams r = loop && groups.containsKey(group) ? udpPorts.get(dport) : null;
+        if (r != null) r.multicast(group, ip, sport, d, 0, d.length);
+        return 0;
+    }
 
     /** Can a datagram to {@code dst} be sent at all (is there a next hop)? */
-    boolean hasRoute(int dst) { return nextHop(dst) != 0; }
+    boolean hasRoute(int dst) { return multicast(dst) || nextHop(dst) != 0; }
 
     /** Send one datagram. 0: sent or queued for ARP; -1: no route; -2: too big. */
     int udpSend(int sport, int dst, int dport, byte[] d, int off, int len) {
@@ -806,9 +897,11 @@ final class NetStack {
         if (ulen < 8 || ulen > n) return;
         if (ck != 0 && checksum(rxf, t, ulen, (src >>> 16) + (src & 0xffff) + u16(rxf, 30) + u16(rxf, 32) + 17 + ulen) != 0) { badChecksum++; return; }
         Datagrams r = udpPorts.get(dport);
-        if (r == null) { udpNoPort++; portUnreachable(ihl); return; }
+        int dst = i32(rxf, 30);
+        if (r == null) { udpNoPort++; if (!multicast(dst)) portUnreachable(ihl); return; }
         udpIn++;
-        r.datagram(src, sport, rxf, t + 8, ulen - 8);
+        if (multicast(dst)) r.multicast(dst, src, sport, rxf, t + 8, ulen - 8);
+        else r.datagram(src, sport, rxf, t + 8, ulen - 8);
     }
 
     /** ICMP destination unreachable / port unreachable for the datagram in rxf. */

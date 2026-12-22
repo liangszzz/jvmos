@@ -1,5 +1,10 @@
 package jkern.kernel;
 
+import java.util.Objects;
+import java.io.OutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.IOException;
 import java.net.*;
 import java.nio.ByteBuffer;
@@ -34,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * selectors (OP_ACCEPT/OP_READ/OP_WRITE), outgoing connections, datagram channels (UDP, {@link Dgram}).
  * {@code java.net.Socket}/{@code ServerSocket}/{@code DatagramSocket} sit on these channels through {@link SocketImpls}; pipes
  * are {@link Pipes}. 127.0.0.0/8 and 0.0.0.0 as a destination mean this machine (the stack's loopback).
- * Not supported: multicast, IPv6.
+ * Not supported: IPv6.
  */
 public final class NioProvider extends SelectorProvider {
     static final int RX_CAP = 128 * 1024, OUT_CAP = 256 * 1024;
@@ -239,14 +244,20 @@ public final class NioProvider extends SelectorProvider {
                 try {
                     Srv me = this;
                     adapter = new ServerSocket() {
+                        private volatile int timeout;
+                        public Socket accept() throws IOException {
+                            if (me.port < 0) throw new SocketException("Socket is not bound yet");
+                            if (!me.isBlocking()) throw new IllegalBlockingModeException();
+                            return me.acceptTimed(timeout).socket();
+                        }
                         public void bind(SocketAddress a) throws IOException { me.bind(a, 50); }
                         public void bind(SocketAddress a, int b) throws IOException { me.bind(a, b); }
                         public void setReceiveBufferSize(int n) { }
                         public int getReceiveBufferSize() { return 65536; }
                         public void setReuseAddress(boolean b) { }
                         public boolean getReuseAddress() { return true; }
-                        public void setSoTimeout(int t) { }
-                        public int getSoTimeout() { return 0; }
+                        public void setSoTimeout(int t) { timeout = t; }
+                        public int getSoTimeout() { return timeout; }
                         public int getLocalPort() { return me.port; }
                         public InetAddress getInetAddress() { return me.port < 0 ? null : addr(Kernel.localIp, me.port).getAddress(); }
                         public SocketAddress getLocalSocketAddress() { return me.port < 0 ? null : addr(Kernel.localIp, me.port); }
@@ -510,6 +521,45 @@ public final class NioProvider extends SelectorProvider {
                 try {
                     Sock me = this;
                     adapter = new Socket() {
+                        private volatile int timeout;
+                        public void connect(SocketAddress to) throws IOException { connect(to, 0); }
+                        public void connect(SocketAddress to, int ms) throws IOException {
+                            if (ms < 0) throw new IllegalArgumentException("timeout: " + ms);
+                            if (!me.isBlocking()) throw new IllegalBlockingModeException();
+                            me.connectTimed(to, ms);
+                        }
+                        private void usable() throws SocketException {
+                            if (!me.isOpen()) throw new SocketException("Socket is closed");
+                            if (!me.isConnected()) throw new SocketException("Socket is not connected");
+                        }
+                        public InputStream getInputStream() throws IOException {
+                            usable();
+                            return new InputStream() {
+                                public int read() throws IOException {
+                                    byte[] one = new byte[1];
+                                    return read(one, 0, 1) < 0 ? -1 : one[0] & 255;
+                                }
+                                public int read(byte[] b, int off, int len) throws IOException {
+                                    Objects.checkFromIndexSize(off, len, b.length);
+                                    if (!me.isBlocking()) throw new IllegalBlockingModeException();
+                                    return len == 0 ? 0 : me.readTimed(ByteBuffer.wrap(b, off, len), timeout);
+                                }
+                                public int available() { return me.available(); }
+                                public void close() throws IOException { me.close(); }
+                            };
+                        }
+                        public OutputStream getOutputStream() throws IOException {
+                            usable();
+                            return new OutputStream() {
+                                public void write(int b) throws IOException { write(new byte[]{(byte) b}, 0, 1); }
+                                public void write(byte[] b, int off, int len) throws IOException {
+                                    Objects.checkFromIndexSize(off, len, b.length);
+                                    if (!me.isBlocking()) throw new IllegalBlockingModeException();
+                                    for (var buf = ByteBuffer.wrap(b, off, len); buf.hasRemaining(); ) me.write(buf);
+                                }
+                                public void close() throws IOException { me.close(); }
+                            };
+                        }
                         public void setTcpNoDelay(boolean b) { }
                         public boolean getTcpNoDelay() { return false; }
                         public void setKeepAlive(boolean b) { }
@@ -522,18 +572,18 @@ public final class NioProvider extends SelectorProvider {
                         public int getReceiveBufferSize() { return 65536; }
                         public void setSendBufferSize(int n) { }
                         public int getSendBufferSize() { return 65536; }
-                        public void setSoTimeout(int t) { }
-                        public int getSoTimeout() { return 0; }
+                        public void setSoTimeout(int t) { timeout = t; }
+                        public int getSoTimeout() { return timeout; }
                         public void setOOBInline(boolean b) { }
                         public boolean getOOBInline() { return false; }
                         public void setTrafficClass(int t) { }
                         public int getTrafficClass() { return 0; }
-                        public InetAddress getInetAddress() { return peer(me.c.rip, me.c.rport).getAddress(); }
-                        public InetAddress getLocalAddress() { return addr(Kernel.localIp, me.c.lport).getAddress(); }
-                        public int getPort() { return me.c.rport; }
-                        public int getLocalPort() { return me.c.lport; }
-                        public SocketAddress getRemoteSocketAddress() { return peer(me.c.rip, me.c.rport); }
-                        public SocketAddress getLocalSocketAddress() { return addr(Kernel.localIp, me.c.lport); }
+                        public InetAddress getInetAddress() { var t = me.c; return t != null ? peer(t.rip, t.rport).getAddress() : me.remote == null ? null : ((InetSocketAddress) me.remote).getAddress(); }
+                        public InetAddress getLocalAddress() { return addr(me.c == null ? 0 : Kernel.localIp, 0).getAddress(); }
+                        public int getPort() { var t = me.c; return t != null ? t.rport : me.remote == null ? 0 : ((InetSocketAddress) me.remote).getPort(); }
+                        public int getLocalPort() { var t = me.c; return t == null ? -1 : t.lport; }
+                        public SocketAddress getRemoteSocketAddress() { var t = me.c; return t == null ? me.remote : peer(t.rip, t.rport); }
+                        public SocketAddress getLocalSocketAddress() { var t = me.c; return t == null ? null : addr(Kernel.localIp, t.lport); }
                         public boolean isConnected() { return me.isConnected(); }
                         public boolean isBound() { return true; }
                         public boolean isClosed() { return !me.isOpen(); }
@@ -583,6 +633,60 @@ public final class NioProvider extends SelectorProvider {
         private int qBytes;
         private volatile int lport; // 0: not bound
         private volatile InetSocketAddress remote; // set when connected
+        // multicast
+        private final Set<Integer> joined = ConcurrentHashMap.newKeySet();
+        private final List<Membership> memberships = new ArrayList<>();
+        private volatile boolean reuse, mloop = true;
+        private volatile int mttl = 1;
+        private volatile NetworkInterface mif;
+
+        public boolean member(int group) { return joined.contains(group); }
+
+        private final class Membership extends MembershipKey {
+            final InetAddress group; final NetworkInterface nif; volatile boolean valid = true;
+            Membership(InetAddress g, NetworkInterface i) { group = g; nif = i; }
+            public boolean isValid() { return valid && Dgram.this.isOpen(); }
+            public void drop() {
+                synchronized (memberships) {
+                    if (!valid) return;
+                    valid = false;
+                    memberships.remove(this);
+                    int g = stackIp(group);
+                    if (joined.remove(g)) Kernel.post(() -> net().leaveGroup(g));
+                }
+            }
+            public MembershipKey block(InetAddress source) { throw new UnsupportedOperationException("source filtering"); }
+            public MembershipKey unblock(InetAddress source) { throw new UnsupportedOperationException("source filtering"); }
+            public java.nio.channels.MulticastChannel channel() { return Dgram.this; }
+            public InetAddress group() { return group; }
+            public NetworkInterface networkInterface() { return nif; }
+            public InetAddress sourceAddress() { return null; }
+        }
+
+        void reuse(boolean on) { reuse = on; }
+        boolean reuse() { return reuse; }
+        void multicastOptions(int ttl, boolean loop, NetworkInterface i) { mttl = ttl; mloop = loop; mif = i; }
+        int multicastTtl() { return mttl; }
+        boolean multicastLoop() { return mloop; }
+        NetworkInterface multicastInterface() { return mif; }
+
+        public MembershipKey join(InetAddress group, NetworkInterface interf) throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            if (group.getAddress().length != 4 || !group.isMulticastAddress()) throw new IllegalArgumentException("not an IPv4 multicast group: " + group);
+            synchronized (memberships) {
+                for (Membership m : memberships) if (m.group.equals(group)) return m;
+                if (memberships.size() >= 64) throw new SocketException("too many multicast groups");
+                ensureBound();
+                int g = stackIp(group);
+                joined.add(g);
+                onLoop(() -> { net().joinGroup(g); return 0; });
+                Membership m = new Membership(group, interf);
+                memberships.add(m);
+                return m;
+            }
+        }
+        public MembershipKey join(InetAddress group, NetworkInterface interf, InetAddress source) { throw new UnsupportedOperationException("source filtering"); }
+
         private final java.util.concurrent.atomic.AtomicInteger inflight = new java.util.concurrent.atomic.AtomicInteger();
 
         Dgram(NioProvider p) throws IOException {
@@ -643,7 +747,8 @@ public final class NioProvider extends SelectorProvider {
                 throw new BindException("Permission denied: port " + want + " is not granted");
             }
             final int w = want;
-            int got = onLoop(() -> net().udpBind(w, this));
+            boolean share = reuse && w != 0;
+            int got = onLoop(() -> net().udpBind(w, this, share));
             if (got < 0) throw new BindException(w == 0 ? "No free UDP port" : "Address already in use");
             lport = got;
             return this;
@@ -693,8 +798,14 @@ public final class NioProvider extends SelectorProvider {
             byte[] d = new byte[n];
             src.get(d);
             inflight.incrementAndGet();
-            int lp = lport;
-            Kernel.post(() -> { inflight.decrementAndGet(); if (isOpen()) net().udpSend(lp, dst, port, d, 0, d.length); });
+            int lp = lport, ttl = mttl;
+            boolean loop = mloop;
+            Kernel.post(() -> {
+                inflight.decrementAndGet();
+                if (!isOpen()) return;
+                if (NetStack.multicast(dst)) net().udpMulticast(lp, dst, port, d, ttl, loop);
+                else net().udpSend(lp, dst, port, d, 0, d.length);
+            });
             return n;
         }
 
@@ -749,7 +860,15 @@ public final class NioProvider extends SelectorProvider {
             int lp = lport;
             lport = 0;
             UDP_LIVE.decrementAndGet();
-            if (lp != 0) Kernel.post(() -> net().udpUnbind(lp));
+            synchronized (memberships) {
+                for (Membership m : memberships) m.valid = false;
+                memberships.clear();
+            }
+            Kernel.post(() -> {
+                for (int g : joined) net().leaveGroup(g);
+                joined.clear();
+                if (lp != 0) net().udpUnbind(lp, this);
+            });
             signal();
         }
         protected void implConfigureBlocking(boolean block) { }
@@ -770,19 +889,29 @@ public final class NioProvider extends SelectorProvider {
             }
             return adapter;
         }
-        public <T> java.nio.channels.DatagramChannel setOption(SocketOption<T> name, T value) throws IOException { return this; }
+        public <T> java.nio.channels.DatagramChannel setOption(SocketOption<T> name, T value) throws IOException {
+            if (!isOpen()) throw new ClosedChannelException();
+            if (name == StandardSocketOptions.SO_REUSEADDR || name == StandardSocketOptions.SO_REUSEPORT) reuse = (Boolean) value;
+            else if (name == StandardSocketOptions.IP_MULTICAST_TTL) mttl = (Integer) value;
+            else if (name == StandardSocketOptions.IP_MULTICAST_LOOP) mloop = (Boolean) value;
+            else if (name == StandardSocketOptions.IP_MULTICAST_IF) mif = (NetworkInterface) value;
+            return this;
+        }
         @SuppressWarnings("unchecked")
         public <T> T getOption(SocketOption<T> name) throws IOException {
             if (name == StandardSocketOptions.SO_RCVBUF) return (T) Integer.valueOf(DG_QUEUE_BYTES);
             if (name == StandardSocketOptions.SO_SNDBUF) return (T) Integer.valueOf(65536);
-            if (name == StandardSocketOptions.SO_REUSEADDR || name == StandardSocketOptions.SO_BROADCAST) return (T) Boolean.FALSE;
+            if (name == StandardSocketOptions.SO_REUSEADDR) return (T) Boolean.valueOf(reuse);
+            if (name == StandardSocketOptions.SO_BROADCAST) return (T) Boolean.FALSE;
+            if (name == StandardSocketOptions.IP_MULTICAST_TTL) return (T) Integer.valueOf(mttl);
+            if (name == StandardSocketOptions.IP_MULTICAST_LOOP) return (T) Boolean.valueOf(mloop);
+            if (name == StandardSocketOptions.IP_MULTICAST_IF) return (T) mif;
             return null;
         }
         public Set<SocketOption<?>> supportedOptions() {
-            return Set.of(StandardSocketOptions.SO_RCVBUF, StandardSocketOptions.SO_SNDBUF, StandardSocketOptions.SO_REUSEADDR, StandardSocketOptions.SO_BROADCAST);
+            return Set.of(StandardSocketOptions.SO_RCVBUF, StandardSocketOptions.SO_SNDBUF, StandardSocketOptions.SO_REUSEADDR, StandardSocketOptions.SO_BROADCAST,
+                    StandardSocketOptions.IP_MULTICAST_TTL, StandardSocketOptions.IP_MULTICAST_LOOP, StandardSocketOptions.IP_MULTICAST_IF);
         }
-        public MembershipKey join(InetAddress group, NetworkInterface interf) { throw new UnsupportedOperationException("multicast"); }
-        public MembershipKey join(InetAddress group, NetworkInterface interf, InetAddress source) { throw new UnsupportedOperationException("multicast"); }
     }
 
     // ------------------------------------------------------------------ selector

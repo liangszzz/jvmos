@@ -181,6 +181,7 @@ final class SocketImpls {
         private final Map<Integer, Object> options = new HashMap<>();
         private volatile NioProvider.Dgram ch;
         private volatile int timeout, ttl = 64;
+        private volatile InetAddress bound;
 
         Datagram(NioProvider p) { prov = p; }
         /** The {@code socket()} view of a channel. */
@@ -205,6 +206,7 @@ final class SocketImpls {
         protected void bind(int lport, InetAddress laddr) throws SocketException {
             try {
                 ch().bind(new InetSocketAddress(laddr, lport));
+                bound = laddr;
                 localPort = ((InetSocketAddress) ch().getLocalAddress()).getPort();
             } catch (SocketException e) {
                 throw e;
@@ -246,14 +248,23 @@ final class SocketImpls {
             return k.port();
         }
 
-        protected void setTTL(byte t) { ttl = t & 0xff; }
+        protected void setTTL(byte t) { setTimeToLive(t & 0xff); }
         protected byte getTTL() { return (byte) ttl; }
-        protected void setTimeToLive(int t) { ttl = t; }
-        protected int getTimeToLive() { return ttl; }
-        protected void join(InetAddress g) throws IOException { throw new SocketException("multicast is not supported"); }
-        protected void leave(InetAddress g) throws IOException { throw new SocketException("multicast is not supported"); }
-        protected void joinGroup(SocketAddress g, NetworkInterface i) throws IOException { throw new SocketException("multicast is not supported"); }
-        protected void leaveGroup(SocketAddress g, NetworkInterface i) throws IOException { throw new SocketException("multicast is not supported"); }
+        protected void setTimeToLive(int t) { ttl = t; var c = ch; if (c != null) c.multicastOptions(t, c.multicastLoop(), c.multicastInterface()); }
+        protected int getTimeToLive() { var c = ch; return c != null ? c.multicastTtl() : ttl; }
+        private final Map<InetAddress, java.nio.channels.MembershipKey> member = new HashMap<>();
+
+        protected void join(InetAddress g) throws IOException { member.put(g, ch().join(g, ch().multicastInterface())); }
+        protected void leave(InetAddress g) throws IOException {
+            var k = member.remove(g);
+            if (k == null) throw new SocketException("not a member of " + g);
+            k.drop();
+        }
+        protected void joinGroup(SocketAddress g, NetworkInterface i) throws IOException {
+            InetAddress a = ((InetSocketAddress) g).getAddress();
+            member.put(a, ch().join(a, i != null ? i : ch().multicastInterface()));
+        }
+        protected void leaveGroup(SocketAddress g, NetworkInterface i) throws IOException { leave(((InetSocketAddress) g).getAddress()); }
 
         protected void close() {
             var c = ch;
@@ -262,13 +273,24 @@ final class SocketImpls {
 
         public void setOption(int id, Object value) throws SocketException {
             if (id == SocketOptions.SO_TIMEOUT) timeout = (Integer) value;
+            var c = ch();
+            if (id == SocketOptions.SO_REUSEADDR || id == SocketOptions.SO_REUSEPORT) c.reuse((Boolean) value);
+            // the legacy sense of this option is "disabled"
+            if (id == SocketOptions.IP_MULTICAST_LOOP) c.multicastOptions(c.multicastTtl(), !(Boolean) value, c.multicastInterface());
+            if (id == SocketOptions.IP_MULTICAST_IF2) c.multicastOptions(c.multicastTtl(), c.multicastLoop(), (NetworkInterface) value);
             synchronized (options) { options.put(id, value); }
         }
 
         public Object getOption(int id) throws SocketException {
             if (id == SocketOptions.SO_BINDADDR) {
+                InetAddress at = bound;
+                if (at != null && !at.isAnyLocalAddress()) return at;
                 try { return InetAddress.getByAddress(new byte[4]); } catch (UnknownHostException e) { throw new SocketException(e.getMessage()); }
             }
+            var c = ch();
+            if (id == SocketOptions.IP_MULTICAST_LOOP) return !c.multicastLoop();
+            if (id == SocketOptions.SO_REUSEADDR) return c.reuse();
+            if (id == SocketOptions.IP_MULTICAST_IF2) return c.multicastInterface();
             synchronized (options) { return fixed(options, id); }
         }
     }
