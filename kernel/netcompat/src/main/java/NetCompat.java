@@ -65,6 +65,7 @@ public class NetCompat {
 
     public static void main(String[] args) throws Exception {
         check("java.net.Socket / ServerSocket, with SO_TIMEOUT", () -> {
+            for (int round = 0; round < Integer.getInteger("rounds", 1); round++)
             try (var ss = new ServerSocket(9001)) {
                 var server = Thread.ofVirtual().start(() -> {
                     try (var s = ss.accept()) { s.getInputStream().transferTo(s.getOutputStream()); } catch (IOException e) { throw new UncheckedIOException(e); }
@@ -78,7 +79,7 @@ public class NetCompat {
                     });
                     byte[] back = s.getInputStream().readAllBytes();
                     writer.join();
-                    expect(java.util.Arrays.equals(big, back), true);
+                    if (!java.util.Arrays.equals(big, back)) throw new AssertionError("echo differs: " + back.length + " of " + big.length + " bytes, first difference at " + java.util.Arrays.mismatch(big, back));
                 }
                 server.join();
                 try (var s = new Socket()) {

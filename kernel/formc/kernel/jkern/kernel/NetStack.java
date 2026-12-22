@@ -110,6 +110,8 @@ final class NetStack {
     void poke(Conn c) {
         if (conns.get(c.key) != c) return;
         long now = clock.getAsLong();
+        // the application may still be reading what arrived before both sides closed
+        if (c.state == TIME_WAIT && c.listener != null) parseRequests(c);
         if (c.state != SYN_RCVD && c.state != SYN_SENT && c.state != TIME_WAIT) {
             parseRequests(c);
             if (advWnd(c) - c.lastAdv >= Math.min(RCV_BUF / 2, 2 * c.mss)) tx(c, ACK, c.sndNxt, null, 0, 0, 0); // window update

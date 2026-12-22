@@ -28,6 +28,8 @@ copy_deps() {
 }
 for f in "$ROOT"/jre/bin/java $(find "$ROOT/jre/lib" -name '*.so'); do copy_deps "$f"; done
 cp -L /lib64/ld-linux-x86-64.so.2 "$ROOT/lib64/"
+# what JNI libraries that applications bring along (RocksDB, compression, crypto) commonly link against
+for l in libstdc++.so.6 libgcc_s.so.1 libz.so.1; do f=/lib/x86_64-linux-gnu/$l; [ -e "$ROOT$f" ] || { mkdir -p "$ROOT${f%/*}"; cp -L $f "$ROOT$f"; }; done
 
 cat > "$ROOT/etc/hosts" <<H
 127.0.0.1 localhost jkern

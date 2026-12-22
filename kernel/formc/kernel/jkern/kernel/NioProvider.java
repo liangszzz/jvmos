@@ -274,7 +274,12 @@ public final class NioProvider extends SelectorProvider {
         public void peerClosed(NetStack.Conn conn) { finPending = true; pull(); }
         private final AtomicBoolean counted = new AtomicBoolean(true);
         private void uncount() { if (counted.getAndSet(false)) LIVE.decrementAndGet(); }
-        public void closed(NetStack.Conn conn, boolean err) { uncount(); error = err; dead = true; signal(); }
+        public void closed(NetStack.Conn conn, boolean err) {
+            uncount();
+            // the connection is about to be forgotten: take over everything received, also beyond what is normally buffered
+            if (!err) synchronized (rx) { if (conn.in.n > 0) { rx.add(conn.in.b, conn.in.head, conn.in.n); conn.in.drop(conn.in.n); } }
+            error = err; dead = true; signal();
+        }
         public void writable(NetStack.Conn conn) { flushOut(); signal(); }
 
         private void pull() {
