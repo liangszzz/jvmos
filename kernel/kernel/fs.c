@@ -480,6 +480,27 @@ static long do_write(long fd, const void *buf, u64 len, s64 off)
 	fs_fput(f);
 	return r;
 }
+/* File to file only (sockets are Java's). HotSpot merges the segments of a heap dump this way and has no other way to. */
+static long do_sendfile(long out, long in, s64 *off, u64 count)
+{
+	GETF(in);
+	if (f->vn->fs == FS_DEV) return E(EINVAL);
+	if (off && *off < 0) return E(EINVAL);
+	u8 *buf = (u8 *)pmm_alloc();
+	long tot = 0, r = 0;
+	while ((u64)tot < count) {
+		r = do_read(in, buf, MIN(4096UL, count - tot), off ? *off + tot : -1);
+		if (r <= 0) break;
+		long w = do_write(out, buf, r, -1);
+		if (w != r && !off) f->pos -= r - (w > 0 ? w : 0); /* what was not written has not been consumed */
+		if (w <= 0) { r = w; break; }
+		tot += w;
+		if (w < r) break;
+	}
+	pmm_free((u64)buf);
+	if (off) *off += tot;
+	return tot ? tot : r;
+}
 struct iovec { u64 base, len; };
 static long do_rwv(bool wr, long fd, const struct iovec *iov, long n, s64 off)
 {
@@ -974,7 +995,7 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 	case 32: { GETF(a0); f->refs++; return fd_install(f, 0, false); }
 	case 33: return do_dup3(a0, a1, 0);
 	case 292: return a0 == a1 ? E(EINVAL) : do_dup3(a0, a1, a2);
-	case 40: return E(ENOSYS); /* sendfile */
+	case 40: return do_sendfile(a0, a1, (s64 *)a2, a3);
 	case 41: return sock_stub(a0, a1);
 	case 42: if (is_sock(a0)) return fdt[a0]->vn->flags == 1 ? E(ENOENT) : E(ENETUNREACH); return E(EBADF);
 	case 49: case 50: case 43: case 288: case 51: case 52: case 48: case 44: case 45: case 46: case 47: return is_sock(a0) ? E(ENETUNREACH) : E(EBADF);

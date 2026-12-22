@@ -286,6 +286,11 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 - **GC、监控代理、停机**：G1、Parallel、Serial、Shenandoah、ZGC（补了 `memfd_create`）都能用；`-javaagent` 可用，OpenTelemetry Java agent 2.21 不改任何东西就能采到各框架的追踪。`GRACEFUL=1` 时串口按 Ctrl-C，内核给应用发 `SIGTERM`，shutdown hook 会执行、`/data` 落盘后停机，再按一次强制停。
 - **并发连接与长时间运行**：阻塞读写改为按连接唤醒（原来是全局唤醒，建连耗时随连接数平方增长），连接表上限 4096 → 65536（`jkern.tcp.maxConns`）；`formc/test/many-test.sh` 量得 10000 条同时打开的连接 0.7 秒建完、3 轮往返 0.9 秒。`formc/test/soak-test.sh` 反复建连、读写文件、mmap、监视、起线程，查出并修了一个内核泄漏（退出的线程从不释放），修后内核占用稳定。
 - **`/data` 放在哪里**：virtio 或 NVMe 磁盘，整盘或 GPT 的一个分区。整盘/分区开头 8 字节是 `JKDATA01` 才会使用，读写被限制在这个范围内，其他内容只读不写（`formc/test/vol-test.sh` 逐字节比对分区外的数据，含 UEFI + PCIe 桥后面的 NVMe）。NVMe 默认不探测，要加内核参数 `jk.data=nvme`（`run.sh` 用 `VOL=文件 VOLBUS=nvme`；USB 镜像用 `EXTRA=jk.data=nvme ./mkusb.sh …`）。没有标记的 NVMe 控制器会停掉后交给 Java。给分区打标记会覆盖该分区开头，务必先确认分区号：`printf JKDATA01 | dd of=/dev/<分区> conv=notrunc`。
+- **作为服务器运行**（`formc/test/server-test.sh`）：
+  - `-Djkern.ip=dhcp`：地址、掩码、网关、DNS 来自 DHCP（手工给的 `jkern.gw/mask/dns` 优先），到期前续租。运行中不能换地址：服务器拒绝续租时只记日志，需要重启。
+  - `-Djkern.ntp=ip[:port]`（或 DHCP 下发）：启动时和之后每 10 分钟校时，直接跳变，不做平滑调整。
+  - 管理端口（默认关闭）：`-Djkern.admin.port=9900 -Djkern.admin.token.sha256=$(printf %s "$TOKEN" | sha256sum | cut -c1-64)`。`GET /health` 不需要 token；其余要 `Authorization: Bearer $TOKEN`：`/info /threads /histogram /log`、`POST /gc /shutdown`，`/heapdump` 另需 `-Djkern.admin.heapdump=true`。只传哈希，应用读得到哈希但推不出 token。**是明文 HTTP**：只放在内网，token 用长随机串。`/log` 只含 JVM 里的输出，不含平台层的 `kprintf`。
+  - `jk.reboot=1`（内核参数）：异常退出（含 panic）后 3 秒重启整机；正常退出仍然停机。真机上还没有硬件看门狗，死锁不会触发重启。
 - **端口授权和连接配额**（只约束主类走 `NioProvider` 的网络）：`-Djkern.main.grant=8080,9090` 只允许绑这些端口（空值：一个也不允许；不设该属性：不限制，保持原行为）；`-Djkern.main.quota=conns:N` 限制同时存活的 TCP 连接数，超出的 SYN 回 RST（与 `Service` 的配额一致；accept 队列满仍是静默丢 SYN）。被拒绝的 `bind` 抛 `BindException`，内核日志里有一行 `bind denied`。`formc/test/grant-test.sh`：未授权端口时 Tomcat 起不来；授权 8080 加 `conns:4` 时 8 个连接恰好服务 4 个、拒绝 4 个，连接关闭后名额归还。暂不支持 `rate`、`cpu` 等其他配额键（给了会在日志里提示未生效）。
 
 **测试**（`formc/test/spring-run.sh c|b [SMP]`，同一套检查对形态 B 和形态 C 都跑）：`/hello`；0 到 1 MiB 共 7 种大小的下载逐字节校验；32 MiB 下载 SHA 匹配（约 90 MiB/s，形态 B 约 75 MiB/s）；0 B 到 24 MiB 的 POST，服务端算出的长度与 SHA 匹配（约 150 MiB/s）；单连接 2000 个 keep-alive 请求；客户端停读 1.5 s 的 6 MB 下载；20 个客户端中途 RST；150 个并发连接各下载 200 KB；50 个空闲连接不影响服务。SMP=1、2、4 都通过，SMP=1 连跑 8 次、SMP=2 连跑 3 次无失败。

@@ -277,7 +277,9 @@ final class NetStack {
         if (len < 34 || (rxf[14] >> 4) != 4) return;
         int ihl = (rxf[14] & 15) * 4;
         int tot = u16(rxf, 16);
-        if (ihl < 20 || 14 + tot > len || tot < ihl || i32(rxf, 30) != ip) return;
+        if (ihl < 20 || 14 + tot > len || tot < ihl) return;
+        // not for us, except a DHCP server that answers a renewal by broadcast
+        if (i32(rxf, 30) != ip && !(i32(rxf, 30) == -1 && rxf[23] == 17 && tot >= ihl + 8 && u16(rxf, 14 + ihl + 2) == 68 && udpPorts.containsKey(68))) return;
         if (checksum(rxf, 14, ihl, 0) != 0) { badChecksum++; return; }
         if ((u16(rxf, 20) & 0x3fff) != 0) { dropped++; return; } // fragment: not reassembled
         int proto = rxf[23] & 0xff;
@@ -802,7 +804,7 @@ final class NetStack {
         if (n < 8) return;
         int src = i32(rxf, 26), sport = u16(rxf, t), dport = u16(rxf, t + 2), ulen = u16(rxf, t + 4), ck = u16(rxf, t + 6);
         if (ulen < 8 || ulen > n) return;
-        if (ck != 0 && checksum(rxf, t, ulen, (src >>> 16) + (src & 0xffff) + (ip >>> 16) + (ip & 0xffff) + 17 + ulen) != 0) { badChecksum++; return; }
+        if (ck != 0 && checksum(rxf, t, ulen, (src >>> 16) + (src & 0xffff) + u16(rxf, 30) + u16(rxf, 32) + 17 + ulen) != 0) { badChecksum++; return; }
         Datagrams r = udpPorts.get(dport);
         if (r == null) { udpNoPort++; portUnreachable(ihl); return; }
         udpIn++;

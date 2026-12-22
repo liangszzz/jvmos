@@ -167,7 +167,7 @@ public final class NioProvider extends SelectorProvider {
             if (!isOpen()) throw new ClosedChannelException();
             if (port >= 0) throw new AlreadyBoundException();
             int p = local == null ? 0 : ((InetSocketAddress) local).getPort();
-            if (GRANT != null && !GRANT.contains(p)) {
+            if (GRANT != null && !GRANT.contains(p) && Admin.binding != Thread.currentThread()) {
                 deniedBinds++;
                 Kernel.log("bind denied: port " + p + " is not granted to the application (granted: " + GRANT + ")");
                 throw new BindException("Permission denied: port " + p + " is not granted");

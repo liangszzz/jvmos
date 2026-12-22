@@ -74,6 +74,9 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 		extern int nvme_root_bdf(void);
 		return nvme_root_bdf();
 	}
+	case 1016: /* jk_adjust_clock(ns): step the wall clock */
+		boot_wall_ns += a0;
+		return 0;
 	case 1015: {
 		extern bool nvme_owns(int bdf); /* is the NVMe function at a0 the platform layer's (root or /data)? */
 		return nvme_owns(a0);

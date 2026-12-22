@@ -92,11 +92,20 @@ public final class Kernel {
         if (nic == null) throw new IllegalStateException("no network device (virtio-mmio reserved with jk.javadev=net, or virtio-net on PCI)");
         netDev = nic.devIndex;
         openStore();
-        int ip = NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
+        Dhcp.Lease lease = "dhcp".equals(System.getProperty("jkern.ip")) ? Dhcp.acquire(nic) : null;
+        int ip = lease != null ? lease.ip() : NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
         NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
         Kernel.net = net; Kernel.localIp = ip;
         net.gw = NetStack.parseIp(System.getProperty("jkern.gw", "0.0.0.0")); // next hop for off-link destinations (QEMU user networking: 10.0.2.2)
         net.mask = NetStack.parseIp(System.getProperty("jkern.mask", "255.255.255.0"));
+        if (lease != null) { // what was set by hand wins
+            if (System.getProperty("jkern.gw") == null) net.gw = lease.gw();
+            if (System.getProperty("jkern.mask") == null) net.mask = lease.mask();
+            if (System.getProperty("jkern.dns") == null && !lease.dns().isEmpty())
+                System.setProperty("jkern.dns", String.join(",", lease.dns().stream().map(Dhcp::text).toList()));
+            log("dhcp: " + Dhcp.text(ip) + " mask " + Dhcp.text(net.mask) + " gateway " + Dhcp.text(net.gw) + " dns " + System.getProperty("jkern.dns", "-")
+                    + ", lease " + lease.leaseSec() + " s");
+        }
         Sys.netif(ip, net.mask, nic.mac); // what the platform reports to NetworkInterface
         if (NioProvider.class.getName().equals(System.getProperty("java.nio.channels.spi.SelectorProvider"))) {
             SocketImpls.install((NioProvider) java.nio.channels.spi.SelectorProvider.provider());
@@ -105,7 +114,7 @@ public final class Kernel {
         }
         log(String.format("virtio-net %s mac %s event_idx %b ip %s, driver up in %.1f ms",
                 dev != null ? String.format("mmio @%x gsi %d", dev[0], dev[1]) : "pci " + nic.description,
-                hex(nic.mac), nic.eventIdx, System.getProperty("jkern.ip", "10.98.0.2"), (System.nanoTime() - t0) / 1e6));
+                hex(nic.mac), nic.eventIdx, Dhcp.text(ip), (System.nanoTime() - t0) / 1e6));
 
         for (String kv : System.getProperty("jkern.main.quota", "").split(","))
             if (kv.trim().startsWith("cpu:")) { // percent of one CPU for the whole application, over a 10 ms period
@@ -137,10 +146,21 @@ public final class Kernel {
             System.exit(0);
         });
         String mainClass = System.getProperty("jkern.main");
-        if (mainClass != null) {
+        if (lease != null) Dhcp.keep(net, nic.mac, lease);
+        boolean nio = NioProvider.class.getName().equals(System.getProperty("java.nio.channels.spi.SelectorProvider"));
+        List<Sntp.Server> ntp = Sntp.servers(lease != null ? lease.ntp() : List.of());
+        // What needs the packet loop to be running comes first on its own thread, then the application.
+        Runnable services = () -> {
+            Sntp.start(net, ntp);
+            if (nio) Admin.start();
+            else if (Integer.getInteger("jkern.admin.port", 0) > 0) log("admin: needs -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider");
+        };
+        if (mainClass == null) Thread.ofPlatform().name("jkern-services").start(services);
+        else {
             String a = System.getProperty("jkern.args", "").trim();
             String[] margs = a.isEmpty() ? new String[0] : a.split(" +");
             Thread.ofPlatform().name("jkern-main").start(() -> {
+                services.run();
                 Sys.groupJoin(); // the application and every thread it creates share one CPU budget (jkern.main.quota=cpu:N)
                 try {
                     Class<?> k = Class.forName(mainClass, true, ClassLoader.getSystemClassLoader());
