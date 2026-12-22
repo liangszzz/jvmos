@@ -214,6 +214,12 @@ static void reap_zombie(void)
 			else pmm_free_contig(base + KSTACK_SIZE, (ISTACK_SIZE + PFSTACK_SIZE) / PAGE_SIZE);
 			pmm_free((u64)z->fpu);
 			z->stack_base = NULL; z->fpu = NULL;
+			if (z->is_user) { /* nobody joins a user thread here (futex on clear_child_tid); LKL joins its kernel threads */
+				struct thread **pp = &all_threads;
+				while (*pp && *pp != z) pp = &(*pp)->all_next;
+				if (*pp) *pp = z->all_next;
+				kfree(z);
+			}
 		}
 	}
 }
