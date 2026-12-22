@@ -4,7 +4,8 @@
 #include "kernel.h"
 
 enum { FS_E4 = 1, FS_TMP, FS_DEV };
-enum { DV_NONE = 0, DV_ROOT, DV_NULL, DV_ZERO, DV_RANDOM, DV_CONSOLE, DV_SOCK };
+enum { DV_NONE = 0, DV_ROOT, DV_NULL, DV_ZERO, DV_RANDOM, DV_CONSOLE, DV_SOCK, DV_PIPE, DV_INOTIFY };
+#define VF_PROC 1 /* generated, read-only */
 
 #define S_IFMT 0170000
 #define S_IFDIR 0040000
@@ -31,6 +32,9 @@ struct vnode {
 	char *target;             /* symlink */
 	struct vnode *tparent;
 	bool unlinked;
+	u8 vflags;
+	int nmaps;                /* shared mappings of a tmpfs file */
+	void *priv;               /* pipe end, inotify instance, /proc generator */
 };
 struct tdent { char *name; struct vnode *vn; struct tdent *next; };
 
@@ -58,5 +62,9 @@ struct file *fs_fget(long fd);
 void fs_fput(struct file *f);
 long fs_file_pread(struct file *f, void *buf, u64 len, u64 off);
 extern bool nolkl;
+/* shared mappings of tmpfs files (mm.c): the file's own pages are mapped */
+bool fs_file_shared(struct file *f);
+void fs_file_map(struct file *f, int delta);
+u64 fs_file_page(struct file *f, u64 index);
 
 #endif

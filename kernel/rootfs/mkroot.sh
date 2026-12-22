@@ -33,7 +33,7 @@ cat > "$ROOT/etc/hosts" <<H
 127.0.0.1 localhost jkern
 H
 echo "hosts: files" > "$ROOT/etc/nsswitch.conf"
-echo "root:x:0:0:root:/:/bin/false" > "$ROOT/etc/passwd"
+echo "root:x:0:0:root:/data:/bin/false" > "$ROOT/etc/passwd"
 echo "root:x:0:" > "$ROOT/etc/group"
 echo jkern > "$ROOT/etc/hostname"
 

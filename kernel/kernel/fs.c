@@ -51,7 +51,9 @@ static struct file *fdt[MAXFD];
 static u8 fdcl[MAXFD];
 static char cwd_path[PATHMAX] = "/";
 static u32 umask_v = 022;
-static struct vnode *vroot, *tmp_root, *dev_root;
+static struct vnode *vroot, *tmp_root, *dev_root, *data_root;
+static void fs_notify(struct vnode *dir, u32 mask, const char *name, int len);
+static void fs_notify_modify(struct vnode *v);
 static struct vnode dv_null, dv_zero, dv_random, dv_urandom, dv_console;
 static u64 next_tino = 1;
 
@@ -106,6 +108,7 @@ static void tmp_link(struct vnode *d, const char *name, int len, struct vnode *v
 	*pp = e;
 	d->mtime = d->ctime = wall_s();
 	if (S_ISDIR(v->mode)) { d->nlink++; v->tparent = d; }
+	fs_notify(d, 0x100 /* IN_CREATE */, name, len);
 }
 static struct vnode *tmp_detach(struct vnode *d, const char *name, int len)
 {
@@ -115,6 +118,7 @@ static struct vnode *tmp_detach(struct vnode *d, const char *name, int len)
 		*pp = e->next;
 		struct vnode *v = e->vn;
 		if (S_ISDIR(v->mode)) d->nlink--;
+		fs_notify(d, 0x200 /* IN_DELETE */, name, len);
 		kfree(e->name); kfree(e);
 		d->mtime = d->ctime = wall_s();
 		return v;
@@ -165,16 +169,35 @@ static long tmp_write(struct vnode *v, const u8 *src, u64 off, u64 len)
 	}
 	if (off + len > v->size) v->size = off + len;
 	v->mtime = v->ctime = wall_s();
+	fs_notify_modify(v);
 	return done;
 }
 static void tmp_truncate(struct vnode *v, u64 size)
 {
 	if (size < v->size) {
-		for (u64 pg = (size + 4095) >> 12; pg < v->ncap; pg++) if (v->pages[pg]) { pmm_free((u64)v->pages[pg]); v->pages[pg] = NULL; }
+		for (u64 pg = (size + 4095) >> 12; pg < v->ncap; pg++) if (v->pages[pg]) {
+			if (v->nmaps) memset(v->pages[pg], 0, 4096); /* still mapped somewhere: keep the frame */
+			else { pmm_free((u64)v->pages[pg]); v->pages[pg] = NULL; }
+		}
 		if (size & 4095) { u64 pg = size >> 12; if (pg < v->ncap && v->pages[pg]) memset(v->pages[pg] + (size & 4095), 0, 4096 - (size & 4095)); }
 	}
 	v->size = size;
 	v->mtime = v->ctime = wall_s();
+	fs_notify_modify(v);
+}
+
+bool fs_file_shared(struct file *f) { return f->vn->fs == FS_TMP && S_ISREG(f->vn->mode) && !(f->vn->vflags & VF_PROC); }
+void fs_file_map(struct file *f, int delta) { f->vn->nmaps += delta; }
+u64 fs_file_page(struct file *f, u64 index)
+{
+	struct vnode *v = f->vn;
+	if (index >= (1UL << 28)) return 0;
+	tmp_grow(v, index + 1);
+	if (!v->pages[index]) {
+		if (pmm_free_pages() < 2048) return 0;
+		v->pages[index] = (u8 *)pmm_alloc_zero();
+	}
+	return (u64)v->pages[index];
 }
 
 /* ---------------- /dev ---------------- */
@@ -205,12 +228,16 @@ static void dev_init(void)
 	tmp_root->refs = 1;
 }
 
+#include "procfs.inc"
+
 /* ---------------- generic vnode operations ---------------- */
 static struct vnode *mount_at(struct vnode *dir, const char *n, int len)
 {
 	if (dir != vroot) return NULL;
 	if (len == 3 && !memcmp(n, "tmp", 3)) return tmp_root;
 	if (len == 3 && !memcmp(n, "dev", 3)) return dev_root;
+	if (len == 4 && !memcmp(n, "data", 4)) return data_root; /* the applications' directory: cwd and home */
+	if (len == 4 && !memcmp(n, "proc", 4)) return proc_root;
 	return NULL;
 }
 static long vn_lookup(struct vnode *dir, const char *n, int len, struct vnode **out)
@@ -320,6 +347,11 @@ done:
 	return rc;
 }
 
+static void pipe_release(struct vnode *v);
+static void inotify_release(struct vnode *v);
+static long pipe_read(struct file *f, u8 *dst, u64 len);
+static long pipe_write(struct file *f, const u8 *src, u64 len);
+static long inotify_read(struct file *f, u8 *dst, u64 len);
 /* ---------------- fd table ---------------- */
 static struct file *file_new(struct vnode *vn, u32 flags, const char *path)
 {
@@ -336,6 +368,8 @@ void fs_fput(struct file *f)
 	v->refs--;
 	tmp_release(v);
 	if (v->fs == FS_DEV && v->dev == DV_SOCK && v->refs == 0) kfree(v);
+	else if (v->fs == FS_DEV && v->dev == DV_PIPE && v->refs == 0) pipe_release(v);
+	else if (v->fs == FS_DEV && v->dev == DV_INOTIFY && v->refs == 0) inotify_release(v);
 	if (f->path) kfree(f->path);
 	kfree(f);
 }
@@ -409,7 +443,8 @@ static long do_read(long fd, void *buf, u64 len, s64 off /* -1: use the position
 	if ((f->flags & O_ACCMODE) == 1) return E(EBADF);
 	f->refs++;
 	u64 pos = off >= 0 ? (u64)off : f->pos;
-	long r = vn_read(f->vn, buf, pos, len);
+	long r = f->vn->fs == FS_DEV && f->vn->dev == DV_PIPE ? pipe_read(f, buf, len)
+	       : f->vn->fs == FS_DEV && f->vn->dev == DV_INOTIFY ? inotify_read(f, buf, len) : vn_read(f->vn, buf, pos, len);
 	if (r > 0 && off < 0 && f->vn->fs != FS_DEV) f->pos = pos + r;
 	fs_fput(f);
 	return r;
@@ -421,7 +456,7 @@ static long do_write(long fd, const void *buf, u64 len, s64 off)
 	f->refs++;
 	u64 pos = off >= 0 ? (u64)off : f->pos;
 	if (off < 0 && (f->flags & O_APPEND) && f->vn->fs == FS_TMP) pos = f->vn->size;
-	long r = vn_write(f->vn, buf, pos, len);
+	long r = f->vn->fs == FS_DEV && f->vn->dev == DV_PIPE ? pipe_write(f, buf, len) : vn_write(f->vn, buf, pos, len);
 	if (r > 0 && off < 0 && f->vn->fs != FS_DEV) f->pos = pos + r;
 	fs_fput(f);
 	return r;
@@ -582,7 +617,7 @@ static long do_open(long dfd, const char *path, long flags, long mode)
 		if (v) { if (flags & O_EXCL) return E(EEXIST); }
 		else {
 			if (!pd || !last[0]) return E(EINVAL);
-			if (pd->fs != FS_TMP) return E(EROFS);
+			if (pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(EROFS);
 			v = tmp_create(pd, last, S_IFREG | (mode & ~umask_v & 07777));
 			size_t l = strlen(np);
 			if (l + strlen(last) + 2 < PATHMAX) { if (l != 1) np[l++] = '/'; strcpy(np + l, last); }
@@ -593,6 +628,10 @@ static long do_open(long dfd, const char *path, long flags, long mode)
 	}
 	int acc = flags & O_ACCMODE;
 	if (S_ISLNK(v->mode)) return E(ELOOP);
+	if (v->vflags & VF_PROC) {
+		if (acc != 0 || (flags & O_TRUNC)) return E(EACCES);
+		proc_refresh(v);
+	}
 	if ((flags & O_DIRECTORY) && !S_ISDIR(v->mode)) return E(ENOTDIR);
 	if (S_ISDIR(v->mode) && acc != 0) return E(EISDIR);
 	if (v->fs == FS_E4 && (acc != 0 || (flags & O_TRUNC))) return E(EROFS);
@@ -607,7 +646,7 @@ static long do_mkdir(long dfd, const char *path, long mode)
 	if (r < 0) return r;
 	if (ex) return E(EEXIST);
 	if (!pd || !last[0]) return E(EINVAL);
-	if (pd->fs != FS_TMP) return E(EROFS);
+	if (pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(EROFS);
 	tmp_create(pd, last, S_IFDIR | (mode & ~umask_v & 07777));
 	return 0;
 }
@@ -617,7 +656,7 @@ static long do_unlink(long dfd, const char *path, bool dir)
 	long r = split_parent(dfd, path, &pd, last, &v);
 	if (r < 0) return r;
 	if (!v || !pd) return E(ENOENT);
-	if (pd->fs != FS_TMP) return E(pd->fs == FS_E4 ? EROFS : EACCES);
+	if (pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(pd->fs == FS_E4 ? EROFS : EACCES);
 	if (dir && !S_ISDIR(v->mode)) return E(ENOTDIR);
 	if (!dir && S_ISDIR(v->mode)) return E(EISDIR);
 	if (dir && v->ents) return E(ENOTEMPTY);
@@ -633,6 +672,7 @@ static long do_rename(long odfd, const char *op, long ndfd, const char *np)
 	r = split_parent(ndfd, np, &npd, nl, &nv);
 	if (r < 0) return r;
 	if (opd->fs != FS_TMP || npd->fs != FS_TMP) return E(opd->fs == FS_E4 || npd->fs == FS_E4 ? EROFS : EXDEV);
+	if ((opd->vflags | npd->vflags | ov->vflags) & VF_PROC) return E(EACCES);
 	if (!nl[0]) return E(EINVAL);
 	if (nv == ov) return 0;
 	if (nv) { if (S_ISDIR(nv->mode) != S_ISDIR(ov->mode)) return E(S_ISDIR(nv->mode) ? EISDIR : ENOTDIR); if (nv->ents) return E(ENOTEMPTY); tmp_unlink_ent(npd, nl, strlen(nl)); }
@@ -646,15 +686,14 @@ static long do_symlink(const char *target, long dfd, const char *path)
 	long r = split_parent(dfd, path, &pd, last, &ex);
 	if (r < 0) return r;
 	if (ex) return E(EEXIST);
-	if (!pd || pd->fs != FS_TMP) return E(EROFS);
+	if (!pd || pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(EROFS);
 	struct vnode *v = tmp_create(pd, last, S_IFLNK | 0777);
 	v->target = kstrndup(target, strlen(target));
 	v->size = strlen(target);
 	return 0;
 }
 
-/* ---------------- poll ---------------- */
-struct pollfd { int fd; short events, revents; };
+/* ---------------- sleep, poll, pipes, inotify ---------------- */
 static long do_sleep(const s64 *ts /* sec, nsec; NULL = until a signal */)
 {
 	u64 f = irq_save();
@@ -664,20 +703,7 @@ static long do_sleep(const s64 *ts /* sec, nsec; NULL = until a signal */)
 	irq_restore(f);
 	return r;
 }
-static long do_ppoll(struct pollfd *fds, u64 n, const s64 *ts /* sec, nsec; NULL = forever */)
-{
-	long ready = 0;
-	for (u64 i = 0; i < n; i++) {
-		struct file *f = (fds[i].fd >= 0 && fds[i].fd < MAXFD) ? fdt[fds[i].fd] : NULL;
-		if (fds[i].fd < 0) { fds[i].revents = 0; continue; }
-		if (!f) { fds[i].revents = 0x20; ready++; continue; }
-		fds[i].revents = fds[i].events & (0x1 | 0x4); /* regular files and devices are always ready */
-		if (fds[i].revents) ready++;
-	}
-	if (ready || n) return ready; /* with fds that could never be ready we would hang; they are always ready */
-	if (ts && ts[0] == 0 && ts[1] == 0) return 0;
-	return do_sleep(ts);
-}
+#include "events.inc"
 
 /* ---------------- boot ---------------- */
 static void fs_setup_stdio(void)
@@ -733,8 +759,12 @@ void fs_boot(const char *devices)
 	if (e4_mount() < 0) panic("cannot mount the root file system");
 	vroot = e4_root();
 	dev_init();
+	data_root = tmp_new(S_IFDIR | 0755); data_root->refs = 1; data_root->tparent = vroot;
+	proc_init();
+	proc_root->tparent = vroot;
+	strcpy(cwd_path, "/data");
 	fs_setup_stdio();
-	kprintf("jkern: native root (ext4 read-only, tmpfs on /tmp) ready in %lu ms\n", (now_ns() - t0) / 1000000);
+	kprintf("jkern: native root (ext4 read-only, tmpfs on /tmp and /data) ready in %lu ms\n", (now_ns() - t0) / 1000000);
 }
 
 long fs_read_all(const char *path, u8 **buf, size_t *len)
@@ -860,7 +890,12 @@ static long sock_stub(long domain, long type)
 	v->fs = FS_DEV; v->dev = DV_SOCK; v->mode = S_IFSOCK | 0777; v->ino = next_tino++; v->nlink = 1; v->flags = domain;
 	return fd_install(file_new(v, 2 | ((type & 0x800) ? 0x800 : 0), NULL), 0, (type & 0x80000) != 0);
 }
-static bool is_sock(long fd) { fd = (int)fd; return fd >= 0 && fd < MAXFD && fdt[fd] && fdt[fd]->vn->dev == DV_SOCK && fdt[fd]->vn->fs == FS_DEV; }
+static bool is_sock(long fd)
+{
+	fd = (int)fd;
+	if (fd < 0 || fd >= MAXFD || !fdt[fd] || fdt[fd]->vn->fs != FS_DEV) return false;
+	return fdt[fd]->vn->dev == DV_SOCK || (fdt[fd]->vn->dev == DV_PIPE && (fdt[fd]->vn->mode & S_IFMT) == S_IFSOCK);
+}
 
 long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bool *handled)
 {
@@ -877,6 +912,7 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 	case 16: {
 		GETF(a0);
 		if (a1 >= 0x8900 && a1 < 0x8a00 && f->vn->fs == FS_DEV && f->vn->dev == DV_SOCK) return if_ioctl(a1, (u8 *)a2);
+		if (a1 == 0x541B /* FIONREAD */ && f->vn->fs == FS_DEV && f->vn->dev == DV_PIPE) { *(int *)a2 = ((struct pend *)f->vn->priv)->n; return 0; }
 		if (a1 == 0x541B /* FIONREAD */ && S_ISREG(f->vn->mode)) { *(int *)a2 = f->vn->size > f->pos ? f->vn->size - f->pos : 0; return 0; }
 		return E(ENOTTY);
 	}
@@ -893,7 +929,12 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 		if ((nr == 21 ? a1 : a2) & 2 && v->fs == FS_E4) return E(EROFS);
 		return 0;
 	}
-	case 22: case 293: return E(ENOSYS); /* pipe: not provided */
+	case 22: return make_pair((int *)a0, false, 0);
+	case 293: return make_pair((int *)a0, false, a1);
+	case 253: return inotify_new(0);
+	case 294: return inotify_new(a0);
+	case 254: return inotify_add(a0, (void *)a1, a2);
+	case 255: return inotify_rm(a0, a1);
 	case 23: { /* select: only the "sleep for a while" form is meaningful without pipes and sockets */
 		if (a0 > 0) return 0;
 		if (!a4) return do_sleep(NULL);
@@ -907,17 +948,13 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 	case 41: return sock_stub(a0, a1);
 	case 42: if (is_sock(a0)) return fdt[a0]->vn->flags == 1 ? E(ENOENT) : E(ENETUNREACH); return E(EBADF);
 	case 49: case 50: case 43: case 288: case 51: case 52: case 48: case 44: case 45: case 46: case 47: return is_sock(a0) ? E(ENETUNREACH) : E(EBADF);
-	case 53: { /* socketpair: the JDK keeps one end as a "pre-close" descriptor */
+	case 53: /* socketpair: the JDK keeps one end as a "pre-close" descriptor, and wakes pollers with another pair */
 		if (a0 != 1) return E(EAFNOSUPPORT);
-		long x = sock_stub(a0, a1), y = x < 0 ? x : sock_stub(a0, a1);
-		if (y < 0) { if (x >= 0) fd_close(x); return y; }
-		((int *)a3)[0] = x; ((int *)a3)[1] = y;
-		return 0;
-	}
+		return make_pair((int *)a3, true, a1);
 	case 54: return is_sock(a0) ? 0 : E(EBADF);
 	case 55: if (is_sock(a0)) { if (a3) memset((void *)a3, 0, 4); if (a4) *(u32 *)a4 = 4; return 0; } return E(EBADF);
 	case 72: return do_fcntl(a0, a1, a2);
-	case 73: return E(ENOSYS); /* flock */
+	case 73: { GETF(a0); return 0; } /* flock: one process, nothing to exclude (Java file locks use fcntl) */
 	case 74: case 75: case 162: return 0;
 	case 76: { struct vnode *v; long r = lookup_at(AT_FDCWD, (void *)a0, WALK_FOLLOW, &v, NULL); if (r < 0) return r; if (v->fs != FS_TMP) return E(EROFS); tmp_truncate(v, a1); return 0; }
 	case 77: { GETF(a0); if (f->vn->fs != FS_TMP) return E(f->vn->fs == FS_E4 ? EROFS : EINVAL); tmp_truncate(f->vn, a1); return 0; }

@@ -11,6 +11,7 @@ u64 kernel_end_pa;
 #define PTE_RW 2UL
 #define PTE_PS 0x80UL
 #define PTE_KEPT 0x200UL /* frame kept while not present (PROT_NONE) */
+#define PTE_SHARED 0x400UL /* the frame belongs to a tmpfs file, not to this mapping */
 #define PTE_ADDR 0x000ffffffffff000UL
 
 #define MAX_FRAMES (USER_BASE >> 12) /* all that the identity map can hold */
@@ -197,7 +198,7 @@ void mm_guard_null(void)
 
 /* A file mapping holds its own LKL file descriptor (dup of the caller's), shared by the VMAs
    that map it. Pages are read on first touch (fault-around), not at mmap time. */
-struct mfile { int fd; int refs; struct file *file; };
+struct mfile { int fd; int refs; struct file *file; bool shared; };
 struct vma { u64 start, end; u32 prot, flags; struct mfile *file; u64 off; struct vma *next; };
 static struct vma *vmas;
 static u64 resident;
@@ -207,13 +208,19 @@ volatile u64 stat_file_faults, stat_file_pages;
 static u64 file_lo = ~0UL, file_hi; /* bounding box of all file mappings ever made */
 
 u64 vm_resident_pages(void) { return resident; }
+u64 vm_vsize(void)
+{
+	u64 n = 0;
+	for (struct vma *v = vmas; v; v = v->next) n += v->end - v->start;
+	return n;
+}
 
 /* LKL cannot be entered with the VMA list in an intermediate state, so closes are queued */
 static int close_q[256], nclose;
 static void mfile_put(struct mfile *m)
 {
 	if (!m || --m->refs > 0) return;
-	if (nolkl) fs_fput(m->file);
+	if (nolkl) { if (m->shared) fs_file_map(m->file, -1); fs_fput(m->file); }
 	else if (nclose < 256) close_q[nclose++] = m->fd;
 	kfree(m);
 }
@@ -282,6 +289,7 @@ static void unmap_range(u64 s, u64 e)
 	u64 *pml4 = (u64 *)(read_cr3() & PTE_ADDR);
 	u64 batch[FREE_BATCH]; int nb = 0;
 	u64 va = s;
+	bool shared = false;
 	while (va < e) {
 		u64 i4 = (va >> 39) & 511, i3 = (va >> 30) & 511, i2 = (va >> 21) & 511;
 		if (!(pml4[i4] & PTE_P)) { va = ALIGN_DOWN(va, 1UL << 39) + (1UL << 39); continue; }
@@ -294,6 +302,7 @@ static void unmap_range(u64 s, u64 e)
 		for (; va < lim; va += PAGE_SIZE) {
 			u64 *p = &pt[(va >> 12) & 511];
 			if (*p & (PTE_P | PTE_KEPT)) {
+				if (*p & PTE_SHARED) { *p = 0; shared = true; continue; }
 				batch[nb++] = *p & PTE_ADDR; resident--;
 				*p = 0;
 				if (nb == FREE_BATCH) { free_batch(batch, nb); nb = 0; }
@@ -301,6 +310,7 @@ static void unmap_range(u64 s, u64 e)
 		}
 	}
 	if (nb) free_batch(batch, nb);
+	else if (shared) tlb_shootdown();
 }
 
 static struct vma *vma_find(u64 a)
@@ -388,6 +398,8 @@ long sys_mmap(u64 addr, u64 len, u64 prot, u64 flags, s64 fd, u64 off)
 		if (nfd < 0) return nfd;
 		mf = kmalloc(sizeof *mf);
 		mf->fd = (int)nfd; mf->file = nf; mf->refs = 1; /* this reference is dropped below */
+		mf->shared = nolkl && (flags & MAP_SHARED) && fs_file_shared(nf);
+		if (mf->shared) fs_file_map(nf, 1);
 	}
 	u64 f = irq_save();
 	u64 at;
@@ -424,6 +436,16 @@ static int file_fault(struct vma *v, u64 va)
 	u64 ws = MAX(v->start, ALIGN_DOWN(va, FAULT_AROUND)), we = MIN(v->end, ws + FAULT_AROUND);
 	struct mfile *mf = v->file;
 	u64 foff = v->off + (ws - v->start);
+	if (mf->shared) { /* map the file's own pages: writes are the file's contents */
+		for (u64 a = ws; a < we; a += PAGE_SIZE) {
+			u64 *p = pt_walk(a, true);
+			if (*p & (PTE_P | PTE_KEPT)) continue;
+			u64 fr = fs_file_page(mf->file, (foff + (a - ws)) >> 12);
+			if (!fr) return a > va ? 0 : -1;
+			*p = fr | PTE_SHARED | (v->prot ? prot_flags(v->prot) : PTE_KEPT);
+		}
+		return 0;
+	}
 	mf->refs++;
 	u8 *buf = kmalloc(we - ws);
 	long r = nolkl ? fs_file_pread(mf->file, buf, we - ws, foff) /* sleeps for the disk */
@@ -512,7 +534,7 @@ long sys_mprotect(u64 addr, u64 len, u64 prot)
 		if (!p) { a = ALIGN_DOWN(a, 1UL << 21) + (1UL << 21) - PAGE_SIZE; continue; }
 		if (!(*p & (PTE_P | PTE_KEPT))) continue;
 		u64 fr = *p & PTE_ADDR;
-		*p = fr | (prot ? prot_flags(prot) : PTE_KEPT);
+		*p = fr | (*p & PTE_SHARED) | (prot ? prot_flags(prot) : PTE_KEPT);
 	}
 	tlb_shootdown();
 	vma_merge();
@@ -608,11 +630,11 @@ int vm_fault(u64 addr, u64 err)
 	u64 *p = pt_walk(va, true);
 	if (*p & PTE_P) {
 		/* stale flags (e.g. after mprotect) */
-		*p = (*p & PTE_ADDR) | prot_flags(v->prot);
+		*p = (*p & (PTE_ADDR | PTE_SHARED)) | prot_flags(v->prot);
 		invlpg(va);
 		return 0;
 	}
-	if (*p & PTE_KEPT) { *p = (*p & PTE_ADDR) | prot_flags(v->prot); invlpg(va); return 0; }
+	if (*p & PTE_KEPT) { *p = (*p & (PTE_ADDR | PTE_SHARED)) | prot_flags(v->prot); invlpg(va); return 0; }
 	if (v->file) return file_fault(v, va);
 	*p = pmm_alloc_zero() | prot_flags(v->prot);
 	resident++;

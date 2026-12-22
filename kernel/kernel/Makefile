@@ -19,6 +19,7 @@ fontdata.h: mkfont.py $(FONT)
 	python3 mkfont.py $(FONT) > $@
 fbcon.o: fontdata.h
 
+fs.o: procfs.inc events.inc
 entry.o: entry.S
 	$(CC) -c $< -o $@
 

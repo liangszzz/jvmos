@@ -118,7 +118,9 @@ extern void fpu_save(u8 *a);
 
 static long do_clone(struct regs *r, u64 flags, u64 sp, u64 ptid, u64 ctid, u64 tls)
 {
-	if (!(flags & CLONE_VM)) return E(ENOSYS); /* no processes: one address space */
+	/* no processes: one address space. A vfork (posix_spawn) must fail too: its parent would have to wait for an exec that
+	   never happens, and frees the child's stack as soon as clone returns */
+	if (!(flags & CLONE_VM) || (flags & 0x4000 /* CLONE_VFORK */)) return E(ENOSYS);
 	struct regs frame = *r;
 	frame.rax = 0;
 	if (sp) frame.rsp = sp;
@@ -406,7 +408,12 @@ void syscall_dispatch(struct regs *r)
 		struct timespec *ts = (void *)a1;
 		u64 ns;
 		if (a0 == 0 || a0 == 5) ns = wall_ns();
-		else if ((int)a0 < 0 || a0 == 2 || a0 == 3) ns = t->cpu_ns + (now_ns() - t->last_run);
+		else if (a0 == 2) ns = sched_process_ns();
+		else if (a0 == 3) ns = t->cpu_ns + (now_ns() - t->last_run);
+		else if ((int)a0 < 0) { /* clock of one thread (4) or process: the id is in the upper bits, inverted */
+			int id = ~((int)a0 >> 3);
+			ns = (a0 & 4) ? sched_thread_ns(id) : sched_process_ns();
+		}
 		else ns = now_ns();
 		ts->sec = ns / 1000000000UL; ts->nsec = ns % 1000000000UL;
 		ret = 0;
@@ -420,7 +427,7 @@ void syscall_dispatch(struct regs *r)
 		break;
 	}
 	SYS(201) /* time */ ret = wall_ns() / 1000000000UL; if (a0) *(s64 *)a0 = ret; break;
-	SYS(100) /* times */ ret = now_ns() / 10000000UL; if (a0) memset((void *)a0, 0, 32); break;
+	SYS(100) /* times */ ret = now_ns() / 10000000UL; if (a0) { memset((void *)a0, 0, 32); *(u64 *)a0 = sched_process_ns() / 10000000UL; } break;
 	SYS(56) ret = do_clone(r, a0, a1, a2, a3, a4); break;
 	SYS(435) /* clone3 */ {
 		struct clone_args *ca = (void *)a0;
@@ -484,7 +491,14 @@ void syscall_dispatch(struct regs *r)
 	SYS(97) /* getrlimit */ get_rlimit(a0, (void *)a1); ret = 0; break;
 	SYS(160) /* setrlimit */ ret = 0; break;
 	SYS(302) /* prlimit64 */ if (a3) get_rlimit(a1, (void *)a3); ret = 0; break;
-	SYS(98) /* getrusage */ memset((void *)a1, 0, 144); ret = 0; break;
+	SYS(98) /* getrusage */ {
+		memset((void *)a1, 0, 144);
+		u64 ns = a0 == 1 /* this thread */ ? t->cpu_ns + (now_ns() - t->last_run) : a0 == 0 ? sched_process_ns() : 0;
+		((struct timeval *)a1)->sec = ns / 1000000000UL; ((struct timeval *)a1)->usec = ns % 1000000000UL / 1000;
+		((u64 *)a1)[4] = vm_resident_pages() * PAGE_SIZE / 1024; /* ru_maxrss */
+		ret = 0;
+		break;
+	}
 	SYS(324) /* membarrier */ ret = a0 == 0 ? 0 : 0; break;
 	SYS(135) /* personality */ ret = 0; break;
 	SYS(125) SYS(126) /* capget capset */ ret = 0; break;

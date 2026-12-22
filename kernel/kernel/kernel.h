@@ -176,6 +176,9 @@ long sys_mincore(u64 addr, u64 len, u8 *vec);
 int vm_fault(u64 addr, u64 err); /* 0 handled, -1 -> SIGSEGV */
 u64 vm_resident_pages(void);
 void vm_prefault(u64 addr, u64 len);
+u64 vm_vsize(void);
+u64 sched_process_ns(void);
+u64 sched_thread_ns(int tid);
 void vm_dump(void);
 extern u64 kernel_end_pa;
 

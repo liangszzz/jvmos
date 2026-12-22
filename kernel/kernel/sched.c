@@ -281,6 +281,26 @@ static void cap_account(struct thread *t, u64 now)
 	t->cap_mark = now;
 }
 
+/* CPU time of the process (every thread but the idle ones) and of one thread, running slice included */
+static u64 dead_cpu_ns;
+static u64 cpu_so_far(struct thread *t) { return t->cpu_ns + (t->on_cpu >= 0 ? now_ns() - t->last_run : 0); }
+u64 sched_process_ns(void)
+{
+	u64 f = irq_save(), n = dead_cpu_ns;
+	for (struct thread *t = all_threads; t; t = t->all_next)
+		if (t->state != T_DEAD && strcmp(t->name, "idle")) n += cpu_so_far(t);
+	irq_restore(f);
+	return n;
+}
+u64 sched_thread_ns(int tid)
+{
+	u64 f = irq_save(), n = 0;
+	for (struct thread *t = all_threads; t; t = t->all_next)
+		if (t->tid == tid && t->state != T_DEAD) n = cpu_so_far(t);
+	irq_restore(f);
+	return n;
+}
+
 static void context_switch(struct thread *prev, struct thread *next)
 {
 	u64 now = now_ns();
@@ -537,6 +557,7 @@ void thread_exit_current(void)
 		*(u32 *)t->clear_child_tid = 0;
 		futex_wake(t->clear_child_tid, 1, ~0u);
 	}
+	dead_cpu_ns += cpu_so_far(t);
 	t->state = T_DEAD;
 	wake_all(&t->exitq);
 	reap_zombie();

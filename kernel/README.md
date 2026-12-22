@@ -186,7 +186,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 形态 B 已经满足这个目标：jkern 启动后只有 HotSpot 在 ring 0 管内存、线程和中断，从根盘里读 jar 并启动。
 
 - 项目：`sbmin/`（Spring Boot 4.2.0，`spring-boot-starter-webmvc`，Tomcat 11，一个 `GET /hello`）。构建：`cd sbmin && mvn -o package`（依赖已在本机 Maven 仓库）。
-- 镜像：`IMG=out/root-sb.ext4 SIZE=1200M JRE=out/jre-sb REJLINK=1 APP_JARS=sbmin/target/sbmin.jar MODULES=<Spring 需要的模块> rootfs/mkroot.sh`，模块清单同 `/data/jvmos/sbapp/build-sb.sh`（java.desktop、java.naming、java.sql、java.xml、jdk.unsupported 等）。
+- 镜像：`IMG=out/root-sb.ext4 SIZE=1200M JRE=out/jre-sb REJLINK=1 APP_JARS=sbmin/target/sbmin.jar MODULES=<Spring 需要的模块> rootfs/mkroot.sh`，模块清单同 `/data/jvmos/sbapp/build-sb.sh`（java.desktop、java.naming、java.sql、java.xml、jdk.localedata、jdk.charsets 等）。
 - 运行：`DISK=out/root-sb.ext4 SMP=2 MEM=1G NET=user IP=10.0.2.15 NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080" ./run.sh -Xshare:auto -jar /app/sbmin.jar`。
 
 **第一次运行就能起来，但慢了 10 倍**：`Started Hello in 13.9 s`（宿主 Linux 上 1.4 s）。排查：
@@ -280,6 +280,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 - **仍缺**（真机方面）：RTL8168 网卡驱动（QEMU 没法验证）；物理内存上限 64 GiB；多 PCI 段和热插拔不支持。以上全部只在 QEMU 里验证过。
 - **4 GiB 以上的内存**（`formc/test/mem-test.sh`）：用户地址空间起点从 4 GiB 挪到 64 GiB，下面全部恒等映射物理内存（4 GiB 以上用 1 GiB 大页，CPU 不支持则仍只用 4 GiB），"虚拟地址 = 物理地址"的前提不变；最多用到 64 GiB。测试：12 GiB 虚拟机（直接启动和 UEFI）可用 12 GiB 左右，8 GiB Java 堆写满后逐字校验无错。代价：Java 堆不能再放在 32 GiB 以下，压缩指针改用非零基址。
 - **网络库和框架兼容**（`netcompat/`，`formc/test/netcompat-test.sh`）：Netty（服务端、客户端、UDP）、Vert.x、Jetty、Undertow、Reactor Netty（Spring WebFlux 底层）、JDK HttpServer/HttpClient/HttpURLConnection、`java.net.Socket`/`DatagramSocket`、H2 的 JDBC over TCP，客户机内自测 15 项全过，外部可访问。为此补了：回环（127.0.0.0/8 和本机地址）、`java.net.Socket`/`ServerSocket`/`DatagramSocket`（经 JDK 的实现工厂接到 Java 协议栈，端口授权和配额照样生效）、`Pipe`、`DatagramChannel.socket()`、`NetworkInterface`（SIOCGIF* ioctl）、绑定 127.x 的端口拒绝外部连接；修了非阻塞连接在 `finishConnect()` 前就报 `isConnected()` 的问题（Netty 客户端因此收不到数据）；应用的空闲长连接从 120 秒改为 1 小时（`jkern.tcp.idleSec`），否则连接池会被切断。自动设置 `io.netty.transport.noNative=true`。限制：IPv6、组播不支持；回环连接看到的对端地址是 127.0.0.1。
+- **常用库的平台需求**（`appcompat/`，`formc/test/appcompat-test.sh`）：文件、文件锁、mmap、WatchService、HTTPS、GBK/多语言、管理接口和 `/proc`、Logback 滚动日志、H2、SQLite（运行时解包的 JNI 库）、Hibernate、Lucene、Caffeine、Disruptor 等 23 项，在普通 Linux 和 jkern 上都通过。为此补了：可写的 `/data`（工作目录和 `user.home`）、tmpfs 文件的共享 mmap、inotify、pipe/socketpair 和可阻塞的 poll、进程/线程 CPU 时间、合成的只读 `/proc`、`flock`；修了一个启动子进程会让整个 JVM 崩溃的问题（现在 `ProcessBuilder` 正常报错，没有多进程）。运行时镜像增加 `jdk.localedata`、`jdk.charsets`。
 - **端口授权和连接配额**（只约束主类走 `NioProvider` 的网络）：`-Djkern.main.grant=8080,9090` 只允许绑这些端口（空值：一个也不允许；不设该属性：不限制，保持原行为）；`-Djkern.main.quota=conns:N` 限制同时存活的 TCP 连接数，超出的 SYN 回 RST（与 `Service` 的配额一致；accept 队列满仍是静默丢 SYN）。被拒绝的 `bind` 抛 `BindException`，内核日志里有一行 `bind denied`。`formc/test/grant-test.sh`：未授权端口时 Tomcat 起不来；授权 8080 加 `conns:4` 时 8 个连接恰好服务 4 个、拒绝 4 个，连接关闭后名额归还。暂不支持 `rate`、`cpu` 等其他配额键（给了会在日志里提示未生效）。
 
 **测试**（`formc/test/spring-run.sh c|b [SMP]`，同一套检查对形态 B 和形态 C 都跑）：`/hello`；0 到 1 MiB 共 7 种大小的下载逐字节校验；32 MiB 下载 SHA 匹配（约 90 MiB/s，形态 B 约 75 MiB/s）；0 B 到 24 MiB 的 POST，服务端算出的长度与 SHA 匹配（约 150 MiB/s）；单连接 2000 个 keep-alive 请求；客户端停读 1.5 s 的 6 MB 下载；20 个客户端中途 RST；150 个并发连接各下载 200 KB；50 个空闲连接不影响服务。SMP=1、2、4 都通过，SMP=1 连跑 8 次、SMP=2 连跑 3 次无失败。
