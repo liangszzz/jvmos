@@ -9,6 +9,8 @@ rm -rf "$OUT"; mkdir -p "$OUT/mods" "$OUT/apps"
 TMP=$(mktemp -d)
 javac --release 25 -d "$TMP/jkern.kernel" $(find "$FBC/formc/kernel" -name '*.java')
 jar --create --file "$OUT/mods/jkern.kernel.jar" -C "$TMP/jkern.kernel" .
+printf 'Premain-Class: jkern.kernel.NetAgent\n' > "$TMP/net.mf"
+jar --create --file "$OUT/jkern-net.jar" --manifest "$TMP/net.mf"
 for a in "$FBC"/formc/apps/*/; do
   n=$(basename "$a")
   mkdir -p "$OUT/apps/$n"

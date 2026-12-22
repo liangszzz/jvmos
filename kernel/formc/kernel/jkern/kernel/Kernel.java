@@ -85,13 +85,18 @@ public final class Kernel {
         }
     }
 
-    public static void main(String[] args) throws Exception {
+    record Network(VirtioNet nic, NetStack net, Dhcp.Lease lease) { }
+    private static Network network;
+    private static volatile boolean loopStarted;
+
+    /** The NIC and the stack, brought up once: by {@link NetAgent} before any other Java agent, else by main. */
+    static synchronized Network network() throws Exception {
+        if (network != null) return network;
         long t0 = System.nanoTime();
         long[] dev = Sys.deviceByType(1, 0); // virtio-mmio (the direct-boot machine), else virtio on PCI
         VirtioNet nic = dev != null ? new VirtioNet(dev[0], (int) dev[2]) : VirtioNet.pci();
         if (nic == null) throw new IllegalStateException("no network device (virtio-mmio reserved with jk.javadev=net, or virtio-net on PCI)");
         netDev = nic.devIndex;
-        openStore();
         Dhcp.Lease lease = "dhcp".equals(System.getProperty("jkern.ip")) ? Dhcp.acquire(nic) : null;
         int ip = lease != null ? lease.ip() : NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
         NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
@@ -116,6 +121,33 @@ public final class Kernel {
                 dev != null ? String.format("mmio @%x gsi %d", dev[0], dev[1]) : "pci " + nic.description,
                 hex(nic.mac), nic.eventIdx, Dhcp.text(ip), (System.nanoTime() - t0) / 1e6));
 
+        return network = new Network(nic, net, lease);
+    }
+
+    /** Run the packet loop on a thread of its own (before main); without this, main runs it itself. */
+    static synchronized void startLoop() {
+        if (loopStarted) return;
+        loopStarted = true;
+        Thread.ofPlatform().name("jkern-net").start(() -> runLoop(network.nic(), network.net()));
+    }
+
+    private static void runLoop(VirtioNet nic, NetStack net) {
+        for (;;) { // the packet loop must never die: anything it throws is logged and the round is dropped
+            try { packetLoop(nic, net); }
+            catch (Throwable t) {
+                if (t instanceof OutOfMemoryError) Guard.oom(t); else log("packet loop: " + t);
+                try { Thread.sleep(1); } catch (InterruptedException e) { }
+            }
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        long t0 = System.nanoTime();
+        Network up = network();
+        VirtioNet nic = up.nic();
+        NetStack net = up.net();
+        Dhcp.Lease lease = up.lease();
+        openStore();
         for (String kv : System.getProperty("jkern.main.quota", "").split(","))
             if (kv.trim().startsWith("cpu:")) { // percent of one CPU for the whole application, over a 10 ms period
                 long pct = Long.parseLong(kv.trim().substring(4)), period = 10_000;
@@ -215,13 +247,7 @@ public final class Kernel {
         });
         for (String kv : System.getProperty("jkern.main.quota", "").split(","))
             if (kv.trim().startsWith("heap:")) Guard.limitPct = Integer.parseInt(kv.trim().substring(5));
-        for (;;) { // the packet loop must never die: anything it throws is logged and the round is dropped
-            try { packetLoop(nic, net); }
-            catch (Throwable t) {
-                if (t instanceof OutOfMemoryError) Guard.oom(t); else log("packet loop: " + t);
-                try { Thread.sleep(1); } catch (InterruptedException e) { }
-            }
-        }
+        if (!loopStarted) runLoop(nic, net);
     }
 
     static void loadApp(Path dir, String name, Set<Integer> ports, NetStack net) throws Exception {

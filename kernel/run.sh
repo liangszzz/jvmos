@@ -37,6 +37,8 @@ else
   ROOTDISK+=(-device virtio-blk-device,drive=root)
 fi
 DATADISK=()
+# BALLOON=1: free memory inside the guest is returned to the host (virtio-balloon free page reporting)
+if [ -n "${BALLOON:-}" ]; then DATADISK+=(-device virtio-balloon-device,free-page-reporting=on); fi
 if [ -n "${DATA:-}" ]; then
   if [ "${DATABUS:-virtio}" = nvme ]; then
     DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device nvme,drive=data,serial=jkdata$NVMEOPT)
@@ -54,6 +56,8 @@ fi
 # GRACEFUL=1: Ctrl-C goes to the guest (SIGTERM for the application, shutdown hooks run) instead of killing QEMU
 SERIAL=(-serial stdio)
 if [ -n "${GRACEFUL:-}" ]; then SERIAL=(-chardev stdio,id=s0,signal=off -serial chardev:s0); fi
+# Another Java agent runs before main and may open sockets there: the network has to be up first (jkern.kernel.NetAgent).
+case " $* " in *" -javaagent:"*" jkern.kernel/"*) set -- -javaagent:/formc/jkern-net.jar "$@" ;; esac
 set +e
 qemu-system-x86_64 -machine $MACHINE \
   -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic "${SERIAL[@]}" \

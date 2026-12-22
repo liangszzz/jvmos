@@ -157,6 +157,9 @@ void fbcon_init(void);
 void fbcon_write(const char *s, size_t n);
 u64 pmm_alloc(void); /* one zeroed? no: raw page, physical == virtual */
 u64 pmm_alloc_zero(void);
+void pmm_report_scan(void);
+int pmm_report_take(u64 *addr, u32 *len, int max);
+void pmm_report_return(u64 pa, u32 bytes);
 u64 pmm_alloc_contig(size_t pages);
 void pmm_free(u64 pa);
 void pmm_free_contig(u64 pa, size_t pages);

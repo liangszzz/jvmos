@@ -69,6 +69,58 @@ void pmm_init(void *si_)
 	scan_hint = kernel_end_pa >> 12;
 }
 
+/* Free page reporting (balloon.c), in blocks of 16 frames: 64 KiB. A block is "told" once the host has it back, until
+   something in it is allocated again. */
+#define RB 16
+static u8 told[MAX_FRAMES / RB / 8], idle[MAX_FRAMES / RB / 8];
+static inline void rb_used(u64 fr) { u64 b = fr / RB; told[b / 8] &= ~(1 << (b % 8)); idle[b / 8] &= ~(1 << (b % 8)); }
+static inline bool rb_free(u64 b) { return !(frame_bitmap[b * RB / 64] >> (b * RB % 64) & 0xffff); }
+static u8 candidate[MAX_FRAMES / RB / 8];
+static u64 report_next;
+
+/* free at the previous scan and still free: worth reporting (a block that is reused at once is not) */
+void pmm_report_scan(void)
+{
+	u64 f = irq_save();
+	for (u64 b = 0; b < MAX_FRAMES / RB; b++) {
+		u8 m = 1 << (b % 8);
+		bool fr = rb_free(b);
+		if (fr && (idle[b / 8] & m) && !(told[b / 8] & m)) candidate[b / 8] |= m; else candidate[b / 8] &= ~m;
+		if (fr) idle[b / 8] |= m; else idle[b / 8] &= ~m;
+	}
+	report_next = 0;
+	irq_restore(f);
+}
+/* take up to max runs of candidate blocks out of the allocator (never more than a quarter of what is free) */
+int pmm_report_take(u64 *addr, u32 *len, int max)
+{
+	u64 f = irq_save();
+	int n = 0;
+	u64 budget = MIN(nr_free / 4, (256UL << 20) / PAGE_SIZE);
+	for (u64 b = report_next; b < MAX_FRAMES / RB && budget >= RB; b++) {
+		if (!(candidate[b / 8] & (1 << (b % 8))) || !rb_free(b)) continue;
+		if (n && addr[n - 1] + len[n - 1] == (b * RB) << 12 && len[n - 1] < (4u << 20)) len[n - 1] += RB << 12;
+		else if (n < max) { addr[n] = (b * RB) << 12; len[n] = RB << 12; n++; }
+		else break;
+		candidate[b / 8] &= ~(1 << (b % 8));
+		for (u64 i = 0; i < RB; i++) bm_set(b * RB + i);
+		nr_free -= RB; budget -= RB;
+		report_next = b + 1;
+	}
+	irq_restore(f);
+	return n;
+}
+void pmm_report_return(u64 pa, u32 bytes)
+{
+	u64 f = irq_save();
+	for (u64 fr = pa >> 12; fr < (pa + bytes) >> 12; fr++) {
+		bm_clr(fr); nr_free++;
+		if (fr < scan_hint) scan_hint = fr;
+		told[fr / RB / 8] |= 1 << (fr / RB % 8);
+	}
+	irq_restore(f);
+}
+
 u64 pmm_alloc(void)
 {
 	if (!nr_total) panic("pmm_alloc before pmm_init");
@@ -78,7 +130,7 @@ u64 pmm_alloc(void)
 			if (frame_bitmap[w] == ~0UL) continue;
 			u64 b = __builtin_ctzl(~frame_bitmap[w]);
 			u64 fr = w * 64 + b;
-			bm_set(fr); nr_free--; scan_hint = fr;
+			bm_set(fr); nr_free--; scan_hint = fr; rb_used(fr);
 			irq_restore(f);
 			return fr << 12;
 		}
@@ -106,7 +158,7 @@ u64 pmm_alloc_contig(size_t pages)
 		if (bm_test(fr)) { run = 0; continue; }
 		if (!run) start = fr;
 		if (++run == pages) {
-			for (u64 i = start; i < start + pages; i++) bm_set(i);
+			for (u64 i = start; i < start + pages; i++) { bm_set(i); rb_used(i); }
 			nr_free -= pages;
 			irq_restore(f);
 			return start << 12;

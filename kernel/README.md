@@ -291,6 +291,9 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
   - `-Djkern.ntp=ip[:port]`（或 DHCP 下发）：启动时和之后每 10 分钟校时，直接跳变，不做平滑调整。
   - 管理端口（默认关闭）：`-Djkern.admin.port=9900 -Djkern.admin.token.sha256=$(printf %s "$TOKEN" | sha256sum | cut -c1-64)`。`GET /health` 不需要 token；其余要 `Authorization: Bearer $TOKEN`：`/info /threads /histogram /log`、`POST /gc /shutdown`，`/heapdump` 另需 `-Djkern.admin.heapdump=true`。只传哈希，应用读得到哈希但推不出 token。**是明文 HTTP**：只放在内网，token 用长随机串。`/log` 只含 JVM 里的输出，不含平台层的 `kprintf`。
   - `jk.reboot=1`（内核参数）：异常退出（含 panic）后 3 秒重启整机；正常退出仍然停机。真机上还没有硬件看门狗，死锁不会触发重启。
+- **内存归还宿主机**：`BALLOON=1`（virtio-balloon 空闲页上报）。客户机里空闲超过一轮扫描（约 2 秒）的 64 KiB 块交给宿主回收，不用任何指令；`formc/test/balloon-test.sh` 里 VM 占用在释放 1.2 GiB 后从约 1570 MiB 降到 230 MiB，没有该设备时不下降。JVM 自己什么时候把堆还回来取决于 GC 参数（`System.gc()`、`-XX:G1PeriodicGCInterval=…`）。目前只支持 virtio-mmio。
+- **和 jvmos 一起用**（`formc/test/jvmos-test.sh`）：`/data/jvmos` 的客户机 agent 原样加 `-javaagent` 即可，`STAT`/`MEM`/`RECLAIM`/`DCMD` 从宿主经端口转发可用，`RECLAIM` 后内存经 balloon 回到宿主。节点代理 `broker.py` 本身还没有接上试过。
+- **启动期开端口的 Java agent**（如 `jmx_exporter`、jvmos agent）：`run.sh`/`run-uefi.sh` 发现命令行里有 `-javaagent` 时自动在最前面加 `-javaagent:/formc/jkern-net.jar`，先把网络拉起来。
 - **端口授权和连接配额**（只约束主类走 `NioProvider` 的网络）：`-Djkern.main.grant=8080,9090` 只允许绑这些端口（空值：一个也不允许；不设该属性：不限制，保持原行为）；`-Djkern.main.quota=conns:N` 限制同时存活的 TCP 连接数，超出的 SYN 回 RST（与 `Service` 的配额一致；accept 队列满仍是静默丢 SYN）。被拒绝的 `bind` 抛 `BindException`，内核日志里有一行 `bind denied`。`formc/test/grant-test.sh`：未授权端口时 Tomcat 起不来；授权 8080 加 `conns:4` 时 8 个连接恰好服务 4 个、拒绝 4 个，连接关闭后名额归还。暂不支持 `rate`、`cpu` 等其他配额键（给了会在日志里提示未生效）。
 
 **测试**（`formc/test/spring-run.sh c|b [SMP]`，同一套检查对形态 B 和形态 C 都跑）：`/hello`；0 到 1 MiB 共 7 种大小的下载逐字节校验；32 MiB 下载 SHA 匹配（约 90 MiB/s，形态 B 约 75 MiB/s）；0 B 到 24 MiB 的 POST，服务端算出的长度与 SHA 匹配（约 150 MiB/s）；单连接 2000 个 keep-alive 请求；客户端停读 1.5 s 的 6 MB 下载；20 个客户端中途 RST；150 个并发连接各下载 200 KB；50 个空闲连接不影响服务。SMP=1、2、4 都通过，SMP=1 连跑 8 次、SMP=2 连跑 3 次无失败。

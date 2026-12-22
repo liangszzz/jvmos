@@ -6,9 +6,10 @@
 module jkern.kernel {
     exports jkern.api;
     requires java.management;
+    requires java.instrument;
     requires jdk.management;
     requires jdk.httpserver;
-    exports jkern.kernel to java.base; // the NIO provider is instantiated by java.base from a class name
+    exports jkern.kernel to java.base, java.instrument; // the NIO provider is instantiated by java.base from a class name
     uses jkern.api.App;
     provides java.net.spi.InetAddressResolverProvider with jkern.kernel.DnsProvider; // name resolution over the Java UDP stack
 }

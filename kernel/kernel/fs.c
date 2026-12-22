@@ -761,6 +761,7 @@ bool root_nvme; /* jk.root=nvme: the root is on NVMe even if there are virtio di
 static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
 {
 	u32 id = *(volatile u32 *)(base + 8);
+	if (id == 5) { extern int balloon_init(u64 base); balloon_init(base); return have_blk; }
 	if (id == 1 && (base == java_dev_base || java_dev_base == 1)) { jdev_add(base, gsi); java_dev_base = base; return have_blk; }
 	if (id == 2 && !have_blk && !root_nvme && blk_init(base, gsi) == 0) { *took_blk = true; return true; }
 	if (id == 2 && (have_blk || root_nvme) && blk_data_probe(base, gsi) == 0) return have_blk; /* marked as the /data disk */

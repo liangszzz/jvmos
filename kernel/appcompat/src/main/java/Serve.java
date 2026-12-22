@@ -8,6 +8,13 @@ public class Serve {
 
     public static void main(String[] args) throws Exception {
         System.out.println("SERVE started at " + Instant.now().getEpochSecond());
+        if (args[0].equals("fat")) { // a lot of memory, then garbage that nobody collects (jvmos-test.sh asks for it back)
+            var held = new java.util.ArrayList<byte[]>();
+            for (int i = 0; i < 3200; i++) { byte[] b = new byte[1 << 18]; java.util.Arrays.fill(b, (byte) 1); held.add(b); }
+            held.clear();
+            System.out.println("SERVE garbage made");
+            Thread.sleep(600_000);
+        }
         if (args[0].equals("fail")) { Thread.sleep(500); System.exit(3); }
         Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("HOOK RAN")));
         keep = new byte[1_000_000];
