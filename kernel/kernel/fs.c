@@ -54,6 +54,12 @@ static u32 umask_v = 022;
 static struct vnode *vroot, *tmp_root, *dev_root, *data_root;
 static void fs_notify(struct vnode *dir, u32 mask, const char *name, int len);
 static void fs_notify_modify(struct vnode *v);
+static void ds_link(struct vnode *d, const char *name, int len, struct vnode *v);
+static void ds_unlink(struct vnode *d, const char *name, int len);
+static void ds_write(struct vnode *v, u64 off, u64 len);
+static void ds_truncate(struct vnode *v, u64 size);
+static long ds_commit(void);
+static bool ds_mapped; /* a file under /data is or was mapped: every commit has to look for stores */
 static struct vnode dv_null, dv_zero, dv_random, dv_urandom, dv_console;
 static u64 next_tino = 1;
 
@@ -85,7 +91,9 @@ static void tmp_free_data(struct vnode *v)
 {
 	for (u64 i = 0; i < v->ncap; i++) if (v->pages[i]) pmm_free((u64)v->pages[i]);
 	if (v->pages) kfree(v->pages);
-	v->pages = NULL; v->ncap = 0;
+	if (v->dirty) kfree(v->dirty);
+	if (v->phash) kfree(v->phash);
+	v->pages = NULL; v->ncap = 0; v->dirty = NULL; v->phash = NULL;
 }
 static void tmp_release(struct vnode *v)
 {
@@ -109,6 +117,7 @@ static void tmp_link(struct vnode *d, const char *name, int len, struct vnode *v
 	d->mtime = d->ctime = wall_s();
 	if (S_ISDIR(v->mode)) { d->nlink++; v->tparent = d; }
 	fs_notify(d, 0x100 /* IN_CREATE */, name, len);
+	ds_link(d, name, len, v);
 }
 static struct vnode *tmp_detach(struct vnode *d, const char *name, int len)
 {
@@ -119,6 +128,7 @@ static struct vnode *tmp_detach(struct vnode *d, const char *name, int len)
 		struct vnode *v = e->vn;
 		if (S_ISDIR(v->mode)) d->nlink--;
 		fs_notify(d, 0x200 /* IN_DELETE */, name, len);
+		ds_unlink(d, name, len);
 		kfree(e->name); kfree(e);
 		d->mtime = d->ctime = wall_s();
 		return v;
@@ -150,6 +160,13 @@ static long tmp_grow(struct vnode *v, u64 npages)
 	u64 nc = MAX(npages, v->ncap * 2 + 4);
 	u8 **np = kzalloc(nc * sizeof(u8 *));
 	if (v->pages) { memcpy(np, v->pages, v->ncap * sizeof(u8 *)); kfree(v->pages); }
+	if (v->pid) {
+		u8 *nd = kzalloc(nc);
+		u64 *nh = kzalloc(nc * sizeof(u64));
+		if (v->dirty) { memcpy(nd, v->dirty, v->ncap); kfree(v->dirty); }
+		if (v->phash) { memcpy(nh, v->phash, v->ncap * sizeof(u64)); kfree(v->phash); }
+		v->dirty = nd; v->phash = nh;
+	}
 	v->pages = np; v->ncap = nc;
 	return 0;
 }
@@ -169,11 +186,13 @@ static long tmp_write(struct vnode *v, const u8 *src, u64 off, u64 len)
 	}
 	if (off + len > v->size) v->size = off + len;
 	v->mtime = v->ctime = wall_s();
+	ds_write(v, off, done);
 	fs_notify_modify(v);
 	return done;
 }
 static void tmp_truncate(struct vnode *v, u64 size)
 {
+	ds_truncate(v, size);
 	if (size < v->size) {
 		for (u64 pg = (size + 4095) >> 12; pg < v->ncap; pg++) if (v->pages[pg]) {
 			if (v->nmaps) memset(v->pages[pg], 0, 4096); /* still mapped somewhere: keep the frame */
@@ -187,7 +206,7 @@ static void tmp_truncate(struct vnode *v, u64 size)
 }
 
 bool fs_file_shared(struct file *f) { return f->vn->fs == FS_TMP && S_ISREG(f->vn->mode) && !(f->vn->vflags & VF_PROC); }
-void fs_file_map(struct file *f, int delta) { f->vn->nmaps += delta; }
+void fs_file_map(struct file *f, int delta) { f->vn->nmaps += delta; if (delta > 0) { f->vn->mapped = true; if (f->vn->pid) ds_mapped = true; } }
 u64 fs_file_page(struct file *f, u64 index)
 {
 	struct vnode *v = f->vn;
@@ -687,9 +706,10 @@ static long do_symlink(const char *target, long dfd, const char *path)
 	if (r < 0) return r;
 	if (ex) return E(EEXIST);
 	if (!pd || pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(EROFS);
-	struct vnode *v = tmp_create(pd, last, S_IFLNK | 0777);
+	struct vnode *v = tmp_new(S_IFLNK | 0777);
 	v->target = kstrndup(target, strlen(target));
 	v->size = strlen(target);
+	tmp_link(pd, last, strlen(last), v);
 	return 0;
 }
 
@@ -704,6 +724,7 @@ static long do_sleep(const s64 *ts /* sec, nsec; NULL = until a signal */)
 	return r;
 }
 #include "events.inc"
+#include "dstore.inc"
 
 /* ---------------- boot ---------------- */
 static void fs_setup_stdio(void)
@@ -720,6 +741,7 @@ static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
 	u32 id = *(volatile u32 *)(base + 8);
 	if (id == 1 && (base == java_dev_base || java_dev_base == 1)) { jdev_add(base, gsi); java_dev_base = base; return have_blk; }
 	if (id == 2 && !have_blk && !root_nvme && blk_init(base, gsi) == 0) { *took_blk = true; return true; }
+	if (id == 2 && (have_blk || root_nvme) && blk_data_probe(base, gsi) == 0) return have_blk; /* marked as the /data disk */
 	if (id == 2 && (have_blk || root_nvme) && java_dev_base) { jdev_add(base, gsi); }
 	return have_blk; /* a further disk belongs to Java (the data store) */
 }
@@ -762,6 +784,7 @@ void fs_boot(const char *devices)
 	data_root = tmp_new(S_IFDIR | 0755); data_root->refs = 1; data_root->tparent = vroot;
 	proc_init();
 	proc_root->tparent = vroot;
+	ds_mount();
 	strcpy(cwd_path, "/data");
 	fs_setup_stdio();
 	kprintf("jkern: native root (ext4 read-only, tmpfs on /tmp and /data) ready in %lu ms\n", (now_ns() - t0) / 1000000);
@@ -955,10 +978,12 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 	case 55: if (is_sock(a0)) { if (a3) memset((void *)a3, 0, 4); if (a4) *(u32 *)a4 = 4; return 0; } return E(EBADF);
 	case 72: return do_fcntl(a0, a1, a2);
 	case 73: { GETF(a0); return 0; } /* flock: one process, nothing to exclude (Java file locks use fcntl) */
-	case 74: case 75: case 162: return 0;
+	case 26: /* msync */
+	case 162: return ds_commit();
+	case 74: case 75: { GETF(a0); return f->vn->pid ? ds_commit() : 0; } /* fsync, fdatasync */
 	case 76: { struct vnode *v; long r = lookup_at(AT_FDCWD, (void *)a0, WALK_FOLLOW, &v, NULL); if (r < 0) return r; if (v->fs != FS_TMP) return E(EROFS); tmp_truncate(v, a1); return 0; }
 	case 77: { GETF(a0); if (f->vn->fs != FS_TMP) return E(f->vn->fs == FS_E4 ? EROFS : EINVAL); tmp_truncate(f->vn, a1); return 0; }
-	case 285: { GETF(a0); if (f->vn->fs == FS_TMP && !a1 && (u64)(a2 + a3) > f->vn->size) f->vn->size = a2 + a3; return 0; }
+	case 285: { GETF(a0); if (f->vn->fs == FS_TMP && !a1 && (u64)(a2 + a3) > f->vn->size) tmp_truncate(f->vn, a2 + a3); return 0; }
 	case 79: { size_t l = strlen(cwd_path) + 1; if ((size_t)a1 < l) return E(34); memcpy((void *)a0, cwd_path, l); return l; }
 	case 80: return do_chdir_path(AT_FDCWD, (void *)a0);
 	case 81: { GETF(a0); if (!S_ISDIR(f->vn->mode) || !f->path) return E(ENOTDIR); strcpy(cwd_path, f->path); return 0; }

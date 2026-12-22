@@ -44,6 +44,8 @@ if [ -n "${DATA:-}" ]; then
     DATADISK=(-drive id=data,file="$DATA",format=raw,if=none -device virtio-blk-device,drive=data)
   fi
 fi
+# VOL=file: the disk /data is kept on (its first 8 bytes must be JKDATA01: printf JKDATA01 | dd of=file conv=notrunc)
+if [ -n "${VOL:-}" ]; then DATADISK+=(-drive id=vol,file="$VOL",format=raw,if=none -device virtio-blk-device,drive=vol); fi
 set +e
 qemu-system-x86_64 -machine $MACHINE \
   -enable-kvm -cpu host -smp ${SMP:-1} -m "$MEM" -nodefaults -no-user-config -nographic -serial stdio \

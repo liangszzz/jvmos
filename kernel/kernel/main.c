@@ -141,6 +141,7 @@ static void mount_root(void)
 void jk_shutdown(int code)
 {
 	sti();
+	if (nolkl) { extern void fs_data_sync(void); fs_data_sync(); }
 	if (!nolkl) {
 		lkl_sys(LNR_sync, 0, 0, 0, 0, 0, 0);
 		/* remount read-only so ext4 is clean (V5) */

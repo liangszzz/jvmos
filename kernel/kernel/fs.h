@@ -35,12 +35,19 @@ struct vnode {
 	u8 vflags;
 	int nmaps;                /* shared mappings of a tmpfs file */
 	void *priv;               /* pipe end, inotify instance, /proc generator */
-};
+	/* persistence (dstore.inc): nodes under /data */
+	u64 pid, psize;           /* id in the log (0: not persistent), size last logged */
+	u8 *dirty; u64 *phash;    /* per page: written since the last commit / hash of the logged content (mapped files) */
+	bool mapped;              /* was mapped shared: stores do not go through write() */};
 struct tdent { char *name; struct vnode *vn; struct tdent *next; };
 
 /* blk.c */
 int blk_init(u64 base, int gsi);
 long blk_read_pages(u64 blk, const u64 *pages, int n);
+int blk_data_probe(u64 base, int gsi);
+u64 blk_data_blocks(void);
+long blk_data_io(bool write, u64 blk, const u64 *pages, int n);
+long blk_data_flush(void);
 extern volatile u64 blk_sectors, blk_reads, blk_pages;
 
 /* ext4.c */
@@ -62,6 +69,7 @@ struct file *fs_fget(long fd);
 void fs_fput(struct file *f);
 long fs_file_pread(struct file *f, void *buf, u64 len, u64 off);
 extern bool nolkl;
+void fs_data_sync(void); /* commit /data to its disk */
 /* shared mappings of tmpfs files (mm.c): the file's own pages are mapped */
 bool fs_file_shared(struct file *f);
 void fs_file_map(struct file *f, int delta);
