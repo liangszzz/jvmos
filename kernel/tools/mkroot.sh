@@ -9,7 +9,7 @@ IMG=${IMG:-$OUT/root.ext4}
 SIZE=${SIZE:-768M}
 JRE=${JRE:-$OUT/jre}   # jlink output dir (a separate one for a bigger module set)
 APP_JARS=${APP_JARS:-}  # extra jars copied to /app
-MODULES=${MODULES:-java.base,jdk.httpserver,java.logging,jdk.management}
+MODULES=${MODULES:-java.base,java.instrument,java.logging,java.management,jdk.httpserver,jdk.management}
 export PATH=$JAVA_HOME/bin:$PATH
 
 rm -rf "$ROOT"; mkdir -p "$ROOT"/{tmp,etc,dev,app,lib64,proc,data}
