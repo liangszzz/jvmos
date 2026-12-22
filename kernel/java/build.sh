@@ -9,6 +9,8 @@ rm -rf "$OUT"; mkdir -p "$OUT/mods" "$OUT/apps"
 TMP=$(mktemp -d)
 javac --release 25 -d "$TMP/jvmos.kernel" $(find "$KROOT/java/src" -name '*.java')
 jar --create --file "$OUT/mods/jvmos.kernel.jar" -C "$TMP/jvmos.kernel" .
+# the Spring sample compiles against the API from here
+mkdir -p "$KROOT/tests/sbmin/lib"; cp "$OUT/mods/jvmos.kernel.jar" "$KROOT/tests/sbmin/lib/jvmos-api.jar"
 printf 'Premain-Class: jvmos.kernel.NetAgent\n' > "$TMP/net.mf"
 jar --create --file "$OUT/jvmos-net.jar" --manifest "$TMP/net.mf"
 for a in "$KROOT"/java/apps/*/; do
