@@ -298,6 +298,22 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 - **组播（IPv4，IGMPv2）**：`MulticastSocket` 和 `DatagramChannel.join`，多个套接字可以共享端口。`formc/test/multicast-test.sh` 起两台 jkern VM，JGroups 和 Hazelcast 用默认配置各自组成两节点集群。不支持按来源过滤（`block`、带 source 的 `join`）。QEMU 的 user 网络不转发组播，跨 VM 要用桥接或 socket 网络。
 - **IPv6**（默认开启，`-Djkern.ip6=off` 关闭）：链路本地地址、邻居发现、ICMPv6 ping；全局地址取自路由器通告（SLAAC），或 `-Djkern.ip6=fd00::1/64 -Djkern.gw6=…` 手工指定；TCP/UDP 与 IPv4 共用同一套状态机（机内用 `240.0.0.0/4` 的代号表示对端，只在收发帧时转换）。监听端口同时接受 IPv4 和 IPv6（**管理端口也一样**）。DNS 在有全局地址时同时查 AAAA。`formc/test/ipv6-test.sh`：两台 jkern 互通，以及经 QEMU user 网络与宿主机通信。没做：扩展头和分片（丢弃）、应用层 IPv6 组播、隐私地址、`NetworkInterface` 不列出 IPv6 地址；不同的对端地址超过 4096 个后会复用没有连接的代号。RDNSS 不支持。
 - **部署与配置注入**（`mkapp.sh`，`formc/test/deploy-test.sh`）：应用不用做进根镜像。`./mkapp.sh -o app.img -c application.properties -s token -e env app.jar -- -Xmx512m` 生成**应用盘**（一个 ustar 包：`jkern.conf` 是 Java 参数文件，加 jar、`config/`、`secrets/`、`env`），`APP=app.img ./run.sh ...` 接上；启动时解到内存里的 `/deploy`。换版本或改配置 = 换一张应用盘再重启，根镜像不变。整盘或 GPT 分区；NVMe 加 `APPBUS=nvme`（内核参数 `jk.app=nvme`）。`env` 里的行成为环境变量，不像命令行那样打印到启动日志；盘上是明文，要当密钥保管。包损坏时停机，不启动。没做：从网络上传新版本、签名校验、UEFI 引导模块方式。
+- **GC 停顿对网络的影响**（实测，`formc/test/gc-test.sh [秒]`；对照的 Linux 客户机用 `formc/test/linux-guest.sh` 构建）：同一个回显服务、同样的 JVM 参数和虚拟网卡，2 vCPU，每组压 60 秒，在网卡处抓包算 ACK / 握手等待时间。单位 ms，都是最大值，格式为 jkern / Linux：
+
+  | GC（存活数据） | 停顿 | 数据 ACK | SYN 应答 | 请求往返 | 新连接 |
+  |---|---|---|---|---|---|
+  | ZGC（300M） | <1 | 4 / 12 | 2 / 0 | 66 / 64 | 65 / 36 |
+  | G1（100M） | 22 / 19 | 18 / 24 | 17 / 0 | 19 / 64 | 24 / 19 |
+  | G1（500M，jkern 三次） | 158–180 / 179 | 188–225 / 70 | 139–221 / 0 | 206–227 / 219 | 141–225 / 186 |
+  | Parallel（500M） | 166 / 175 | 167 / 48 | 150 / 1 | 167 / 179 | 152 / 159 |
+  | Serial（900M） | 368 / 379 | 371 / 59 | 361 / 1 | 372 / 382 | 364 / 353 |
+  | Serial（1.7G） | 681 / 696 | 680 / 77 | 652 / 0 | 683 / 699 | 655 / 680 |
+
+  - 应用层看到的延迟两边一样：请求和新连接都要等应用线程，应用在停顿时谁的协议栈都帮不上。
+  - 差别在传输层：jkern 的 ACK 和握手应答跟着停顿走，Linux 内核在停顿期间照常应答（数据 ACK 的几十毫秒是延迟 ACK）。
+  - 超过 200 ms（Linux 对端的最小重传超时）的停顿，在真实网络上预计会引起对端重传和拥塞窗口收缩。**没有测到**：这里的对端是 QEMU slirp，不是真的 Linux 协议栈，重传数全是 0。真网卡接收环写满丢包、高带宽接收同样没测。
+  - 结论：暂不把收包/ACK 挪到 C。停顿敏感的应用显式选 G1 或 ZGC（HotSpot 在少于 2 个 CPU 或内存小于约 1.8 GB 时默认选 Serial）。
+  - 实验顺带发现并修掉一个缺陷：堆保护把 Young GC 后的占用当成存活数据，G1 下会误拒新连接（g1-large 每分钟约 20 个 RST）。现在超过阈值时先另起线程做一次 Full GC 核实（最多每 10 秒一次）。
 - **端口授权和连接配额**（只约束主类走 `NioProvider` 的网络）：`-Djkern.main.grant=8080,9090` 只允许绑这些端口（空值：一个也不允许；不设该属性：不限制，保持原行为）；`-Djkern.main.quota=conns:N` 限制同时存活的 TCP 连接数，超出的 SYN 回 RST（与 `Service` 的配额一致；accept 队列满仍是静默丢 SYN）。被拒绝的 `bind` 抛 `BindException`，内核日志里有一行 `bind denied`。`formc/test/grant-test.sh`：未授权端口时 Tomcat 起不来；授权 8080 加 `conns:4` 时 8 个连接恰好服务 4 个、拒绝 4 个，连接关闭后名额归还。暂不支持 `rate`、`cpu` 等其他配额键（给了会在日志里提示未生效）。
 
 **测试**（`formc/test/spring-run.sh c|b [SMP]`，同一套检查对形态 B 和形态 C 都跑）：`/hello`；0 到 1 MiB 共 7 种大小的下载逐字节校验；32 MiB 下载 SHA 匹配（约 90 MiB/s，形态 B 约 75 MiB/s）；0 B 到 24 MiB 的 POST，服务端算出的长度与 SHA 匹配（约 150 MiB/s）；单连接 2000 个 keep-alive 请求；客户端停读 1.5 s 的 6 MB 下载；20 个客户端中途 RST；150 个并发连接各下载 200 KB；50 个空闲连接不影响服务。SMP=1、2、4 都通过，SMP=1 连跑 8 次、SMP=2 连跑 3 次无失败。

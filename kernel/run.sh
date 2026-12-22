@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boot jkern (form B) under QEMU/KVM microvm.
 #   ./run.sh [java args...]          e.g. ./run.sh -cp /app Hello
-# env: MEM (1G) NET (tap name, e.g. jktap0) IP (10.98.0.2) VERBOSE STATS TRACE DISK EXTRA (kernel args)
+# env: QEMU_EXTRA (more QEMU arguments) MEM (1G) NET (tap name, e.g. jktap0) IP (10.98.0.2) VERBOSE STATS TRACE DISK EXTRA (kernel args)
 set -euo pipefail
 FBC=${FBC:-/data/formbc}
 MEM=${MEM:-1G}
@@ -72,6 +72,7 @@ qemu-system-x86_64 -machine $MACHINE \
   "${ROOTDISK[@]}" \
   "${DATADISK[@]}" \
   "${net[@]}" \
+  ${QEMU_EXTRA:-} \
   -device isa-debug-exit,iobase=0xf4,iosize=4 ${PIDFILE:+-pidfile $PIDFILE}
 rc=$?
 # isa-debug-exit: status = (code << 1) | 1

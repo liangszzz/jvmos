@@ -6,8 +6,8 @@
 export SMP=4
 one() { # one <label> <jvm flags> <quota arg>: seconds a System.gc() takes while four threads spin
   JK_JVMFLAGS="$2" boot $3 || { bad "no boot"; echo 99; return; }
-  curl -s "http://127.0.0.1:18093/spin?iters=20000000" >/dev/null
-  for i in 1 2 3 4; do (curl -s "http://127.0.0.1:18093/spin?iters=1500000000" >/dev/null &); sleep 0.1; done
+  curl -s --max-time 60 "http://127.0.0.1:18093/spin?iters=20000000" >/dev/null || bad "warm-up request got no answer"
+  for i in 1 2 3 4; do (curl -s --max-time 120 "http://127.0.0.1:18093/spin?iters=1500000000" >/dev/null &); sleep 0.1; done
   sleep 0.3
   s=$(date +%s.%N); curl -s -o /dev/null --max-time 90 http://127.0.0.1:18093/leak/clear; e=$(date +%s.%N)
   stop
