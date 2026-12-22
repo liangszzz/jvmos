@@ -1,7 +1,7 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 /**
- * The first Java agent of every run (-javaagent:/formc/jkern-net.jar, a jar that holds only the manifest naming this
+ * The first Java agent of every run (-javaagent:/jvmos/jvmos-net.jar, a jar that holds only the manifest naming this
  * class): other agents run before main and may open sockets right there (metrics exporters, control channels), so the
  * network has to be up by then.
  */

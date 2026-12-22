@@ -73,14 +73,14 @@ static void balloon_thread(void *arg)
 			if (!n) break;
 			bool ok = report(addr, len, n);
 			if (!ok) { /* the device may still write to them: they stay taken */
-				kprintf("jkern: balloon: the device does not answer, no more page reporting\n");
+				kprintf("jvmos: balloon: the device does not answer, no more page reporting\n");
 				return;
 			}
 			for (int i = 0; i < n; i++) { pmm_report_return(addr[i], len[i]); round += len[i]; }
 		}
 		reported_total += round;
 		if (round >= (64UL << 20) && now_ns() - last_log > 10000000000UL) {
-			kprintf("jkern: balloon: %lu MiB of free memory returned to the host (%lu MiB since boot)\n", round >> 20, reported_total >> 20);
+			kprintf("jvmos: balloon: %lu MiB of free memory returned to the host (%lu MiB since boot)\n", round >> 20, reported_total >> 20);
 			last_log = now_ns();
 		}
 	}
@@ -110,6 +110,6 @@ int balloon_init(u64 base)
 	wr(R_QUEUE_PFN, (u32)(ring >> 12));
 	wr(R_STATUS, 1 | 2 | 4);
 	thread_create_kernel("balloon", balloon_thread, NULL);
-	kprintf("jkern: virtio-balloon: free memory is reported to the host\n");
+	kprintf("jvmos: virtio-balloon: free memory is reported to the host\n");
 	return 0;
 }

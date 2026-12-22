@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.io.IOException;
 

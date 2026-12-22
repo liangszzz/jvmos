@@ -10,9 +10,9 @@ rss() { awk '/VmRSS/ {print int($2/1024)}' /proc/$(cat $PIDF)/status 2>/dev/null
 run() { # run <BALLOON value>; sets R_<phase>
   : > $LOG; rm -f $PIDF; unset ${!R_*}
   env BALLOON=$1 JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 SMP=2 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user \
-    tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS -Xmx1400m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 \
-    --enable-native-access=jkern.kernel --illegal-native-access=deny -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider \
-    -Djkern.apps=/none -Djkern.ip=10.0.2.15 -Djkern.main=Shrink -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+    tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS -Xmx1400m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 \
+    --enable-native-access=jvmos.kernel --illegal-native-access=deny -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider \
+    -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 -Djvmos.main=Shrink -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &
   local q=$! seen=
   for i in $(seq 1500); do
     p=$(tr -d '\r' < $LOG | grep -a "^PHASE" | tail -1 | awk '{print $2}')

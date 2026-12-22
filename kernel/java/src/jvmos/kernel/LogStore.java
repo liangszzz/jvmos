@@ -1,6 +1,6 @@
-package jkern.kernel;
+package jvmos.kernel;
 
-import jkern.api.Store;
+import jvmos.api.Store;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -22,7 +22,7 @@ import java.util.zip.CRC32;
  */
 final class LogStore implements Store {
     static final int SEC = 512, REC_HDR = 32, MAX_KEY = 255, MAX_VAL = 16 << 20;
-    static final long HDR_MAGIC = 0x314552_4F54534B4AL; // "JKSTORE1"
+    static final long HDR_MAGIC = 0x314552_4F54534B4AL; // "JVSTORE1"
     static final int REC_MAGIC = 0x4A4B5231, PUT = 1, DEL = 2;
 
     private static final class Ent { long off; int klen, vlen; Ent(long o, int k, int v) { off = o; klen = k; vlen = v; } }
@@ -84,9 +84,9 @@ final class LogStore implements Store {
         long[] h0 = readHeader(0), h1 = readHeader(1);
         int half;
         if (h0 == null && h1 == null) { // no store yet: only ever create one on an empty disk
-            if (!Boolean.getBoolean("jkern.store.format") && !blank(dev))
-                throw new IOException("the data disk holds other data (no jkern store header, not all zero): refusing to write to it"
-                        + " (-Djkern.store.format=true overwrites it)");
+            if (!Boolean.getBoolean("jvmos.store.format") && !blank(dev))
+                throw new IOException("the data disk holds other data (no jvmos store header, not all zero): refusing to write to it"
+                        + " (-Djvmos.store.format=true overwrites it)");
             writeHeader(0, 1, 1); dev.flush();
             half = 0; gen = 1; nextSeq = 1;
         } else if (h1 == null || (h0 != null && h0[0] > h1[0])) { half = 0; gen = h0[0]; nextSeq = h0[1]; }

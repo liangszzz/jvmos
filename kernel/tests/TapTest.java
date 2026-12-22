@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;

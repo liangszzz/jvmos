@@ -1,6 +1,6 @@
 /* Persistence of /data: included by fs.c. The files are written to a disk of their own as a log; what is in memory is a cache.
  *
- * Disk: block 0 is the mark "JKDATA01" (written by whoever prepares the disk; a disk without it is never touched), the rest
+ * Disk: block 0 is the mark "JVDATA01" (written by whoever prepares the disk; a disk without it is never touched), the rest
  * is two halves. A commit is a header block, the pages it brings (one per block), and a stream of records that says whose they
  * are. Pages and records are flushed before the header is written, so a commit is either there completely or not at all. Every
  * commit holds all changes since the previous one, so what survives a power cut is the state at some commit, never a mixture.
@@ -178,7 +178,7 @@ static long ds_load(struct vnode *v, u64 pg)
 					if (v->mapped) v->phash[p] = page_hash(v->pages[p]);
 					continue;
 				}
-				if (!i) { r = E(EIO); kprintf("jkern: /data: block %u is damaged\n", loc); }
+				if (!i) { r = E(EIO); kprintf("jvmos: /data: block %u is damaged\n", loc); }
 			}
 			pmm_free(pa[i]);
 		}
@@ -323,7 +323,7 @@ static long ds_write_commit(int half, u64 pos, u64 gen, u64 seq, struct dbuf *me
 			r = blk_data_io(false, s[k].loc, bounce + k, m);
 			for (int j = 0; j < m && !r; j++) {
 				out[k + j] = bounce[k + j];
-				if (page_crc(bounce[k + j]) != s[k + j].crc) { r = E(EIO); kprintf("jkern: /data: block %u is damaged\n", s[k + j].loc); }
+				if (page_crc(bounce[k + j]) != s[k + j].crc) { r = E(EIO); kprintf("jvmos: /data: block %u is damaged\n", s[k + j].loc); }
 			}
 			k += m;
 		}
@@ -371,7 +371,7 @@ static long ds_commit(void)
 				if (meta.failed || src.failed) r = E(ENOMEM);
 				else if (1 + n + meta.npg > ds_half_blocks) {
 					r = E(28 /* ENOSPC */);
-					kprintf("jkern: /data does not fit on its disk (%lu MiB, half holds %lu MiB)\n", n >> 8, ds_half_blocks >> 8);
+					kprintf("jvmos: /data does not fit on its disk (%lu MiB, half holds %lu MiB)\n", n >> 8, ds_half_blocks >> 8);
 				}
 			}
 			if (!r) r = ds_write_commit(half, pos, gen, seq, &meta, &src, n);
@@ -379,7 +379,7 @@ static long ds_commit(void)
 		}
 		finish_pages(&src, n, r ? 0 : 1 + half * ds_half_blocks + pos + 1);
 		db_free(&meta); db_free(&src);
-		if (r) { ds_error = true; kprintf("jkern: /data: commit failed (%ld), no further writes to the disk\n", r); }
+		if (r) { ds_error = true; kprintf("jvmos: /data: commit failed (%ld), no further writes to the disk\n", r); }
 		ds_busy = false;
 		wake_all(&ds_wq);
 	}
@@ -542,6 +542,6 @@ static void ds_mount(void)
 	if (ds_map) kfree(ds_map);
 	ds_map = NULL; ds_map_cap = 0;
 	thread_create_kernel("datasync", ds_thread, NULL);
-	kprintf("jkern: /data is persistent: %lu commits replayed in %lu ms, %lu of %lu MiB used\n", n, (now_ns() - t0) / 1000000,
+	kprintf("jvmos: /data is persistent: %lu commits replayed in %lu ms, %lu of %lu MiB used\n", n, (now_ns() - t0) / 1000000,
 		ds_used >> 8, ds_cap >> 8);
 }

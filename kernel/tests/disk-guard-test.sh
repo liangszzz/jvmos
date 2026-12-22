@@ -3,7 +3,7 @@
 # user's). Disks with an ext4 file system, a partition table, or data only at the end must come out byte for byte unchanged.
 . "$(dirname "$(readlink -f "$0")")/abuse-lib.sh"
 export SMP=2
-IMGF=$KROOT/out/jk-guard.img
+IMGF=$KROOT/out/jv-guard.img
 make_disk() { # make_disk <kind>
   rm -f $IMGF; truncate -s 128M $IMGF
   case $1 in
@@ -28,8 +28,8 @@ curl -s -X PUT -H "Content-Type: application/octet-stream" --data-binary yes htt
 [ "$(body /kv/a)" = yes ] && ok "an empty disk is still formatted and used" || bad "empty disk: $(grep 'store' $LOG | cut -c1-200)"
 stop
 make_disk ext4
-DATA=$IMGF boot -Djkern.store.format=true || bad "no boot"
-grep -q "refusing" $LOG && bad "format=true was ignored" || ok "-Djkern.store.format=true takes over a used disk on request"
+DATA=$IMGF boot -Djvmos.store.format=true || bad "no boot"
+grep -q "refusing" $LOG && bad "format=true was ignored" || ok "-Djvmos.store.format=true takes over a used disk on request"
 stop
 rm -f $IMGF
 echo "FAILURES: $fails"

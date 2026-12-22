@@ -1,4 +1,4 @@
-package jkern.api;
+package jvmos.api;
 
 import java.io.IOException;
 import java.util.List;
@@ -30,7 +30,7 @@ public interface Store {
 
     /**
      * The store of this system. Throws SecurityException if the kernel policy
-     * ({@code -Djkern.main.store=off}) denies it, IllegalStateException if no data disk is attached.
+     * ({@code -Djvmos.main.store=off}) denies it, IllegalStateException if no data disk is attached.
      */
-    static Store system() { return jkern.kernel.StoreHolder.get(); }
+    static Store system() { return jvmos.kernel.StoreHolder.get(); }
 }

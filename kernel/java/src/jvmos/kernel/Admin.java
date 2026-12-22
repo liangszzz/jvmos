@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import com.sun.management.HotSpotDiagnosticMXBean;
 import com.sun.net.httpserver.HttpExchange;
@@ -20,9 +20,9 @@ import java.util.HexFormat;
 /**
  * The only way to look into a running machine: there is no shell. Off unless both are set:
  * <pre>
- *   -Djkern.admin.port=9900
- *   -Djkern.admin.token.sha256=&lt;hex SHA-256 of the token&gt;      (the application can read this; it cannot derive the token)
- *   -Djkern.admin.heapdump=true                                  optional: a heap dump holds everything in memory
+ *   -Djvmos.admin.port=9900
+ *   -Djvmos.admin.token.sha256=&lt;hex SHA-256 of the token&gt;      (the application can read this; it cannot derive the token)
+ *   -Djvmos.admin.heapdump=true                                  optional: a heap dump holds everything in memory
  * </pre>
  * Every request needs "Authorization: Bearer &lt;token&gt;" except GET /health. GET /info, /threads, /histogram, /log, /heapdump;
  * POST /gc, /shutdown (shutdown hooks run). HTTP without TLS: use it on a private network only, with a long random token.
@@ -52,13 +52,13 @@ final class Admin {
     }
 
     static void start() {
-        int port = Integer.getInteger("jkern.admin.port", 0);
+        int port = Integer.getInteger("jvmos.admin.port", 0);
         if (port <= 0) return;
-        String hex = System.getProperty("jkern.admin.token.sha256", "");
+        String hex = System.getProperty("jvmos.admin.token.sha256", "");
         byte[] want;
         try { want = HexFormat.of().parseHex(hex); } catch (IllegalArgumentException e) { want = new byte[0]; }
-        if (want.length != 32) { Kernel.log("admin: not started, jkern.admin.token.sha256 must be the 64 hex digits of the token's SHA-256"); return; }
-        boolean heapdump = Boolean.getBoolean("jkern.admin.heapdump");
+        if (want.length != 32) { Kernel.log("admin: not started, jvmos.admin.token.sha256 must be the 64 hex digits of the token's SHA-256"); return; }
+        boolean heapdump = Boolean.getBoolean("jvmos.admin.heapdump");
         System.setOut(tee(System.out));
         System.setErr(tee(System.err));
         try {
@@ -74,7 +74,7 @@ final class Admin {
                 }
             });
             // a platform thread of its own: it answers when the application has used up its quota or all virtual-thread carriers
-            s.setExecutor(java.util.concurrent.Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("jkern-admin").factory()));
+            s.setExecutor(java.util.concurrent.Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("jvmos-admin").factory()));
             s.start();
             Kernel.log("admin: listening on port " + port + (heapdump ? " (heap dumps allowed)" : ""));
         } catch (IOException e) {
@@ -95,7 +95,7 @@ final class Admin {
             case "GET /info" -> reply(x, 200, info());
             case "GET /log" -> reply(x, 200, recent());
             case "GET /threads" -> {
-                Path f = Path.of("/tmp/jk-threads-" + System.nanoTime());
+                Path f = Path.of("/tmp/jv-threads-" + System.nanoTime());
                 ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class).dumpThreads(f.toString(), HotSpotDiagnosticMXBean.ThreadDumpFormat.TEXT_PLAIN);
                 try { reply(x, 200, Files.readAllBytes(f)); } finally { Files.delete(f); }
             }
@@ -103,11 +103,11 @@ final class Admin {
                     new ObjectName("com.sun.management:type=DiagnosticCommand"), "gcClassHistogram",
                     new Object[] { new String[0] }, new String[] { String[].class.getName() }));
             case "GET /heapdump" -> {
-                if (!heapdump) { reply(x, 403, "heap dumps need -Djkern.admin.heapdump=true\n"); return; }
+                if (!heapdump) { reply(x, 403, "heap dumps need -Djvmos.admin.heapdump=true\n"); return; }
                 var os = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
                 long used = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
                 if (os.getFreeMemorySize() < used + used / 4 + (64L << 20)) { reply(x, 507, "not enough free memory for a dump of " + (used >> 20) + " MiB\n"); return; }
-                Path f = Path.of("/tmp/jk-heap-" + System.nanoTime() + ".hprof");
+                Path f = Path.of("/tmp/jv-heap-" + System.nanoTime() + ".hprof");
                 ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class).dumpHeap(f.toString(), true);
                 try {
                     x.sendResponseHeaders(200, Files.size(f));

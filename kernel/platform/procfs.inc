@@ -54,7 +54,7 @@ static void gen_loadavg(struct pbuf *b)
 	for (int i = 0; i < 3; i++) { p2(b, load); pc(b, ' '); }
 	ps(b, "1/"); pu(b, nr_threads); ps(b, " 1\n");
 }
-static void gen_version(struct pbuf *b) { ps(b, "Linux version 6.18.0-jkern (jkern) #1 SMP\n"); }
+static void gen_version(struct pbuf *b) { ps(b, "Linux version 6.18.0-jvmos (jvmos) #1 SMP\n"); }
 static void gen_status(struct pbuf *b)
 {
 	ps(b, "Name:\tjava\nUmask:\t0022\nState:\tR (running)\nTgid:\t1\nPid:\t1\nPPid:\t0\nUid:\t0\t0\t0\t0\nGid:\t0\t0\t0\t0\nFDSize:\t1024\n");

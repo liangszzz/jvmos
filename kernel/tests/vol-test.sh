@@ -5,13 +5,13 @@
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
 (cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/vt-mvn.log 2>&1) || { bad build; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
-VOLF=$KROOT/out/jk-vol.img; STORE=$KROOT/out/jk-vol-store.img; LOG=/tmp/vt.log; PIDF=/tmp/vt.pid; QPID=
+VOLF=$KROOT/out/jv-vol.img; STORE=$KROOT/out/jv-vol-store.img; LOG=/tmp/vt.log; PIDF=/tmp/vt.pid; QPID=
 boot() { # boot <mode>
   : > $LOG; rm -f $PIDF
   env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 VOL=$VOLF SMP=2 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user \
-    tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel,ALL-UNNAMED --illegal-native-access=deny \
-    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
-    -Djkern.main=Persist -Djkern.args=$1 -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+    tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
+    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
+    -Djvmos.main=Persist -Djvmos.args=$1 -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &
   QPID=$!
 }
 wait_for() { for i in $(seq 200); do grep -aq "$1\|panic\|fatal signal" $LOG && return; kill -0 $QPID 2>/dev/null || return; sleep 1; done; }
@@ -58,7 +58,7 @@ cycle() { # write, kill -9, verify, third boot
 
 for lbs in 512 4096; do
   echo "== a whole NVMe disk, $lbs-byte blocks"
-  rm -f $VOLF; truncate -s 192M $VOLF; printf JKDATA01 | dd of=$VOLF conv=notrunc status=none
+  rm -f $VOLF; truncate -s 192M $VOLF; printf JVDATA01 | dd of=$VOLF conv=notrunc status=none
   export VOLBUS=nvme; [ $lbs = 4096 ] && export NVME_LBA=4096
   cycle
   grep -aq "a whole NVMe disk" $LOG && ok "claimed as a whole disk" || bad "not claimed"
@@ -67,7 +67,7 @@ done
 for case in "nvme 512" "nvme 4096" "virtio 512"; do
   set -- $case; echo "== a GPT partition on $1, $2-byte blocks"
   export VOLBUS=$1; [ $2 = 4096 ] && export NVME_LBA=4096
-  mkgpt $2; printf JKDATA01 | dd of=$VOLF bs=512 seek=67584 conv=notrunc status=none
+  mkgpt $2; printf JVDATA01 | dd of=$VOLF bs=512 seek=67584 conv=notrunc status=none
   before=$(outside 67584 327680)
   cycle
   grep -aq "partition 2 of" $LOG && ok "partition 2 claimed" || { bad "partition not claimed"; show; }
@@ -76,14 +76,14 @@ for case in "nvme 512" "nvme 4096" "virtio 512"; do
 done
 
 echo "== as on a PC: UEFI, root in memory, /data on a partition of an NVMe disk behind a PCIe bridge"
-mkgpt 512; printf JKDATA01 | dd of=$VOLF bs=512 seek=67584 conv=notrunc status=none; before=$(outside 67584 327680)
+mkgpt 512; printf JVDATA01 | dd of=$VOLF bs=512 seek=67584 conv=notrunc status=none; before=$(outside 67584 327680)
 uboot() { # uboot <mode>
   : > $LOG; rm -f $PIDF
-  env SMP=2 MEM=3G IMG=$KROOT/out/root-ac.ext4 ESP=$KROOT/out/esp-vol EXTRA=jk.data=nvme PIDFILE=$PIDF \
-    QEMUX="-netdev user,id=n0 -device virtio-net-pci,netdev=n0,disable-legacy=on,romfile= -device pcie-root-port,id=rp1,chassis=1 -drive if=none,id=v,format=raw,file=$VOLF -device nvme,drive=v,serial=jkvol,bus=rp1" \
-    tools/run-uefi.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel,ALL-UNNAMED --illegal-native-access=deny \
-    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
-    -Djkern.main=Persist -Djkern.args=$1 -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+  env SMP=2 MEM=3G IMG=$KROOT/out/root-ac.ext4 ESP=$KROOT/out/esp-vol EXTRA=jv.data=nvme PIDFILE=$PIDF \
+    QEMUX="-netdev user,id=n0 -device virtio-net-pci,netdev=n0,disable-legacy=on,romfile= -device pcie-root-port,id=rp1,chassis=1 -drive if=none,id=v,format=raw,file=$VOLF -device nvme,drive=v,serial=jvvol,bus=rp1" \
+    tools/run-uefi.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
+    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
+    -Djvmos.main=Persist -Djvmos.args=$1 -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &
   QPID=$!
 }
 uboot write; wait_for "^acked 300"
@@ -99,7 +99,7 @@ export VOLBUS=nvme; mkgpt 512; before=$(sha256sum < $VOLF)
 rm -f $STORE; truncate -s 64M $STORE
 DATA=$STORE DATABUS=nvme boot churned; wait_for "^FAILURES\|^  ok\|^  FAIL"; sleep 3
 grep -aq "no NVMe disk or partition is marked" $LOG && ok "/data stays in memory" || { bad "claimed an unmarked disk?"; show; }
-grep -aq "store:.*NVMe\|store: nvme\|jkern: store" $LOG && ok "Java still gets its store disk" || { bad "no store"; grep -a "store\|nvme" $LOG | head -5; }
+grep -aq "store:.*NVMe\|store: nvme\|jvmos: store" $LOG && ok "Java still gets its store disk" || { bad "no store"; grep -a "store\|nvme" $LOG | head -5; }
 stop
 [ "$before" = "$(sha256sum < $VOLF)" ] && ok "unmarked disk unchanged" || bad "unmarked disk was written"
 rm -f $VOLF $STORE

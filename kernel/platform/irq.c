@@ -104,7 +104,7 @@ void interrupt_dispatch(struct regs *r)
 		if (vm_fault(addr, r->err) == 0) return;
 		if (user_rip(r->rip) || addr >= USER_BASE) {
 			if (!user_rip(r->rip)) {
-				kprintf("jkern: kernel fault on user address %lx (rip %lx)\n", addr, r->rip);
+				kprintf("jvmos: kernel fault on user address %lx (rip %lx)\n", addr, r->rip);
 				dump_regs(r);
 				panic("bad user pointer");
 			}
@@ -112,7 +112,7 @@ void interrupt_dispatch(struct regs *r)
 			deliver_pending_signals(r);
 			return;
 		}
-		kprintf("jkern: kernel page fault at %lx\n", addr);
+		kprintf("jvmos: kernel page fault at %lx\n", addr);
 		dump_regs(r);
 		panic("page fault");
 	}
@@ -131,7 +131,7 @@ void interrupt_dispatch(struct regs *r)
 			return;
 		}
 		crash_lock();
-		kprintf("jkern: exception %lu in kernel on cpu %d\n", v, this_cpu()->id);
+		kprintf("jvmos: exception %lu in kernel on cpu %d\n", v, this_cpu()->id);
 		dump_regs(r);
 		panic("exception");
 	}
@@ -184,7 +184,7 @@ void force_signal(struct regs *r, int sig, int code, u64 addr)
 	struct ksigaction *a = &sigacts[sig];
 	if (a->handler <= 1 || (t->sigmask & (1UL << (sig - 1)))) {
 		/* default action for a synchronous fault: the process dies */
-		kprintf("jkern: fatal signal %d (code %d addr %lx) in thread %d\n", sig, code, addr, t->tid);
+		kprintf("jvmos: fatal signal %d (code %d addr %lx) in thread %d\n", sig, code, addr, t->tid);
 		dump_regs(r);
 		poweroff(128 + sig);
 	}
@@ -212,7 +212,7 @@ static void setup_frame(struct regs *r, int sig)
 	sp = ALIGN_DOWN(sp, 16) - 8;
 	/* fault the frame in now: a nested #PF on the #PF stack would clobber this frame */
 	for (u64 pa = ALIGN_DOWN(sp, PAGE_SIZE); pa < top; pa += PAGE_SIZE)
-		if (vm_fault(pa, 2) < 0) { kprintf("jkern: no stack for signal %d\n", sig); poweroff(128 + sig); }
+		if (vm_fault(pa, 2) < 0) { kprintf("jvmos: no stack for signal %d\n", sig); poweroff(128 + sig); }
 	memset((void *)fpstate + 512, 0, 64); /* xsave header must be sane */
 	fpu_save((u8 *)fpstate);
 	struct rt_sigframe *f = (void *)sp;
@@ -249,7 +249,7 @@ void deliver_pending_signals(struct regs *r)
 		if (a->handler == 1) continue; /* SIG_IGN */
 		if (a->handler == 0) {
 			if (sig == 17 || sig == 23 || sig == 28) continue; /* CHLD URG WINCH: ignore */
-			kprintf("jkern: thread %d killed by signal %d\n", t->tid, sig);
+			kprintf("jvmos: thread %d killed by signal %d\n", t->tid, sig);
 			poweroff(128 + sig);
 		}
 		setup_frame(r, sig);

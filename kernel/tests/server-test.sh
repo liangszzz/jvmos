@@ -24,9 +24,9 @@ boot() { # boot <args of Serve> [-D flags...]
   : > $LOG; rm -f $PIDF
   env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 SMP=2 MEM=2G PIDFILE=$PIDF NET=user \
     NETDEV="user,id=n0,net=192.168.77.0/24,host=192.168.77.2,dns=192.168.77.3,dhcpstart=192.168.77.50,hostfwd=tcp:127.0.0.1:$PORT-192.168.77.50:9900" \
-    tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel --illegal-native-access=deny \
-    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=dhcp \
-    -Djkern.main=Serve -Djkern.args=$arg "$@" -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel >> $LOG 2>&1 < /dev/null &
+    tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=dhcp \
+    -Djvmos.main=Serve -Djvmos.args=$arg "$@" -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel >> $LOG 2>&1 < /dev/null &
   QPID=$!
 }
 wait_for() { for i in $(seq 300); do grep -aq "$1" $LOG && return 0; kill -0 $QPID 2>/dev/null || return 1; sleep 0.1; done; return 1; }
@@ -36,7 +36,7 @@ get() { curl -s --max-time 20 -H "Authorization: Bearer $TOKEN" "$@"; }
 code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@"; }
 
 echo "== DHCP, NTP, the admin port (the application is granted no port)"
-boot run -Djkern.ntp=192.168.77.2:18123 -Djkern.admin.port=9900 -Djkern.admin.token.sha256=$HASH -Djkern.main.grant= -Djkern.dhcp.renewSec=3
+boot run -Djvmos.ntp=192.168.77.2:18123 -Djvmos.admin.port=9900 -Djvmos.admin.token.sha256=$HASH -Djvmos.main.grant= -Djvmos.dhcp.renewSec=3
 wait_for "SERVE ungranted\|SERVE bound" || { bad "did not start"; show; tail -5 $LOG; }
 grep -aq "dhcp: 192.168.77.50 mask 255.255.255.0 gateway 192.168.77.2 dns 192.168.77.3" $LOG && ok "address, mask, gateway and DNS from DHCP" || { bad "dhcp"; show; }
 wait_for "dhcp: lease renewed" && ok "the lease is renewed" || { bad "no renewal"; show; }
@@ -61,13 +61,13 @@ kill -0 $QPID 2>/dev/null && { bad "still running"; stop; } || ok "the machine s
 grep -aq "^HOOK RAN" $LOG && ok "shutdown hook ran" || bad "no shutdown hook"
 
 echo "== heap dump, when allowed"
-boot run -Djkern.admin.port=9900 -Djkern.admin.token.sha256=$HASH -Djkern.admin.heapdump=true
+boot run -Djvmos.admin.port=9900 -Djvmos.admin.token.sha256=$HASH -Djvmos.admin.heapdump=true
 wait_for "SERVE ungranted\|SERVE bound"
 get -o /tmp/sv.hprof $URL/heapdump; head -c 12 /tmp/sv.hprof | grep -q "JAVA PROFILE" && ok "/heapdump: $(($(stat -c %s /tmp/sv.hprof) >> 20)) MiB, ends with the end record: $(tail -c 9 /tmp/sv.hprof | od -An -tx1 | tr -d " \n")" || bad "heapdump"
 rm -f /tmp/sv.hprof; stop
 
-echo "== restart after a failure (jk.reboot=1)"
-EXTRA=jk.reboot=1 boot fail
+echo "== restart after a failure (jv.reboot=1)"
+EXTRA=jv.reboot=1 boot fail
 for i in $(seq 300); do [ $(grep -ac "SERVE started" $LOG) -ge 2 ] && break; sleep 0.1; done
 [ $(grep -ac "SERVE started" $LOG) -ge 2 ] && ok "the machine started again" || { bad "no restart"; tail -8 $LOG | cut -c1-200; }
 grep -aq "restarting the machine" $LOG && ok "said why" || bad "no message"

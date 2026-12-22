@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
@@ -31,10 +31,10 @@ final class NetStack {
     interface Link { boolean send(byte[] frame, int len); }
 
     static final int MSS = 1460, RCV_BUF = 256 * 1024, RCV_WSCALE = 4, SND_BUF_MAX = 1 << 20, MAX_HEADER = 8192;
-    static final int MAX_CONNS = Integer.getInteger("jkern.tcp.maxConns", 65536), MAX_SYN_RCVD = 256, MAX_OOO_SEGS = 64, INIT_CWND_SEGS = 10;
+    static final int MAX_CONNS = Integer.getInteger("jvmos.tcp.maxConns", 65536), MAX_SYN_RCVD = 256, MAX_OOO_SEGS = 64, INIT_CWND_SEGS = 10;
     static final long MIN_RTO = 200_000_000L, MAX_RTO = 60_000_000_000L, INIT_RTO = 1_000_000_000L;
     static final long TIME_WAIT_NS = 2_000_000_000L, IDLE_NS = 120_000_000_000L;
-    static final long LONG_IDLE_NS = Long.getLong("jkern.tcp.idleSec", 3600) * 1_000_000_000L;
+    static final long LONG_IDLE_NS = Long.getLong("jvmos.tcp.idleSec", 3600) * 1_000_000_000L;
 
     static final int SYN_SENT = 9;
     static final int SYN_RCVD = 1, ESTAB = 2, CLOSE_WAIT = 3, LAST_ACK = 4, FIN_WAIT_1 = 5, FIN_WAIT_2 = 6, CLOSING = 7, TIME_WAIT = 8;

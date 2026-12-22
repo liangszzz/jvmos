@@ -4,11 +4,11 @@
 # on top of it, with 512-byte and 4096-byte logical blocks.
 . "$(dirname "$(readlink -f "$0")")/abuse-lib.sh"
 export SMP=2
-IMGF=$KROOT/out/jk-nvme-test.img
+IMGF=$KROOT/out/jv-nvme-test.img
 for lba in 512 4096; do
   echo "== NVMe, $lba-byte logical blocks: self test (random writes/reads against an in-memory copy)"
   rm -f $IMGF; truncate -s 256M $IMGF
-  DATA=$IMGF DATABUS=nvme NVME_LBA=$lba boot -Djkern.nvme.selftest=true || bad "no boot"
+  DATA=$IMGF DATABUS=nvme NVME_LBA=$lba boot -Djvmos.nvme.selftest=true || bad "no boot"
   grep -E "nvme selftest" $LOG | sed 's/.*selftest/  selftest/' | cut -c1-200
   grep -q "nvme selftest.*: ok" $LOG && ok "self test passed with $lba-byte blocks" || bad "self test failed with $lba-byte blocks"
   grep -q "$lba-byte blocks.*MSI-X" $LOG && ok "controller identified, completions by MSI-X" || bad "controller line missing: $(grep 'store:' $LOG | cut -c1-200)"

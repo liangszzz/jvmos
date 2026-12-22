@@ -121,12 +121,12 @@ int e4_mount(void)
 	bc_all = kmalloc(sizeof(void *) * BC_MAX);
 	u8 sb[1024];
 	if (dev_read(1024, sb, 1024, 0)) return -EIO;
-	if (le16(sb + 0x38) != 0xEF53) { kprintf("jkern: ext4: bad magic\n"); return -EINVAL; }
+	if (le16(sb + 0x38) != 0xEF53) { kprintf("jvmos: ext4: bad magic\n"); return -EINVAL; }
 	u32 log = le32(sb + 0x18);
 	e4.bs = 1024u << log;
-	if (e4.bs > 4096) { kprintf("jkern: ext4: block size %u not supported\n", e4.bs); return -EINVAL; }
+	if (e4.bs > 4096) { kprintf("jvmos: ext4: block size %u not supported\n", e4.bs); return -EINVAL; }
 	u32 incompat = le32(sb + 0x60);
-	if (incompat & (0x8000 /* inline_data */ | 0x10 /* meta_bg */)) { kprintf("jkern: ext4: unsupported features %x\n", incompat); return -EINVAL; }
+	if (incompat & (0x8000 /* inline_data */ | 0x10 /* meta_bg */)) { kprintf("jvmos: ext4: unsupported features %x\n", incompat); return -EINVAL; }
 	e4.inodes = le32(sb + 0);
 	e4.bpg = le32(sb + 0x20); e4.ipg = le32(sb + 0x28);
 	e4.isize = le32(sb + 0x4c) >= 1 ? le16(sb + 0x58) : 128;
@@ -137,7 +137,7 @@ int e4_mount(void)
 	e4.up = true;
 	root = e4_vget(2);
 	if (!root) return -EIO;
-	kprintf("jkern: ext4 root: %u KiB blocks, %u inodes in %u groups\n", e4.bs / 1024, e4.inodes, e4.groups);
+	kprintf("jvmos: ext4 root: %u KiB blocks, %u inodes in %u groups\n", e4.bs / 1024, e4.inodes, e4.groups);
 	return 0;
 }
 struct vnode *e4_root(void) { return root; }
@@ -299,6 +299,6 @@ long e4_readdir(struct vnode *dir, u64 *cookie, int (*emit)(void *, u64, int, co
 
 void e4_stats(void)
 {
-	kprintf("jkern: ext4: %lu disk requests (%lu pages), cache %lu hits %lu misses %lu evictions, %d pages, %lu vnodes\n",
+	kprintf("jvmos: ext4: %lu disk requests (%lu pages), cache %lu hits %lu misses %lu evictions, %d pages, %lu vnodes\n",
 		blk_reads, blk_pages, bc_hits, bc_miss, bc_evict, bc_n, e4_nvnodes);
 }

@@ -3,14 +3,14 @@
 # The application gets a thread that never reaches a safepoint (the loop-safepoint JVM flag is switched off to simulate
 # code the JIT cannot poll in); HotSpot's safepoint timeout (a native thread, so it runs even when every Java thread,
 # the kernel packet loop included, is stopped) names the threads and aborts the VM; supervise.sh starts a new one.
-export JK_STALL_MS=2000   # the safepoint watchdog (before modules.sh is read)
+export JV_STALL_MS=2000   # the safepoint watchdog (before modules.sh is read)
 . "$(dirname "$(readlink -f "$0")")/abuse-lib.sh"
 export SMP=4
-DATA=$KROOT/out/jk-stall.img; rm -f $DATA; truncate -s 64M $DATA
+DATA=$KROOT/out/jv-stall.img; rm -f $DATA; truncate -s 64M $DATA
 export DATA
 echo "== healthy VM with a data disk, supervised, safepoint watchdog 2 s; the loop-safepoint flag is off, to simulate code the JIT cannot poll in"
 export SUPERVISE="$KROOT/tests/supervise.sh -n 3 -d 1 --"
-JK_JVMFLAGS="$JK_WATCHDOG" boot || bad "no boot"
+JV_JVMFLAGS="$JV_WATCHDOG" boot || bad "no boot"
 curl -s -X PUT -H "Content-Type: application/octet-stream" --data-binary "survives the restart" http://127.0.0.1:18093/kv/precious >/dev/null
 [ "$(body /kv/precious)" = "survives the restart" ] && ok "value stored" || bad "could not store"
 old=$(cat $PID)
@@ -29,7 +29,7 @@ t1=$(date +%s.%N)
 grep -q "Threads which did not reach the safepoint" $LOG && ok "the watchdog named the threads: $(grep -o '"http-nio[^"]*"' $LOG | sort -u | tr "\n" " ")" || echo "  (first VM log is replaced by the restart; offender names not checked)"
 for i in $(seq 300); do curl -sf --max-time 1 http://127.0.0.1:18093/hello >/dev/null && break; sleep 0.1; done
 t2=$(date +%s.%N)
-[ "$(body /hello)" = "hello jkern" ] && ok "the application serves again ($(echo "$t2 $t0" | awk '{printf "%.1f", $1-$2}') s after the wedge began)" || bad "no service after restart"
+[ "$(body /hello)" = "hello jvmos" ] && ok "the application serves again ($(echo "$t2 $t0" | awk '{printf "%.1f", $1-$2}') s after the wedge began)" || bad "no service after restart"
 [ "$(body /kv/precious)" = "survives the restart" ] && ok "the value stored before the wedge is still there" || bad "stored value lost"
 stop
 rm -f $DATA

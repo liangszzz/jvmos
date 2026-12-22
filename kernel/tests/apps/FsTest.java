@@ -69,7 +69,7 @@ public class FsTest {
         Files.write(d.resolve("ap"), "ab".getBytes()); Files.write(d.resolve("ap"), "cd".getBytes(), StandardOpenOption.APPEND);
         check(Files.readString(d.resolve("ap")).equals("abcd"), "append");
         Files.copy(d.resolve("ap"), d.resolve("ap2")); check(Files.readString(d.resolve("ap2")).equals("abcd"), "copy");
-        Path tmpf = Files.createTempFile("jk", ".t"); Files.writeString(tmpf, "t"); check(Files.exists(tmpf), "createTempFile");
+        Path tmpf = Files.createTempFile("jv", ".t"); Files.writeString(tmpf, "t"); check(Files.exists(tmpf), "createTempFile");
         Files.delete(tmpf); check(!Files.exists(tmpf), "delete");
         try { Files.delete(d.resolve("x2")); check(false, "delete non-empty dir refused"); } catch (DirectoryNotEmptyException e) { check(true, "delete non-empty dir refused"); }
         try (Stream<Path> l = Files.list(d)) { check(l.count() >= 6, "list directory"); }

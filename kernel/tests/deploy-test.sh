@@ -11,8 +11,8 @@ mkdir -p $W/c; javac --release 25 -d $W/c tests/appcompat/deploy/Deployed.java &
 boot() { # boot <APP image> [VAR=value...]
   local img=$1; shift; rm -f $PIDF
   env "$@" JAVADEV=1 DISK=$KROOT/out/root-bare.ext4 APP=$img SMP=2 MEM=1G PIDFILE=$PIDF NET=user NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:$P-:8080 \
-    tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel,ALL-UNNAMED --illegal-native-access=deny \
-    -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+    tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
+    -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &
   QPID=$!
 }
 ask() { for i in $(seq 400); do r=$(curl -sf --max-time 1 http://127.0.0.1:$P$1) && { echo "$r"; return; }; kill -0 $QPID 2>/dev/null || break; sleep 0.1; done; echo "no answer"; }
@@ -34,7 +34,7 @@ boot $W/v2.img; check "second version" "greeting=changed env=null file=null opt=
 echo "== a Spring Boot jar, configured by its application.properties"
 printf 'server.port=8080\nspring.application.name=deployed\n' > $W/application.properties
 tools/mkapp.sh -o $W/sb.img -c $W/application.properties tests/sbmin/target/sbmin.jar >/dev/null || bad mkapp
-boot $W/sb.img; r=$(ask /hello); [ "$r" = "hello jkern" ] && ok "Spring Boot: $r" || { bad "Spring Boot: $r"; show; }
+boot $W/sb.img; r=$(ask /hello); [ "$r" = "hello jvmos" ] && ok "Spring Boot: $r" || { bad "Spring Boot: $r"; show; }
 tr -d '\r' < $LOG | grep -aq "\[deployed\]" && ok "the deployed application.properties was read" || bad "application.properties not read"; stop
 echo "== the archive in a GPT partition"
 truncate -s 64M $W/gpt.img; printf 'label: gpt\nstart=2048, size=65536\nstart=67584, size=32768\n' | /usr/sbin/sfdisk -q $W/gpt.img || bad sfdisk
@@ -43,7 +43,7 @@ boot $W/gpt.img; check "second partition" "greeting=hello env=k-123 with space f
 echo "== on NVMe"
 boot $W/v1.img APPBUS=nvme; check "NVMe disk" "greeting=hello env=k-123 with space file=s3cret opt=two words"; stop
 echo "== beside a /data disk"
-truncate -s 128M $W/data.img; printf JKDATA01 | dd of=$W/data.img conv=notrunc status=none
+truncate -s 128M $W/data.img; printf JVDATA01 | dd of=$W/data.img conv=notrunc status=none
 boot $W/v1.img VOL=$W/data.img; check "application and /data disks" "greeting=hello env=k-123 with space file=s3cret opt=two words"
 tr -d '\r' < $LOG | grep -aq "/data is persistent" && ok "/data is on its disk" || bad "/data disk not found"; stop
 echo "== a damaged archive stops the machine"

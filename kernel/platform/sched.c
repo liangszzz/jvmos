@@ -5,7 +5,7 @@
 #define ISTACK_SIZE (16 * 1024)
 #define PFSTACK_SIZE (16 * 1024)
 #define STACK_PAGES ((KSTACK_SIZE + ISTACK_SIZE + PFSTACK_SIZE) / PAGE_SIZE)
-u64 timeslice_ns = 10000000UL; /* jk.slice= (us) */
+u64 timeslice_ns = 10000000UL; /* jv.slice= (us) */
 #define TIMESLICE_NS timeslice_ns
 
 struct thread *all_threads;
@@ -79,7 +79,7 @@ static struct thread *thread_alloc(const char *name)
 	return t;
 }
 
-u64 steal_ns = 50000; /* jk.steal= (us): a polling CPU takes a runnable thread only after it has waited this long */
+u64 steal_ns = 50000; /* jv.steal= (us): a polling CPU takes a runnable thread only after it has waited this long */
 
 static void rq_push(struct thread *t)
 {
@@ -224,14 +224,14 @@ static void reap_zombie(void)
 	}
 }
 
-/* One CPU group for the application: all its threads share quota ns of CPU per period ns (jk_group_cap).
-   Members are the threads that called jk_group_join and their clones, except the JVM's own service threads
+/* One CPU group for the application: all its threads share quota ns of CPU per period ns (jv_group_cap).
+   Members are the threads that called jv_group_join and their clones, except the JVM's own service threads
    (GC, JIT, VM thread ...): throttling those would stall every thread at the next safepoint. */
 struct capgrp app_grp;
 static bool jvm_internal(const char *c)
 {
 	static const char *const pre[] = { "VM ", "GC ", "G1 ", "C1 ", "C2 ", "Service", "Monitor", "Signal", "Reference", "Finalizer",
-		"Common-Clean", "Notification", "Attach", "Sweeper", "Compiler", "jkern-", "ZGC", "Shenandoah", NULL };
+		"Common-Clean", "Notification", "Attach", "Sweeper", "Compiler", "jvmos-", "ZGC", "Shenandoah", NULL };
 	for (int i = 0; pre[i]; i++) if (!strncmp(c, pre[i], strlen(pre[i]))) return true;
 	return false;
 }

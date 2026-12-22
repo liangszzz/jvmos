@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
@@ -11,7 +11,7 @@ import java.util.List;
  *
  * <p>Java has one heap per VM, so an application that fills it also starves the kernel's own allocations (packet
  * loop, TCP buffers). Two defences: (1) load shedding: when the heap in use after collections stays above
- * {@code heap} percent of the maximum heap ({@code -Djkern.main.quota=heap:N}, default 90), new connections are
+ * {@code heap} percent of the maximum heap ({@code -Djvmos.main.quota=heap:N}, default 90), new connections are
  * refused with RST until it falls ten points below. What a young collection leaves behind still holds the old
  * generation's garbage (G1 between marking and mixed collections can read 95% with half of it live), so the figure is
  * checked first: another thread asks for a full collection (at most every ten seconds; in between, the figure has to
@@ -32,7 +32,7 @@ final class Guard {
     private static long lastVerify;
     private static volatile boolean verifying, verified;
     /** Asks for the full collection: not on the packet loop, which a concurrent collector would hold up for the whole cycle. */
-    private static final Thread VERIFIER = Thread.ofPlatform().daemon().name("jkern-heapcheck").unstarted(() -> {
+    private static final Thread VERIFIER = Thread.ofPlatform().daemon().name("jvmos-heapcheck").unstarted(() -> {
         for (;;) {
             java.util.concurrent.locks.LockSupport.park();
             if (!verifying) continue;

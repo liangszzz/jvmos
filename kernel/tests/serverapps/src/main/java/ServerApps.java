@@ -9,7 +9,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Embedded server software. All must pass on an ordinary Linux; what fails on jkern is a gap. {@code -Donly=substring}. */
+/** Embedded server software. All must pass on an ordinary Linux; what fails on jvmos is a gap. {@code -Donly=substring}. */
 public class ServerApps {
     static int failures;
     interface Check { void run() throws Exception; }

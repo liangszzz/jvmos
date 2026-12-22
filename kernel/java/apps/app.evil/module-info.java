@@ -1,4 +1,4 @@
 module app.evil {
-    requires jkern.kernel;
-    provides jkern.api.App with app.evil.EvilApp;
+    requires jvmos.kernel;
+    provides jvmos.api.App with app.evil.EvilApp;
 }

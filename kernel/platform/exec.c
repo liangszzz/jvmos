@@ -96,7 +96,7 @@ void exec_start(int argc, char **argv, int envc, char **envp)
 	struct thread *t = thread_create_user(&fr, 0);
 	strcpy(t->comm, "main");
 	t->tid = 1; /* pid == tid of the main thread */
-	kprintf("jkern: exec %s (entry %lx, sp %lx) as tid %d\n", argv[0], eh.entry, sp, t->tid);
+	kprintf("jvmos: exec %s (entry %lx, sp %lx) as tid %d\n", argv[0], eh.entry, sp, t->tid);
 	u64 f = irq_save();
 	wake(t, 0);
 	irq_restore(f);

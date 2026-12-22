@@ -166,11 +166,11 @@ int kprintf(const char *fmt, ...)
 	return n;
 }
 
-bool reboot_on_failure; /* jk.reboot=1 */
+bool reboot_on_failure; /* jv.reboot=1 */
 void poweroff(int code)
 {
 	if (code && reboot_on_failure) {
-		kprintf("jkern: failed (%d), restarting the machine in 3 s\n", code);
+		kprintf("jvmos: failed (%d), restarting the machine in 3 s\n", code);
 		for (u64 end = now_ns() + 3000000000UL; now_ns() < end;) __builtin_ia32_pause();
 		outb(0xcf9, 0x06); /* PC reset control */
 		outb(0x64, 0xfe);  /* keyboard controller */
@@ -179,7 +179,7 @@ void poweroff(int code)
 	}
 	/* isa-debug-exit (iobase 0xf4): qemu exits with (code << 1) | 1 */
 	outb(0xf4, (u8)code);
-	kprintf("jkern: halted, the machine can be switched off\n"); /* no such device: a PC; the screen stays */
+	kprintf("jvmos: halted, the machine can be switched off\n"); /* no such device: a PC; the screen stays */
 	for (;;) { cli(); __asm__ volatile("hlt"); }
 }
 /* only the first CPU to crash reports; the others stop, so that the report stays readable (on the screen of a PC it is all
@@ -199,7 +199,7 @@ void panic(const char *fmt, ...)
 	va_list ap; va_start(ap, fmt);
 	vsnprintf(buf, sizeof buf, fmt, ap);
 	va_end(ap);
-	kprintf("\n*** jkern panic: %s\n", buf);
+	kprintf("\n*** jvmos panic: %s\n", buf);
 	dump_threads();
 	poweroff(0x7f);
 }

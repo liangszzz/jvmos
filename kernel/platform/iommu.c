@@ -1,7 +1,7 @@
-/* IOMMUs: jkern does not use them (drivers hand devices physical addresses), so one that the firmware left translating has
+/* IOMMUs: jvmos does not use them (drivers hand devices physical addresses), so one that the firmware left translating has
  * to be switched off, or every DMA is blocked. Found through ACPI: Intel DMAR, AMD IVRS.
- * jk.iommu.test=1 does the opposite first, for the test: it turns the IOMMU on with tables that block everything.
- * jk.iommu=keep then leaves it that way (the test's control). */
+ * jv.iommu.test=1 does the opposite first, for the test: it turns the IOMMU on with tables that block everything.
+ * jv.iommu=keep then leaves it that way (the test's control). */
 #include "kernel.h"
 
 #define MAX_IOMMU 8
@@ -79,7 +79,7 @@ void iommu_init(bool test, bool keep)
 	for (int i = 0; i < nr_units; i++) {
 		volatile u8 *r = (volatile u8 *)mmio_map(units[i].pa, 0x4000);
 		if (test) block_everything(r, units[i].amd);
-		kprintf("jkern: %s IOMMU at %lx: %s\n", units[i].amd ? "AMD" : "Intel", units[i].pa,
-			keep ? "left as it is (jk.iommu=keep)" : switch_off(r, units[i].amd));
+		kprintf("jvmos: %s IOMMU at %lx: %s\n", units[i].amd ? "AMD" : "Intel", units[i].pa,
+			keep ? "left as it is (jv.iommu=keep)" : switch_off(r, units[i].amd));
 	}
 }

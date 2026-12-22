@@ -1,4 +1,4 @@
 module app.items {
-    requires jkern.kernel;
-    provides jkern.api.App with app.items.ItemsApp;
+    requires jvmos.kernel;
+    provides jvmos.api.App with app.items.ItemsApp;
 }

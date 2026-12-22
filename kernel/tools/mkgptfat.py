@@ -53,7 +53,7 @@ def main():
         return c
 
     def directory(d, me, parent):
-        ents = entry(b"JKERN      ", 0x08, 0, 0) if me == 2 else entry(b".".ljust(11), 0x10, me, 0) + entry(b"..".ljust(11), 0x10, 0 if parent == 2 else parent, 0)
+        ents = entry(b"JVMOS      ", 0x08, 0, 0) if me == 2 else entry(b".".ljust(11), 0x10, me, 0) + entry(b"..".ljust(11), 0x10, 0 if parent == 2 else parent, 0)
         for name, v in d.items():
             if isinstance(v, dict):
                 c = alloc(1)
@@ -72,7 +72,7 @@ def main():
     bpb[:11] = b"\xeb\x58\x90MSWIN4.1"
     struct.pack_into("<HBHBHHBHHHII", bpb, 11, SEC, SPC, RESERVED, NFATS, 0, 0, 0xf8, 0, 63, 255, part_lba, part_sectors)
     struct.pack_into("<IHHIHH", bpb, 36, fat_sectors, 0, 0, root, 1, 6)
-    struct.pack_into("<BBBI11s8s", bpb, 64, 0x80, 0, 0x29, 0x4a4b524e, b"JKERN      ", b"FAT32   ")
+    struct.pack_into("<BBBI11s8s", bpb, 64, 0x80, 0, 0x29, 0x4a564d53, b"JVMOS      ", b"FAT32   ")
     bpb[510:] = b"\x55\xaa"
     info = bytearray(SEC)
     struct.pack_into("<I", info, 0, 0x41615252)
@@ -87,7 +87,7 @@ def main():
 
     esp = uuid.UUID("C12A7328-F81F-11D2-BA4B-00A0C93EC93B").bytes_le
     ents = struct.pack("<16s16sQQQ72s", esp, uuid.uuid4().bytes_le, part_lba, part_lba + part_sectors - 1, 0,
-                       "jkern".encode("utf-16-le")).ljust(128 * 128, b"\0")
+                       "jvmos".encode("utf-16-le")).ljust(128 * 128, b"\0")
     disk_guid = uuid.uuid4().bytes_le
     def header(me, other, ents_lba):
         h = bytearray(struct.pack("<8sIIIIQQQQ16sQIII", b"EFI PART", 0x10000, 92, 0, 0, me, other, 34, disk_sectors - 34,

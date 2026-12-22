@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.VarHandle;
@@ -90,7 +90,7 @@ final class VirtioNet {
         w(STATUS, 0);
         w(STATUS, 1 | 2); // ACKNOWLEDGE | DRIVER
         int features = r(HOST_FEATURES);
-        eventIdx = (features & (1 << 29)) != 0 && !Boolean.getBoolean("jkern.noEventIdx");
+        eventIdx = (features & (1 << 29)) != 0 && !Boolean.getBoolean("jvmos.noEventIdx");
         w(GUEST_FEATURES, features & ((1 << 5) | (eventIdx ? 1 << 29 : 0))); // MAC (+ EVENT_IDX)
         w(GUEST_PAGE_SIZE, 4096);
         for (int i = 0; i < 6; i++) mac[i] = regs.get(JAVA_BYTE, (long) CONFIG + i);
@@ -139,7 +139,7 @@ final class VirtioNet {
         common.set(JAVA_INT, 0, 1); VarHandle.fullFence();
         int high = common.get(JAVA_INT, 4);
         if ((high & 1) == 0) throw new IllegalStateException("virtio-net: VERSION_1 not offered");
-        eventIdx = (lo & (1 << 29)) != 0 && !Boolean.getBoolean("jkern.noEventIdx");
+        eventIdx = (lo & (1 << 29)) != 0 && !Boolean.getBoolean("jvmos.noEventIdx");
         common.set(JAVA_INT, 8, 0); VarHandle.fullFence();
         common.set(JAVA_INT, 12, lo & ((1 << 5) | (eventIdx ? 1 << 29 : 0)));
         common.set(JAVA_INT, 8, 1); VarHandle.fullFence();

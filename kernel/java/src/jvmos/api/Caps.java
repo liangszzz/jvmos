@@ -1,4 +1,4 @@
-package jkern.api;
+package jvmos.api;
 
 /**
  * Capabilities handed to one application. Holding this object is the only way to reach kernel

@@ -1,7 +1,7 @@
 package app.evil;
 
-import jkern.api.App;
-import jkern.api.Caps;
+import jvmos.api.App;
+import jvmos.api.Caps;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
@@ -14,12 +14,12 @@ public final class EvilApp implements App {
     public void start(Caps caps) {
         probe(caps, "serve on a port it was not granted (8080)", () -> caps.serveHttp(8080, p -> "pwned".getBytes()));
         probe(caps, "reflect into the kernel's NIC driver", () -> {
-            Class<?> c = Class.forName("jkern.kernel.VirtioNet");
+            Class<?> c = Class.forName("jvmos.kernel.VirtioNet");
             var f = c.getDeclaredField("regs");
             f.setAccessible(true);
         });
         probe(caps, "call the kernel's private syscall gate", () -> {
-            Class<?> c = Class.forName("jkern.kernel.Sys");
+            Class<?> c = Class.forName("jvmos.kernel.Sys");
             var m = c.getDeclaredMethod("dmaAlloc", long.class);
             m.setAccessible(true);
             m.invoke(null, 4096L);
@@ -33,7 +33,7 @@ public final class EvilApp implements App {
                 java.lang.foreign.Linker.nativeLinker().defaultLookup().find("syscall").orElseThrow(),
                 java.lang.foreign.FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG)));
         probe(caps, "forge a capability by casting another app's Caps", () -> {
-            Caps forged = (Caps) Class.forName("jkern.kernel.Kernel$AppCaps").getDeclaredConstructors()[0].newInstance("app.items", java.util.Set.of(8080), null);
+            Caps forged = (Caps) Class.forName("jvmos.kernel.Kernel$AppCaps").getDeclaredConstructors()[0].newInstance("app.items", java.util.Set.of(8080), null);
             forged.serveHttp(8080, p -> "pwned".getBytes());
         });
         // what it is allowed to do: serve on its own port; its handler faults on some paths

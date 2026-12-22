@@ -1,6 +1,6 @@
 public class Hello {
     public static void main(String[] args) throws Exception {
-        System.out.println("Hello from a JVM running in ring 0 (jkern)");
+        System.out.println("Hello from a JVM running in ring 0 (jvmos)");
         System.out.println("os.name=" + System.getProperty("os.name") + " os.version=" + System.getProperty("os.version")
                 + " cpus=" + Runtime.getRuntime().availableProcessors() + " maxMemory=" + (Runtime.getRuntime().maxMemory() >> 20) + "M");
         long t0 = System.nanoTime();

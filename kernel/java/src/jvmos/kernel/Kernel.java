@@ -1,7 +1,7 @@
-package jkern.kernel;
+package jvmos.kernel;
 
-import jkern.api.App;
-import jkern.api.Caps;
+import jvmos.api.App;
+import jvmos.api.Caps;
 
 import java.lang.module.Configuration;
 import java.lang.module.ModuleFinder;
@@ -12,18 +12,18 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Form C kernel path, in Java, in ring 0: owns the NIC (virtio-net driver + TCP/IP in this module)
+ * The kernel path in Java, in ring 0: owns the NIC (virtio-net driver + TCP/IP in this module)
  * and runs every application in its own module layer. Applications see only the exported
- * {@code jkern.api} package and the {@link Caps} object they are handed.
+ * {@code jvmos.api} package and the {@link Caps} object they are handed.
  *
  * System properties:
- *   jkern.ip      guest address (default 10.98.0.2)
- *   jkern.apps    directory with one sub-directory (exploded module or jars) per application
- *   jkern.grant   policy, e.g. "app.items=8080;app.evil=" (app -> TCP ports it may serve)
- *   jkern.spinUs  busy-poll time before sleeping on the interrupt (default 30)
- *   jkern.main    main class of an ordinary Java application to run on the class path, on top of the NIO
- *                 provider (-Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider), e.g. Spring Boot's
- *                 org.springframework.boot.loader.launch.JarLauncher; jkern.args = its arguments (space separated)
+ *   jvmos.ip      guest address (default 10.98.0.2)
+ *   jvmos.apps    directory with one sub-directory (exploded module or jars) per application
+ *   jvmos.grant   policy, e.g. "app.items=8080;app.evil=" (app -> TCP ports it may serve)
+ *   jvmos.spinUs  busy-poll time before sleeping on the interrupt (default 30)
+ *   jvmos.main    main class of an ordinary Java application to run on the class path, on top of the NIO
+ *                 provider (-Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider), e.g. Spring Boot's
+ *                 org.springframework.boot.loader.launch.JarLauncher; jvmos.args = its arguments (space separated)
  */
 public final class Kernel {
     /** Something that answers HTTP GETs on one port. */
@@ -35,7 +35,7 @@ public final class Kernel {
         default void release() { }
     }
 
-    static void log(String s) { System.out.println("[jkern-c] " + s); }
+    static void log(String s) { System.out.println("[jvmos] " + s); }
 
     // ---- shared with the NIO provider: other threads hand work to the packet loop through this queue
     static volatile NetStack net;
@@ -60,31 +60,31 @@ public final class Kernel {
     static final List<Quotas.App> apps = new ArrayList<>();
     static volatile int netDev;
 
-    /** An application disk (deploy.inc): a tar archive that begins with jkern.conf. */
+    /** An application disk (deploy.inc): a tar archive that begins with jvmos.conf. */
     private static boolean isApplicationDisk(BlockDev blk) throws java.io.IOException {
         byte[] h = new byte[512];
         blk.read(0, h, 0, h.length);
-        return new String(h, 0, 11, java.nio.charset.StandardCharsets.ISO_8859_1).equals("jkern.conf\0")
+        return new String(h, 0, 11, java.nio.charset.StandardCharsets.ISO_8859_1).equals("jvmos.conf\0")
                 && new String(h, 257, 5, java.nio.charset.StandardCharsets.ISO_8859_1).equals("ustar");
     }
 
     /** The data disk (a second virtio-blk device reserved for Java) becomes the persistent store. */
     static void openStore() {
         try {
-            if ("off".equals(System.getProperty("jkern.main.store"))) StoreHolder.allowed = false;
-            // the data disk: a virtio-blk device reserved for Java, or an NVMe controller on PCI (-Djkern.store.dev=virtio|nvme|auto)
-            String want = System.getProperty("jkern.store.dev", "auto");
+            if ("off".equals(System.getProperty("jvmos.main.store"))) StoreHolder.allowed = false;
+            // the data disk: a virtio-blk device reserved for Java, or an NVMe controller on PCI (-Djvmos.store.dev=virtio|nvme|auto)
+            String want = System.getProperty("jvmos.store.dev", "auto");
             BlockDev blk = null;
             long[] d = want.equals("nvme") ? null : Sys.deviceByType(2, 0);
             if (d != null) blk = new VirtioBlk(d[0], (int) d[2]);
             else if (!want.equals("virtio")) blk = Nvme.open(0);
             if (blk != null && isApplicationDisk(blk)) blk = null; // never the store, not even to format
             if (blk == null) { log("store: no data disk"); return; }
-            if (blk instanceof Nvme nv && Boolean.getBoolean("jkern.nvme.selftest")) // destructive: only ever on an empty disk
+            if (blk instanceof Nvme nv && Boolean.getBoolean("jvmos.nvme.selftest")) // destructive: only ever on an empty disk
                 log("nvme selftest (destroys the disk's contents): " + (LogStore.blank(blk) ? nv.selfTest() : "refused, the disk is not empty"));
             long t = System.nanoTime();
             LogStore s = new LogStore(blk);
-            for (String kv : System.getProperty("jkern.main.quota", "").split(","))
+            for (String kv : System.getProperty("jvmos.main.quota", "").split(","))
                 if (kv.trim().startsWith("store:")) s.setQuota(Quotas.Spec.size(kv.trim().substring(6)));
             StoreHolder.store = s;
             log(String.format("store: %d MiB disk (%s), generation %d, %d keys (%d records replayed), %d live bytes, mounted in %.1f ms",
@@ -104,20 +104,20 @@ public final class Kernel {
         long t0 = System.nanoTime();
         long[] dev = Sys.deviceByType(1, 0); // virtio-mmio (the direct-boot machine), else virtio on PCI
         VirtioNet nic = dev != null ? new VirtioNet(dev[0], (int) dev[2]) : VirtioNet.pci();
-        if (nic == null) throw new IllegalStateException("no network device (virtio-mmio reserved with jk.javadev=net, or virtio-net on PCI)");
+        if (nic == null) throw new IllegalStateException("no network device (virtio-mmio reserved with jv.javadev=net, or virtio-net on PCI)");
         netDev = nic.devIndex;
-        Dhcp.Lease lease = "dhcp".equals(System.getProperty("jkern.ip")) ? Dhcp.acquire(nic) : null;
-        int ip = lease != null ? lease.ip() : NetStack.parseIp(System.getProperty("jkern.ip", "10.98.0.2"));
+        Dhcp.Lease lease = "dhcp".equals(System.getProperty("jvmos.ip")) ? Dhcp.acquire(nic) : null;
+        int ip = lease != null ? lease.ip() : NetStack.parseIp(System.getProperty("jvmos.ip", "10.98.0.2"));
         NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
         Kernel.net = net; Kernel.localIp = ip;
-        net.gw = NetStack.parseIp(System.getProperty("jkern.gw", "0.0.0.0")); // next hop for off-link destinations (QEMU user networking: 10.0.2.2)
-        net.mask = NetStack.parseIp(System.getProperty("jkern.mask", "255.255.255.0"));
+        net.gw = NetStack.parseIp(System.getProperty("jvmos.gw", "0.0.0.0")); // next hop for off-link destinations (QEMU user networking: 10.0.2.2)
+        net.mask = NetStack.parseIp(System.getProperty("jvmos.mask", "255.255.255.0"));
         if (lease != null) { // what was set by hand wins
-            if (System.getProperty("jkern.gw") == null) net.gw = lease.gw();
-            if (System.getProperty("jkern.mask") == null) net.mask = lease.mask();
-            if (System.getProperty("jkern.dns") == null && !lease.dns().isEmpty())
-                System.setProperty("jkern.dns", String.join(",", lease.dns().stream().map(Dhcp::text).toList()));
-            log("dhcp: " + Dhcp.text(ip) + " mask " + Dhcp.text(net.mask) + " gateway " + Dhcp.text(net.gw) + " dns " + System.getProperty("jkern.dns", "-")
+            if (System.getProperty("jvmos.gw") == null) net.gw = lease.gw();
+            if (System.getProperty("jvmos.mask") == null) net.mask = lease.mask();
+            if (System.getProperty("jvmos.dns") == null && !lease.dns().isEmpty())
+                System.setProperty("jvmos.dns", String.join(",", lease.dns().stream().map(Dhcp::text).toList()));
+            log("dhcp: " + Dhcp.text(ip) + " mask " + Dhcp.text(net.mask) + " gateway " + Dhcp.text(net.gw) + " dns " + System.getProperty("jvmos.dns", "-")
                     + ", lease " + lease.leaseSec() + " s");
         }
         Sys.netif(ip, net.mask, nic.mac); // what the platform reports to NetworkInterface
@@ -139,7 +139,7 @@ public final class Kernel {
     static synchronized void startLoop() {
         if (loopStarted) return;
         loopStarted = true;
-        Thread.ofPlatform().name("jkern-net").start(() -> runLoop(network.nic(), network.net()));
+        Thread.ofPlatform().name("jvmos-net").start(() -> runLoop(network.nic(), network.net()));
     }
 
     private static void runLoop(VirtioNet nic, NetStack net) {
@@ -159,18 +159,18 @@ public final class Kernel {
         NetStack net = up.net();
         Dhcp.Lease lease = up.lease();
         openStore();
-        for (String kv : System.getProperty("jkern.main.quota", "").split(","))
+        for (String kv : System.getProperty("jvmos.main.quota", "").split(","))
             if (kv.trim().startsWith("cpu:")) { // percent of one CPU for the whole application, over a 10 ms period
                 long pct = Long.parseLong(kv.trim().substring(4)), period = 10_000;
                 Sys.groupCap(Math.max(1, pct * period / 100), period);
                 log("cpu quota: the application may use " + pct + "% of one CPU");
             }
-        Map<String, Set<Integer>> policy = parsePolicy(System.getProperty("jkern.grant", ""));
-        for (String e : System.getProperty("jkern.quota", "").split(";")) {
+        Map<String, Set<Integer>> policy = parsePolicy(System.getProperty("jvmos.grant", ""));
+        for (String e : System.getProperty("jvmos.quota", "").split(";")) {
             int eq = e.indexOf('=');
             if (eq > 0) quotas.put(e.substring(0, eq).trim(), Quotas.Spec.parse(e.substring(eq + 1)));
         }
-        Path appsDir = Path.of(System.getProperty("jkern.apps", "/formc/apps"));
+        Path appsDir = Path.of(System.getProperty("jvmos.apps", "/jvmos/apps"));
         List<String> names = new ArrayList<>();
         if (Files.isDirectory(appsDir)) try (var s = Files.list(appsDir)) { s.sorted().forEach(p -> names.add(p.getFileName().toString())); }
         for (String name : names) {
@@ -180,15 +180,15 @@ public final class Kernel {
                 log("app " + name + " failed to start (contained): " + e);
             }
         }
-        log(String.format("JKERN_C_READY %.1f ms after kernel main (JVM uptime %d ms), %d services", (System.nanoTime() - t0) / 1e6,
+        log(String.format("JVMOS_C_READY %.1f ms after kernel main (JVM uptime %d ms), %d services", (System.nanoTime() - t0) / 1e6,
                 java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime(), net.services.size()));
-        long exitAfter = Long.getLong("jkern.exitAfterMs", 0); // AOT training runs end themselves
+        long exitAfter = Long.getLong("jvmos.exitAfterMs", 0); // AOT training runs end themselves
         if (exitAfter > 0) Thread.ofPlatform().daemon().start(() -> {
             try { Thread.sleep(exitAfter); } catch (InterruptedException e) { }
             log("exiting after " + exitAfter + " ms (training run)");
             System.exit(0);
         });
-        String mainClass = System.getProperty("jkern.main");
+        String mainClass = System.getProperty("jvmos.main");
         if (lease != null) Dhcp.keep(net, nic.mac, lease);
         boolean nio = NioProvider.class.getName().equals(System.getProperty("java.nio.channels.spi.SelectorProvider"));
         List<Sntp.Server> ntp = Sntp.servers(lease != null ? lease.ntp() : List.of());
@@ -196,15 +196,15 @@ public final class Kernel {
         Runnable services = () -> {
             Sntp.start(net, ntp);
             if (nio) Admin.start();
-            else if (Integer.getInteger("jkern.admin.port", 0) > 0) log("admin: needs -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider");
+            else if (Integer.getInteger("jvmos.admin.port", 0) > 0) log("admin: needs -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider");
         };
-        if (mainClass == null) Thread.ofPlatform().name("jkern-services").start(services);
+        if (mainClass == null) Thread.ofPlatform().name("jvmos-services").start(services);
         else {
-            String a = System.getProperty("jkern.args", "").trim();
+            String a = System.getProperty("jvmos.args", "").trim();
             String[] margs = a.isEmpty() ? new String[0] : a.split(" +");
-            Thread.ofPlatform().name("jkern-main").start(() -> {
+            Thread.ofPlatform().name("jvmos-main").start(() -> {
                 services.run();
-                Sys.groupJoin(); // the application and every thread it creates share one CPU budget (jkern.main.quota=cpu:N)
+                Sys.groupJoin(); // the application and every thread it creates share one CPU budget (jvmos.main.quota=cpu:N)
                 try {
                     Class<?> k = Class.forName(mainClass, true, ClassLoader.getSystemClassLoader());
                     log("starting " + mainClass + " on the class path");
@@ -215,7 +215,7 @@ public final class Kernel {
                 }
             });
         }
-        if (Boolean.getBoolean("jkern.looplat")) Thread.ofPlatform().daemon().name("jkern-looplat").start(() -> { // how long the packet loop takes to run a command
+        if (Boolean.getBoolean("jvmos.looplat")) Thread.ofPlatform().daemon().name("jvmos-looplat").start(() -> { // how long the packet loop takes to run a command
             double max = 0; long lastLog = System.nanoTime();
             for (;;) {
                 try { Thread.sleep(20); } catch (InterruptedException e) { return; }
@@ -227,13 +227,13 @@ public final class Kernel {
                 if (System.nanoTime() - lastLog > 1_000_000_000L) { log(String.format("looplat: max %.1f ms in the last second", max)); max = 0; lastLog = System.nanoTime(); }
             }
         });
-        if (Boolean.getBoolean("jkern.cpudebug")) Thread.ofPlatform().daemon().name("jkern-cpudebug").start(() -> { // CPU the application group used, once a second
+        if (Boolean.getBoolean("jvmos.cpudebug")) Thread.ofPlatform().daemon().name("jvmos-cpudebug").start(() -> { // CPU the application group used, once a second
             long[] last = Sys.groupStat(); long lt = System.nanoTime();
             for (;;) {
                 try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
                 long[] g = Sys.groupStat(); long t = System.nanoTime();
                 log(String.format("cpudebug: group used %.0f%% of one CPU over %.0f ms, %d throttle events", (g[0] - last[0]) * 100.0 / (t - lt), (t - lt) / 1e6, g[1] - last[1]));
-                if ("dump".equals(System.getProperty("jkern.cpudebug.mode"))) // what the application's threads are doing
+                if ("dump".equals(System.getProperty("jvmos.cpudebug.mode"))) // what the application's threads are doing
                     for (var e : Thread.getAllStackTraces().entrySet()) {
                         String n = e.getKey().getName();
                         if (!n.startsWith("http-nio") && !n.startsWith("Catalina")) continue;
@@ -245,7 +245,7 @@ public final class Kernel {
                 last = g; lt = t;
             }
         });
-        if (Boolean.getBoolean("jkern.kicktest")) Thread.ofPlatform().daemon().name("kicktest").start(() -> { // wake-up latency of the packet loop
+        if (Boolean.getBoolean("jvmos.kicktest")) Thread.ofPlatform().daemon().name("kicktest").start(() -> { // wake-up latency of the packet loop
             try { Thread.sleep(500); } catch (InterruptedException e) { }
             for (int i = 0; i < 12; i++) {
                 java.util.concurrent.atomic.AtomicLong done = new java.util.concurrent.atomic.AtomicLong();
@@ -256,7 +256,7 @@ public final class Kernel {
                 try { Thread.sleep(50); } catch (InterruptedException e) { }
             }
         });
-        for (String kv : System.getProperty("jkern.main.quota", "").split(","))
+        for (String kv : System.getProperty("jvmos.main.quota", "").split(","))
             if (kv.trim().startsWith("heap:")) Guard.limitPct = Integer.parseInt(kv.trim().substring(5));
         if (!loopStarted) runLoop(nic, net);
     }
@@ -298,7 +298,7 @@ public final class Kernel {
     }
 
     static void packetLoop(VirtioNet nic, NetStack net) {
-        long spinNs = Long.getLong("jkern.spinUs", 30) * 1000;
+        long spinNs = Long.getLong("jvmos.spinUs", 30) * 1000;
         long lastTimers = System.nanoTime(), lastStats = lastTimers, sleeps = 0;
         for (;;) {
             long seen = Sys.irqWait(netDev, 0, 0); // current interrupt count
@@ -318,7 +318,7 @@ public final class Kernel {
             net.loopback();
             nic.flushTx(); // frames queued by commands and pump go out now, not on the next round
             if (now - lastTimers > 10_000_000L) { try { net.timers(now); } catch (OutOfMemoryError e) { Guard.oom(e); } nic.flushTx(); lastTimers = now; }
-            if (now - lastStats > 5_000_000_000L && Boolean.getBoolean("jkern.stats")) {
+            if (now - lastStats > 5_000_000_000L && Boolean.getBoolean("jvmos.stats")) {
                 long[] s = Sys.stats();
                 log(String.format("rx %d tx %d notify %d segs %d/%d req %d conns %d rexmit %d rst %d | sleeps %d irqs %d syscalls %d switches %d",
                         nic.rxFrames, nic.txFrames, nic.notifies, net.segsIn, net.segsOut, net.requests, net.connections(),

@@ -1,7 +1,7 @@
 # build outputs
 *.class
 *.elf
-/platform/jkern.full
+/platform/jvmos.full
 *.log
 *.o
 /out/

@@ -1,6 +1,6 @@
 /* PCI(e) for the platform layer, just enough to find the NVMe controller the root file system is on: ECAM access, bus
  * enumeration through bridges, BAR assignment and MSI-X.
- * Without firmware (direct boot) BARs of every function on bus 0 are assigned here, so that the Java PCI code (form C) finds
+ * Without firmware (direct boot) BARs of every function on bus 0 are assigned here, so that the Java PCI code finds
  * them assigned and the two allocators cannot collide. With firmware it has configured bridges and BARs: nothing is touched
  * until a driver asks for a function. */
 #include "kernel.h"

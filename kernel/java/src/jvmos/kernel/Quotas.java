@@ -1,13 +1,13 @@
-package jkern.kernel;
+package jvmos.kernel;
 
-import jkern.api.Caps;
+import jvmos.api.Caps;
 
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * Per-application resource quotas. Configured with {@code -Djkern.quota="app=key:value,...;app2=..."}:
+ * Per-application resource quotas. Configured with {@code -Djvmos.quota="app=key:value,...;app2=..."}:
  * <pre>
  *   conns:N        concurrent TCP connections (extra SYNs are refused with RST)
  *   rate:N         requests per second (token bucket, burst = 1 s); over the limit: 503

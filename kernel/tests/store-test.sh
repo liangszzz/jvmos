@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Persistent store (jkern.api.Store) on a second virtio-blk disk handled by the Java kernel:
+# Persistent store (jvmos.api.Store) on a second virtio-blk disk handled by the Java kernel:
 # persistence across reboots, kill -9 of the VM, the store=off policy and the store quota.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 sb_image || exit 1
-DATA=$KROOT/out/jk-data.img; PID=/tmp/st.pid; LOG=/tmp/st.log
+DATA=$KROOT/out/jv-data.img; PID=/tmp/st.pid; LOG=/tmp/st.log
 fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails+1)); }
 boot() { # boot <extra -D args>; waits for the HTTP port
   rm -f $PID
-  (env JAVADEV=1 DISK=$KROOT/out/root-sb.ext4 DATA=$DATA SMP=2 MEM=1G PIDFILE=$PID NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:18091-:8080 NET=user taskset -c 2-5 tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel --illegal-native-access=deny -cp /app/sbmin.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 -Djkern.main=org.springframework.boot.loader.launch.JarLauncher "$@" -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &)
+  (env JAVADEV=1 DISK=$KROOT/out/root-sb.ext4 DATA=$DATA SMP=2 MEM=1G PIDFILE=$PID NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:18091-:8080 NET=user taskset -c 2-5 tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny -cp /app/sbmin.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 -Djvmos.main=org.springframework.boot.loader.launch.JarLauncher "$@" -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &)
   for i in $(seq 300); do curl -sf --max-time 1 http://127.0.0.1:18091/hello >/dev/null && return 0; sleep 0.1; done; return 1
 }
 stop() { kill $(cat $PID) 2>/dev/null; sleep 1; }
@@ -97,8 +97,8 @@ PY
   stop
 done
 
-echo "== policy: jkern.main.store=off"
-boot -Djkern.main.store=off || bad "no boot"
+echo "== policy: jvmos.main.store=off"
+boot -Djvmos.main.store=off || bad "no boot"
 code=$(curl -s -o /dev/null -w "%{http_code}" -X PUT --data x http://127.0.0.1:18091/kv/zzz)
 [ "$code" = 500 ] && ok "the application is refused the store (HTTP $code)" || bad "store=off did not refuse (HTTP $code)"
 grep -q "SecurityException" $LOG && ok "SecurityException in the application log" || bad "no SecurityException logged"
@@ -106,7 +106,7 @@ stop
 
 echo "== quota: store:50k"
 rm -f $DATA; truncate -s 64M $DATA
-boot -Djkern.main.quota=store:50k || bad "no boot"
+boot -Djvmos.main.quota=store:50k || bad "no boot"
 c1=$(curl -s -o /dev/null -w "%{http_code}" -X PUT -H "Content-Type: application/octet-stream" --data-binary @<(head -c 20000 /dev/urandom) http://127.0.0.1:18091/kv/q1)
 c2=$(curl -s -o /dev/null -w "%{http_code}" -X PUT -H "Content-Type: application/octet-stream" --data-binary @<(head -c 20000 /dev/urandom) http://127.0.0.1:18091/kv/q2)
 c3=$(curl -s -o /dev/null -w "%{http_code}" -X PUT -H "Content-Type: application/octet-stream" --data-binary @<(head -c 20000 /dev/urandom) http://127.0.0.1:18091/kv/q3)

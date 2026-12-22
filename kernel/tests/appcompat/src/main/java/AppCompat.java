@@ -21,7 +21,7 @@ import javax.net.ssl.*;
 
 /**
  * One check per thing that popular Java libraries need from the platform. Run on an ordinary Linux it must pass completely
- * (the baseline); what fails on jkern is a gap. {@code -Donly=substring} runs a subset.
+ * (the baseline); what fails on jvmos is a gap. {@code -Donly=substring} runs a subset.
  */
 public class AppCompat {
     static int failures;

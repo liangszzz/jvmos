@@ -1,21 +1,21 @@
-/* Form C support: devices handed to Java code running in ring 0.
+/* Devices handed to Java code running in ring 0.
  * The JVM accesses MMIO and DMA memory directly (identity-mapped, FFM);
  * the platform layer only provides contiguous DMA memory and interrupt waits.
- *   1000 jk_dma_alloc(bytes)              -> physical (= virtual) address, zeroed
- *   1001 jk_dev(index, u64 out[2])        -> out = { mmio base, gsi }
- *   1002 jk_irq_wait(index, seen, ns)     -> interrupt count (blocks while == seen)
- *   1003 jk_stats(u64 out[8])             -> platform counters
- *   1004 jk_cpu_cap(tid, quota_us, period_us) -> CPU bandwidth cap for a thread
- *   1006 jk_kick(index)                   -> wake the sleeper of jk_irq_wait
- *   1012 jk_ecam(what)                    -> physical address of PCI configuration space; what = 1: number of buses
- *   1013 jk_mmio_map(pa, size)            -> where those device registers can be accessed
- *   1011 jk_root_disk()                   -> bus<<8|dev<<3|fn of the NVMe controller the kernel uses, or -1
- *   1010 jk_msi_alloc(u64 out[3])         -> out = { index, MSI address, MSI data }: an interrupt vector for a PCI device
- *   1005 jk_thread_stat(tid, u64 out[4])  -> cpu ns, throttle count, used in period, state
+ *   1000 jv_dma_alloc(bytes)              -> physical (= virtual) address, zeroed
+ *   1001 jv_dev(index, u64 out[2])        -> out = { mmio base, gsi }
+ *   1002 jv_irq_wait(index, seen, ns)     -> interrupt count (blocks while == seen)
+ *   1003 jv_stats(u64 out[8])             -> platform counters
+ *   1004 jv_cpu_cap(tid, quota_us, period_us) -> CPU bandwidth cap for a thread
+ *   1006 jv_kick(index)                   -> wake the sleeper of jv_irq_wait
+ *   1012 jv_ecam(what)                    -> physical address of PCI configuration space; what = 1: number of buses
+ *   1013 jv_mmio_map(pa, size)            -> where those device registers can be accessed
+ *   1011 jv_root_disk()                   -> bus<<8|dev<<3|fn of the NVMe controller the kernel uses, or -1
+ *   1010 jv_msi_alloc(u64 out[3])         -> out = { index, MSI address, MSI data }: an interrupt vector for a PCI device
+ *   1005 jv_thread_stat(tid, u64 out[4])  -> cpu ns, throttle count, used in period, state
  */
 #include "kernel.h"
 
-u64 java_dev_base; /* jk.javadev=: the virtio device that Java drives */
+u64 java_dev_base; /* jv.javadev=: the virtio device that Java drives */
 
 struct jdev { u64 base; int gsi; int vec; volatile u64 count; volatile bool masked; struct waitq q; };
 static struct jdev jdevs[8];
@@ -35,11 +35,11 @@ void jdev_add(u64 base, int gsi)
 	nr_jdevs++;
 	irq_register(IRQ_VEC_BASE + gsi, jdev_irq);
 	ioapic_route(gsi, IRQ_VEC_BASE + gsi, false); /* edge: no IOAPIC access per interrupt */
-	kprintf("jkern: virtio-mmio %lx (gsi %d) reserved for Java (form C)\n", base, gsi);
+	kprintf("jvmos: virtio-mmio %lx (gsi %d) reserved for Java\n", base, gsi);
 }
 
 /* An MSI vector: a device writes `data` to `addr` and the local APIC of CPU 0 raises the vector (edge, fixed).
-   The entry is an ordinary jdev (jk_irq_wait / jk_kick work on it) with no MMIO base. */
+   The entry is an ordinary jdev (jv_irq_wait / jv_kick work on it) with no MMIO base. */
 #define MSI_VEC_FIRST 0x80
 static int nr_msi;
 static long msi_alloc(u64 *out)
@@ -52,7 +52,7 @@ static long msi_alloc(u64 *out)
 	return 0;
 }
 
-long jk_syscall(u64 nr, long a0, long a1, long a2)
+long jv_syscall(u64 nr, long a0, long a1, long a2)
 {
 	switch (nr) {
 	case 1010:
@@ -76,7 +76,7 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 		extern int nvme_root_bdf(void);
 		return nvme_root_bdf();
 	}
-	case 1016: /* jk_adjust_clock(ns): step the wall clock */
+	case 1016: /* jv_adjust_clock(ns): step the wall clock */
 		boot_wall_ns += a0;
 		return 0;
 	case 1015: {
@@ -105,32 +105,32 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 		}
 		return d->count;
 	}
-	case 1006: { /* jk_kick(index): behave as if the device interrupted (wakes a jk_irq_wait sleeper) */
+	case 1006: { /* jv_kick(index): behave as if the device interrupted (wakes a jv_irq_wait sleeper) */
 		if (a0 < 0 || a0 >= nr_jdevs) return -19;
 		jdevs[a0].count++;
 		wake_all_preempt(&jdevs[a0].q);
 		return 0;
 	}
-	case 1004: { /* jk_cpu_cap(tid, quota_us, period_us): at most quota of CPU per period; 0,0 removes the cap */
+	case 1004: { /* jv_cpu_cap(tid, quota_us, period_us): at most quota of CPU per period; 0,0 removes the cap */
 		struct thread *t = find_thread(a0);
 		if (!t) return -3;
 		if (a1 <= 0 || a2 <= 0) { t->cap_period = 0; return 0; }
 		t->cap_quota = (u64)a1 * 1000; t->cap_period = (u64)a2 * 1000; t->cap_end = 0; t->cap_used = 0;
 		return 0;
 	}
-	case 1007: /* jk_group_cap(quota_us, period_us): the application group may use quota of CPU (all CPUs together) per period; 0,0 removes it */
+	case 1007: /* jv_group_cap(quota_us, period_us): the application group may use quota of CPU (all CPUs together) per period; 0,0 removes it */
 		if (a0 <= 0 || a1 <= 0) { app_grp.period = 0; return 0; }
 		app_grp.quota = (u64)a0 * 1000; app_grp.period = (u64)a1 * 1000; app_grp.end = 0; app_grp.used = 0;
 		return 0;
-	case 1008: /* jk_group_join(): the calling thread, and the threads it creates from now on, belong to the application group */
+	case 1008: /* jv_group_join(): the calling thread, and the threads it creates from now on, belong to the application group */
 		current->in_grp = true; current->cap_mark = now_ns();
 		return 0;
-	case 1009: { /* jk_group_stat(u64 out[4]) = { cpu_ns used by members, throttle events, used in period, quota } */
+	case 1009: { /* jv_group_stat(u64 out[4]) = { cpu_ns used by members, throttle events, used in period, quota } */
 		u64 *o = (u64 *)a0;
 		o[0] = app_grp.total_ns; o[1] = app_grp.throttles; o[2] = app_grp.used; o[3] = app_grp.quota;
 		return 0;
 	}
-	case 1005: { /* jk_thread_stat(tid, u64 out[4]) = { cpu_ns, throttles, cap_used, state } */
+	case 1005: { /* jv_thread_stat(tid, u64 out[4]) = { cpu_ns, throttles, cap_used, state } */
 		struct thread *t = find_thread(a0);
 		if (!t) return -3;
 		u64 *o = (u64 *)a1;

@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -11,7 +11,7 @@ import java.util.Map;
  * never on the wire), so connections, ports and queues are the same for both protocols; only the frames differ, and they are
  * translated here: {@link #input} rewrites a received IPv6 TCP or UDP frame into the internal IPv4 form, {@link #output} does
  * the reverse. Also here: neighbour discovery (RFC 4861; what it learns goes into the stack's ARP cache under the handle),
- * ICMPv6 echo, the link-local address, and a global address set by hand ({@code jkern.ip6=addr[/64]}, {@code jkern.gw6}) or
+ * ICMPv6 echo, the link-local address, and a global address set by hand ({@code jvmos.ip6=addr[/64]}, {@code jvmos.gw6}) or
  * taken from a router advertisement (RFC 4862).
  *
  * <p>Not implemented: extension headers and fragments (dropped), MLD and IPv6 multicast for applications, privacy addresses.
@@ -78,20 +78,20 @@ final class Ipv6 {
     private Ipv6(NetStack net) { this.net = net; }
 
     static Ipv6 start(NetStack net) {
-        if ("off".equals(System.getProperty("jkern.ip6"))) return null;
+        if ("off".equals(System.getProperty("jvmos.ip6"))) return null;
         Ipv6 v = new Ipv6(net);
         byte[] ll = new byte[16];
         ll[0] = (byte) 0xfe; ll[1] = (byte) 0x80;
         local = withInterfaceId(ll, net.mac);
-        String conf = System.getProperty("jkern.ip6", "auto");
+        String conf = System.getProperty("jvmos.ip6", "auto");
         try {
             if (!conf.equals("auto")) {
                 global = literal(conf.substring(0, conf.indexOf('/') < 0 ? conf.length() : conf.indexOf('/')));
-                String gw = System.getProperty("jkern.gw6");
+                String gw = System.getProperty("jvmos.gw6");
                 if (gw != null) v.router = handle(literal(gw), true, null);
             }
         } catch (UnknownHostException | RuntimeException e) {
-            Kernel.log("jkern.ip6: " + e);
+            Kernel.log("jvmos.ip6: " + e);
         }
         enabled = true;
         return v;

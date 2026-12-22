@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
@@ -9,7 +9,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 /**
- * DHCP client (RFC 2131), {@code -Djkern.ip=dhcp}. The first lease is taken on the bare NIC before the network stack exists
+ * DHCP client (RFC 2131), {@code -Djvmos.ip=dhcp}. The first lease is taken on the bare NIC before the network stack exists
  * (there is no address to give it yet); renewals go through the stack as unicast UDP.
  * The address cannot change while the machine runs: if the server refuses a renewal or offers another one, that is logged.
  */
@@ -123,7 +123,7 @@ final class Dhcp {
 
     /** Keep the lease (a daemon thread; the stack is touched on the packet loop only). */
     static void keep(NetStack net, byte[] mac, Lease first) {
-        Thread.ofPlatform().daemon().name("jkern-dhcp").start(() -> {
+        Thread.ofPlatform().daemon().name("jvmos-dhcp").start(() -> {
             Lease l = first;
             long taken = System.nanoTime();
             var replies = new java.util.concurrent.LinkedBlockingQueue<Reply>();
@@ -132,7 +132,7 @@ final class Dhcp {
                 Reply r = parse(d, off, len, xid[0], mac);
                 if (r != null) replies.add(r);
             }));
-            long test = Long.getLong("jkern.dhcp.renewSec", 0); // tests: renew this often whatever the server says
+            long test = Long.getLong("jvmos.dhcp.renewSec", 0); // tests: renew this often whatever the server says
             try {
                 for (;;) {
                     Thread.sleep((test > 0 ? test : l.renewSec) * 1000);

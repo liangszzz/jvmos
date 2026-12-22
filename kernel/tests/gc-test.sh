@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What garbage collections do to the network: the same echo server, JVM options and virtual NIC on jkern (the stack is Java
+# What garbage collections do to the network: the same echo server, JVM options and virtual NIC on jvmos (the stack is Java
 # and stops with the collector) and on a small Linux guest (the kernel keeps answering), measured at the NIC.
 #   tests/gc-test.sh [seconds]      needs out/linux-guest (see README) for the comparison
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
@@ -9,16 +9,16 @@ javac --release 25 -d $W tests/appcompat/gc/GcProbe.java && jar --create --file 
 IMG=$KROOT/out/root-gc.ext4 SIZE=600M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/out/gcprobe.jar tools/mkroot.sh >/dev/null 2>&1 || exit 1
 NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:$PORT-:8080
 dump="-object filter-dump,id=f0,netdev=n0,file=$CAP,maxlen=96"
-run() { # run <jkern|linux> <label> <java options...>
+run() { # run <jvmos|linux> <label> <java options...>
   local os=$1 label=$2; shift 2
   rm -f $PIDF $CAP $LOG
-  if [ $os = jkern ]; then
+  if [ $os = jvmos ]; then
     env QEMU_EXTRA="$dump" JAVADEV=1 DISK=$KROOT/out/root-gc.ext4 SMP=2 MEM=$MEM PIDFILE=$PIDF NET=user NETDEV=$NETDEV taskset -c 2-5 \
-      tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS "$@" --enable-native-access=jkern.kernel --illegal-native-access=deny \
-      -cp /app/gcprobe.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
-      -Djkern.main=GcProbe -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+      tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS "$@" --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+      -cp /app/gcprobe.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
+      -Djvmos.main=GcProbe -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &
   else
-    local a="$JK_LOOPFLAGS $* -cp /app/gcprobe.jar GcProbe"
+    local a="$JV_LOOPFLAGS $* -cp /app/gcprobe.jar GcProbe"
     taskset -c 2-5 qemu-system-x86_64 -machine microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on -enable-kvm -cpu host -smp 2 -m $MEM \
       -nodefaults -no-user-config -nographic -no-reboot -serial stdio -kernel $L/vmlinux -initrd $L/initrd.gz \
       -append "console=ttyS0 quiet panic=-1 reboot=t tsc=reliable pci=off jargs=$(echo $a | tr ' ' ',')" \
@@ -44,7 +44,7 @@ for c in "g1-small -XX:+UseG1GC -Xmx1g -Dgc.live=100 -Dgc.rate=200" \
   set -- $c; label=$1; shift
   case " ${ONLY:-$label} " in *" $label "*) ;; *) continue ;; esac
   MEM=2G; [ $label = serial-2g ] && MEM=4G
-  for os in ${OSES:-jkern linux}; do
+  for os in ${OSES:-jvmos linux}; do
     [ $os = linux ] && [ ! -f $L/vmlinux ] && continue
     run $os $label "$@" -Xlog:gc
   done

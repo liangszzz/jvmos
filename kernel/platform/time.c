@@ -145,7 +145,7 @@ void time_init(void)
 		tsc_mul = (1000000UL << 32) / tsc_khz;
 		tsc0 = rdtsc();
 		boot_wall_ns = rtc_seconds() * 1000000000UL;
-		kprintf("jkern: no kvmclock: TSC calibrated against %s, time from the CMOS clock\n", how);
+		kprintf("jvmos: no kvmclock: TSC calibrated against %s, time from the CMOS clock\n", how);
 	}
 	cpuid(1, 0, &a, &b, &c, &d);
 	use_deadline = c & (1 << 24);
@@ -179,7 +179,7 @@ void lapic_init(void)
 		apic_wr(APIC_LVT_TIMER, VEC_TIMER); /* one-shot */
 	}
 	if (this_cpu()->id == 0)
-		kprintf("jkern: tsc %lu kHz, %s, timer %s, wall %lu s\n", tsc_khz, x2apic ? "x2APIC" : "xAPIC",
+		kprintf("jvmos: tsc %lu kHz, %s, timer %s, wall %lu s\n", tsc_khz, x2apic ? "x2APIC" : "xAPIC",
 			use_deadline ? "tsc-deadline" : "apic one-shot", boot_wall_ns / 1000000000UL);
 }
 

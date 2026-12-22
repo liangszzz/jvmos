@@ -1,6 +1,6 @@
-/* jkern: platform layer -- JVM in ring 0 of the machine. */
-#ifndef JK_KERNEL_H
-#define JK_KERNEL_H
+/* jvmos: platform layer -- JVM in ring 0 of the machine. */
+#ifndef JV_KERNEL_H
+#define JV_KERNEL_H
 
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -224,13 +224,13 @@ struct thread {
 	struct waitq exitq;
 	u64 cpu_ns, last_run;
 	int on_cpu; /* CPU it is running on, -1 if not running */
-	/* CPU bandwidth cap (jk_cpu_cap): at most cap_quota ns of CPU per cap_period ns, then it sleeps
+	/* CPU bandwidth cap (jv_cpu_cap): at most cap_quota ns of CPU per cap_period ns, then it sleeps
 	   until the period ends. cap_period == 0: no cap. */
 	u64 enq_ns; /* when it was put on the run queue */
 	u64 cap_quota, cap_period, cap_used, cap_end, cap_mark, cap_throttles;
 	u64 grp_pused, grp_pgen; /* CPU time it ran in the group's current period (fairness) */
 	u64 grp_resv, grp_gen; /* CPU time reserved from the application group's budget, and the period it was reserved in */
-	bool in_grp; /* member of the application CPU group (jk_group_join; inherited by clone) */
+	bool in_grp; /* member of the application CPU group (jv_group_join; inherited by clone) */
 	void (*kfn)(void *); void *karg;
 };
 struct capgrp { u64 quota, period, used, end, throttles, total_ns, gen; };

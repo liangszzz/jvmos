@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -17,14 +17,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * Name resolution for {@code java.net.InetAddress} on form C: a DNS client over the Java UDP stack
+ * Name resolution for {@code java.net.InetAddress} on jvmos: a DNS client over the Java UDP stack
  * ({@link NetStack#udpSend}), installed as the JDK's {@link InetAddressResolverProvider} so that
  * {@code InetAddress.getByName}, {@code HttpClient}, JDBC drivers ... resolve names without glibc or a kernel resolver.
  *
  * <ul>
- * <li>{@code -Djkern.dns=10.0.2.3,10.0.2.2:5353}: the servers (ip[:port]), tried in order; absent: the JDK's built-in resolver
- *     is used for everything (it cannot reach the network on form C, so only /etc/hosts-style names work).</li>
- * <li>{@code -Djkern.main.dns=off}: the application may not resolve names (UnknownHostException); {@code connect=} and
+ * <li>{@code -Djvmos.dns=10.0.2.3,10.0.2.2:5353}: the servers (ip[:port]), tried in order; absent: the JDK's built-in resolver
+ *     is used for everything (it cannot reach the network on jvmos, so only /etc/hosts-style names work).</li>
+ * <li>{@code -Djvmos.main.dns=off}: the application may not resolve names (UnknownHostException); {@code connect=} and
  *     {@code grant=} policies still apply to the addresses it gets.</li>
  * <li>IPv4 (A records) only; CNAME chains are followed inside one answer; answers are cached for their TTL (5 s to 5 min),
  *     NXDOMAIN for 5 s; each server gets two tries (1 s, then 2 s); the transaction id and the source port are random and the
@@ -49,20 +49,20 @@ public final class DnsProvider extends InetAddressResolverProvider {
         List<Server> s = servers;
         if (s == null) {
             s = new ArrayList<>();
-            String p = System.getProperty("jkern.dns", "");
+            String p = System.getProperty("jvmos.dns", "");
             for (String x : p.split(",")) {
                 x = x.trim();
                 if (x.isEmpty()) continue;
                 int c = x.indexOf(':');
                 try { s.add(new Server(NetStack.parseIp(c < 0 ? x : x.substring(0, c)), c < 0 ? 53 : Integer.parseInt(x.substring(c + 1)))); }
-                catch (RuntimeException e) { Kernel.log("jkern.dns: bad server '" + x + "'"); }
+                catch (RuntimeException e) { Kernel.log("jvmos.dns: bad server '" + x + "'"); }
             }
             servers = s;
         }
         return s;
     }
 
-    @Override public String name() { return "jkern DNS client"; }
+    @Override public String name() { return "jvmos DNS client"; }
 
     @Override public InetAddressResolver get(Configuration configuration) {
         InetAddressResolver builtin = configuration.builtinResolver();
@@ -70,7 +70,7 @@ public final class DnsProvider extends InetAddressResolverProvider {
             public Stream<InetAddress> lookupByName(String host, LookupPolicy policy) throws UnknownHostException {
                 if (host.indexOf('.') < 0 || servers().isEmpty()) return builtin.lookupByName(host, policy);
                 if ((policy.characteristics() & LookupPolicy.IPV4) == 0) throw new UnknownHostException(host + ": no IPv6 on this network");
-                if ("off".equals(System.getProperty("jkern.main.dns"))) throw new UnknownHostException(host + ": name resolution is not granted to the application");
+                if ("off".equals(System.getProperty("jvmos.main.dns"))) throw new UnknownHostException(host + ": name resolution is not granted to the application");
                 String key = host.toLowerCase(java.util.Locale.ROOT);
                 if (key.endsWith(".")) key = key.substring(0, key.length() - 1);
                 long now = System.nanoTime() / 1_000_000L;

@@ -1,4 +1,4 @@
-package jkern.api;
+package jvmos.api;
 
 /** An application loaded by the Java kernel into its own module layer. */
 public interface App {

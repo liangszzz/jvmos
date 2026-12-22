@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# /data survives restarts when the VM has a disk marked for it (first bytes "JKDATA01"): files, databases, what was fsynced
+# /data survives restarts when the VM has a disk marked for it (first bytes "JVDATA01"): files, databases, what was fsynced
 # before a kill -9, compaction of the log; a disk without the mark is left alone.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fails=$((fails+1)); }
 (cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/pe-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/pe-mvn.log; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
-VOLIMG=1; DATA=$KROOT/out/jk-persist.img; LOG=/tmp/pe.log; PIDF=/tmp/pe.pid
-mkdisk() { rm -f $DATA; truncate -s $1 $DATA; [ "${2:-}" = blank ] || printf JKDATA01 | dd of=$DATA conv=notrunc status=none; }
+VOLIMG=1; DATA=$KROOT/out/jv-persist.img; LOG=/tmp/pe.log; PIDF=/tmp/pe.pid
+mkdisk() { rm -f $DATA; truncate -s $1 $DATA; [ "${2:-}" = blank ] || printf JVDATA01 | dd of=$DATA conv=notrunc status=none; }
 boot() { # boot <mode> [stdin]
   rm -f $PIDF
   env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 VOL=$DATA DATA=${STORE:-} SMP=2 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user taskset -c 2-5 \
-    tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel,ALL-UNNAMED --illegal-native-access=deny \
-    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
-    -Djkern.main=Persist -Djkern.args=$1 -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < ${2:-/dev/null} &
+    tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
+    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
+    -Djvmos.main=Persist -Djvmos.args=$1 -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < ${2:-/dev/null} &
   QPID=$!
 }
 wait_for() { for i in $(seq 900); do grep -aq "$1\|panic\|fatal signal" $LOG && return 0; kill -0 $QPID 2>/dev/null || return 1; sleep 0.1; done; return 1; }
@@ -57,7 +57,7 @@ exec 7>&-; rm -f $FIFO
 boot hooked; wait_for "^FAILURES"; grep -aq "^FAILURES: 0" $LOG && ok "written by the hook and kept" || { bad "hook output lost"; show; }; stop
 
 echo "== both disks: the Java store and /data"
-STORE=$KROOT/out/jk-store.img; rm -f $STORE; truncate -s 64M $STORE; mkdisk 64M
+STORE=$KROOT/out/jv-store.img; rm -f $STORE; truncate -s 64M $STORE; mkdisk 64M
 boot churn; wait_for "^FAILURES"; stop -9; boot churned; wait_for "^FAILURES"
 grep -aq "^FAILURES: 0" $LOG && grep -aq "/data is persistent" $LOG && grep -a "store:" $LOG | grep -vaq "no data disk" && ok "store and /data side by side" || { bad "two disks"; show; grep -a "store:" $LOG; }
 stop; rm -f $STORE

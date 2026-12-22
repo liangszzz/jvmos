@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <!-- Which networking libraries and frameworks work on jkern: one program that exercises each. -->
+  <!-- Which networking libraries and frameworks work on jvmos: one program that exercises each. -->
   <groupId>demo</groupId><artifactId>netcompat</artifactId><version>1</version>
   <properties>
     <maven.compiler.release>25</maven.compiler.release>

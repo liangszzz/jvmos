@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Boot the Spring Boot sample on jkern and run checks.   spring-run.sh [SMP]
+# Boot the Spring Boot sample on jvmos and run checks.   spring-run.sh [SMP]
 set -uo pipefail
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 sb_image || exit 1
 N=${1:-2}; PIDF=/tmp/spr.pid; rm -f $PIDF
 COMMON="DISK=$KROOT/out/root-sb.ext4 SMP=$N MEM=1G PIDFILE=$PIDF NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080"
-env JAVADEV=1 $COMMON NET=user taskset -c 2-$((N+3)) tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel --illegal-native-access=deny \
-    -cp /app/sbmin.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
-    -Djkern.main=org.springframework.boot.loader.launch.JarLauncher -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > /tmp/spr.log 2>&1 < /dev/null &
+env JAVADEV=1 $COMMON NET=user taskset -c 2-$((N+3)) tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+    -cp /app/sbmin.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
+    -Djvmos.main=org.springframework.boot.loader.launch.JarLauncher -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > /tmp/spr.log 2>&1 < /dev/null &
 t0=$(date +%s.%N)
 for i in $(seq 600); do curl -sf --max-time 1 http://127.0.0.1:18090/hello >/dev/null && break; sleep 0.1; done
 echo "SMP=$N: first response after $(echo "$(date +%s.%N) - $t0" | bc) s; $(grep -o 'Started Hello in [0-9.]* seconds' /tmp/spr.log)"

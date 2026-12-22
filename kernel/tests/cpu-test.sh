@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# CPU quota of the whole application (jkern.main.quota=cpu:N, percent of one CPU, shared by all its threads).
+# CPU quota of the whole application (jvmos.main.quota=cpu:N, percent of one CPU, shared by all its threads).
 . "$(dirname "$(readlink -f "$0")")/abuse-lib.sh"
 export SMP=4
 run() { # run <label> <args...>: prints  single-spin ms, 4-parallel-spin ms (max), hello latency during the 4 spins (p50 / max ms)
   label=$1; shift
-  boot -Djkern.looplat=true "$@" || { bad "no boot ($label)"; return; }
+  boot -Djvmos.looplat=true "$@" || { bad "no boot ($label)"; return; }
   python3 - "$label" <<'PY'
 import urllib.request, concurrent.futures as cf, time, sys, socket
 def spin(n): return int(urllib.request.urlopen("http://127.0.0.1:18093/spin?iters=%d" % n, timeout=120).read().split()[0])
@@ -32,8 +32,8 @@ PY
   stop
 }
 run none
-run c25 -Djkern.main.quota=cpu:25 -Djkern.stats=true
-run c100 -Djkern.main.quota=cpu:100
+run c25 -Djvmos.main.quota=cpu:25 -Djvmos.stats=true
+run c100 -Djvmos.main.quota=cpu:100
 python3 - <<'PY'
 none = list(map(float, open("/tmp/cpu.none").read().split())); c25 = list(map(float, open("/tmp/cpu.c25").read().split())); c100 = list(map(float, open("/tmp/cpu.c100").read().split()))
 def chk(ok, msg):

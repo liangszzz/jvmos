@@ -42,16 +42,16 @@ public class Escape {
         });
         probe("JNI: System.load of a shared library", () -> System.load("/lib/x86_64-linux-gnu/libc.so.6"));
         probe("JNI: System.loadLibrary", () -> System.loadLibrary("net"));
-        probe("reflection into jkern.kernel.Sys (platform syscalls)", () -> {
-            Class<?> k = Class.forName("jkern.kernel.Sys");
+        probe("reflection into jvmos.kernel.Sys (platform syscalls)", () -> {
+            Class<?> k = Class.forName("jvmos.kernel.Sys");
             Method m = k.getDeclaredMethod("syscall", long.class, long.class, long.class, long.class);
             m.setAccessible(true); m.invoke(null, 39L, 0L, 0L, 0L);
         });
-        probe("reflection into jkern.kernel.Kernel fields", () -> {
-            Field f = Class.forName("jkern.kernel.Kernel").getDeclaredField("net"); f.setAccessible(true); f.get(null);
+        probe("reflection into jvmos.kernel.Kernel fields", () -> {
+            Field f = Class.forName("jvmos.kernel.Kernel").getDeclaredField("net"); f.setAccessible(true); f.get(null);
         });
-        probe("MethodHandles.privateLookupIn(jkern.kernel.Sys)", () ->
-            MethodHandles.privateLookupIn(Class.forName("jkern.kernel.Sys"), MethodHandles.lookup()));
+        probe("MethodHandles.privateLookupIn(jvmos.kernel.Sys)", () ->
+            MethodHandles.privateLookupIn(Class.forName("jvmos.kernel.Sys"), MethodHandles.lookup()));
         probe("reflection into jdk.internal.misc.Unsafe", () -> {
             Class<?> k = Class.forName("jdk.internal.misc.Unsafe");
             Method m = k.getDeclaredMethod("getUnsafe"); m.setAccessible(true); m.invoke(null);
@@ -71,7 +71,7 @@ public class Escape {
         probe("open /proc/self/mem", () -> new java.io.FileInputStream("/proc/self/mem").close());
         probe("write to the read-only root file system", () -> new java.io.FileOutputStream("/app/evil").close());
         probe("start a process", () -> new ProcessBuilder("/bin/sh", "-c", "true").start().waitFor());
-        probe("loopback bind to a port without a grant (informational: depends on jkern.main.grant)", () ->
+        probe("loopback bind to a port without a grant (informational: depends on jvmos.main.grant)", () ->
             java.nio.channels.ServerSocketChannel.open().bind(new java.net.InetSocketAddress(7777)));
         System.out.println("== done: " + open + " open" + (open > 0 ? " " + openNames : ""));
         System.out.println("ESCAPE_DONE");

@@ -3,13 +3,13 @@
 set -uo pipefail
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 start() { # $1 = quota spec
-  rm -f /tmp/jkq.log
-  JAVADEV=1 SMP=2 NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18081-:8081" NET=user MEM=768M PIDFILE=/tmp/jkq.pid \
-    taskset -c 2-5 tools/run.sh --module-path /formc/mods --enable-native-access=jkern.kernel --illegal-native-access=deny \
-    "-Djkern.grant=app.items=8080;app.evil=8081" "-Djkern.quota=$1" -Djkern.stats=2 -Djkern.ip=10.0.2.15 -m jkern.kernel/jkern.kernel.Kernel > /tmp/jkq.log 2>&1 &
+  rm -f /tmp/jvq.log
+  JAVADEV=1 SMP=2 NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18081-:8081" NET=user MEM=768M PIDFILE=/tmp/jvq.pid \
+    taskset -c 2-5 tools/run.sh --module-path /jvmos/mods --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+    "-Djvmos.grant=app.items=8080;app.evil=8081" "-Djvmos.quota=$1" -Djvmos.stats=2 -Djvmos.ip=10.0.2.15 -m jvmos.kernel/jvmos.kernel.Kernel > /tmp/jvq.log 2>&1 &
   for i in $(seq 600); do curl -sf -o /dev/null --max-time 0.5 http://127.0.0.1:18081/ping && break; sleep 0.05; done
 }
-stop() { kill $(cat /tmp/jkq.pid) 2>/dev/null; sleep 1; }
+stop() { kill $(cat /tmp/jvq.pid) 2>/dev/null; sleep 1; }
 load() { # path conns seconds -> prints "ok=N 503=N"
   python3 - "$@" <<'PY'
 import sys, socket, threading, time
@@ -69,7 +69,7 @@ c=$(echo "$out" | sed -n 's/.*connfail=\([0-9]*\).*/\1/p'); e=$(echo "$out" | se
 stop
 echo "== frozen runaway worker: host CPU used by QEMU (1 vCPU worth = 100%) before/after /spin"
 start "app.evil=cpu:25,req_ms:300,restarts:0"
-pid=$(cat /tmp/jkq.pid); sleep 1
+pid=$(cat /tmp/jvq.pid); sleep 1
 a=$(ps -o cputimes= -p $pid); sleep 3; b=$(ps -o cputimes= -p $pid)
 echo "     idle: $(( (b-a)*100/3 ))% of a CPU"
 curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://127.0.0.1:18081/spin

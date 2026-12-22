@@ -7,9 +7,9 @@ IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tes
 for n in ${N:-1000 5000 10000}; do
   LOG=/tmp/mn.log; PIDF=/tmp/mn.pid; rm -f $PIDF
   env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 SMP=4 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user taskset -c 2-5 \
-    tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel --illegal-native-access=deny \
-    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
-    -Djkern.main=Many -Djkern.args=$n -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+    tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
+    -Djvmos.main=Many -Djvmos.args=$n -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &
   Q=$!
   for i in $(seq 200); do grep -aq "^FAILURES\|panic\|fatal signal" $LOG && break; kill -0 $Q 2>/dev/null || break; sleep 1; done
   tr -d '\r' < $LOG | grep -a "^MANY\|^  ok\|^  FAIL\|panic\|fatal\|^server:\|^client:\|OutOfMemory" | head -6 | cut -c1-200

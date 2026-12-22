@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Resource quotas under jkern (form C, QEMU user networking). Prints PASS/FAIL lines.
+# Resource quotas under jvmos (QEMU user networking). Prints PASS/FAIL lines.
 #   KROOT=/data/formbc tests/quota-test.sh
 set -uo pipefail
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 SMP=${SMP:-2}
 Q='app.evil=conns:4,rate:2000,cpu:25,req_ms:400,req_alloc:48m,restarts:2,restart_ms:700'
-rm -f /tmp/jkq.log
-JAVADEV=1 SMP=$SMP NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18081-:8081" NET=user MEM=768M PIDFILE=/tmp/jkq.pid \
-  taskset -c 2-5 tools/run.sh --module-path /formc/mods --enable-native-access=jkern.kernel --illegal-native-access=deny \
-  "-Djkern.grant=app.items=8080;app.evil=8081" "-Djkern.quota=$Q" -Djkern.stats=2 -Djkern.ip=10.0.2.15 -m jkern.kernel/jkern.kernel.Kernel > /tmp/jkq.log 2>&1 &
+rm -f /tmp/jvq.log
+JAVADEV=1 SMP=$SMP NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18081-:8081" NET=user MEM=768M PIDFILE=/tmp/jvq.pid \
+  taskset -c 2-5 tools/run.sh --module-path /jvmos/mods --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+  "-Djvmos.grant=app.items=8080;app.evil=8081" "-Djvmos.quota=$Q" -Djvmos.stats=2 -Djvmos.ip=10.0.2.15 -m jvmos.kernel/jvmos.kernel.Kernel > /tmp/jvq.log 2>&1 &
 for i in $(seq 600); do curl -sf -o /dev/null --max-time 0.5 http://127.0.0.1:18081/ping && break; sleep 0.05; done
 fails=0
 code() { curl -s -o /dev/null -w '%{http_code}' --max-time ${2:-5} "http://127.0.0.1:$1" 2>/dev/null || echo 000; }
@@ -36,7 +36,7 @@ sleep 1
 chk "no restarts left -> stays down" "$(code 18081/ping)" 503
 # conns quota on the other path is covered below with items-style load against evil is down; check stats line
 sleep 2.2
-grep -E "app\.(evil|items):" /tmp/jkq.log | tail -2
-grep -iE "panic|fault|fatal" /tmp/jkq.log | head -3
-kill $(cat /tmp/jkq.pid) 2>/dev/null; sleep 1
+grep -E "app\.(evil|items):" /tmp/jvq.log | tail -2
+grep -iE "panic|fault|fatal" /tmp/jvq.log | head -3
+kill $(cat /tmp/jvq.pid) 2>/dev/null; sleep 1
 echo "FAILURES: $fails"; exit $fails

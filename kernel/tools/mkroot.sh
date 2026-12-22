@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the ext4 root disk for jkern (form B): jlink'd JRE + glibc + apps.
+# Build the ext4 root disk for jvmos: jlink'd JRE + glibc + apps.
 set -euo pipefail
 KROOT=${KROOT:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}
 JAVA_HOME=${JAVA_HOME:-/data/jdk/current}
@@ -32,12 +32,12 @@ cp -L /lib64/ld-linux-x86-64.so.2 "$ROOT/lib64/"
 for l in libstdc++.so.6 libgcc_s.so.1 libz.so.1; do f=/lib/x86_64-linux-gnu/$l; [ -e "$ROOT$f" ] || { mkdir -p "$ROOT${f%/*}"; cp -L $f "$ROOT$f"; }; done
 
 cat > "$ROOT/etc/hosts" <<H
-127.0.0.1 localhost jkern
+127.0.0.1 localhost jvmos
 H
 echo "hosts: files" > "$ROOT/etc/nsswitch.conf"
 echo "root:x:0:0:root:/data:/bin/false" > "$ROOT/etc/passwd"
 echo "root:x:0:" > "$ROOT/etc/group"
-echo jkern > "$ROOT/etc/hostname"
+echo jvmos > "$ROOT/etc/hostname"
 
 # applications
 if [ -d "$KROOT/tests/apps" ]; then
@@ -49,5 +49,5 @@ fi
 [ -d "$OUT/java-root" ] && cp -a "$OUT/java-root/." "$ROOT/"
 
 rm -f "$IMG"
-mke2fs -q -t ext4 -L jkroot -d "$ROOT" "$IMG" "$SIZE"
+mke2fs -q -t ext4 -L jvroot -d "$ROOT" "$IMG" "$SIZE"
 du -sh "$ROOT"; ls -lh "$IMG"

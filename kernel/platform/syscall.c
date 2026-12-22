@@ -97,8 +97,8 @@ struct sysinfo {
 
 static void do_exit_group(long code)
 {
-	extern void jk_shutdown(int code);
-	jk_shutdown(code);
+	extern void jv_shutdown(int code);
+	jv_shutdown(code);
 }
 
 long sys_tgkill(int tgid, int tid, int sig);
@@ -257,8 +257,8 @@ void syscall_dispatch(struct regs *r)
 	SYS(63) /* uname */ {
 		char *u = (void *)a0;
 		memset(u, 0, 65 * 6);
-		strcpy(u, "Linux"); strcpy(u + 65, "jkern"); strcpy(u + 130, "6.18.0-jkern");
-		strcpy(u + 195, "#1 jkern"); strcpy(u + 260, "x86_64"); strcpy(u + 325, "(none)");
+		strcpy(u, "Linux"); strcpy(u + 65, "jvmos"); strcpy(u + 130, "6.18.0-jvmos");
+		strcpy(u + 195, "#1 jvmos"); strcpy(u + 260, "x86_64"); strcpy(u + 325, "(none)");
 		ret = 0;
 		break;
 	}
@@ -285,10 +285,10 @@ void syscall_dispatch(struct regs *r)
 	SYS(324) /* membarrier */ ret = a0 == 0 ? 0 : 0; break;
 	SYS(135) /* personality */ ret = 0; break;
 	SYS(125) SYS(126) /* capget capset */ ret = 0; break;
-	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) SYS(1007) SYS(1008) SYS(1009) SYS(1010) SYS(1011) SYS(1012) SYS(1013) SYS(1014) SYS(1015) SYS(1016) { extern long jk_syscall(u64, long, long, long); ret = jk_syscall(nr, a0, a1, a2); break; }
+	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) SYS(1007) SYS(1008) SYS(1009) SYS(1010) SYS(1011) SYS(1012) SYS(1013) SYS(1014) SYS(1015) SYS(1016) { extern long jv_syscall(u64, long, long, long); ret = jv_syscall(nr, a0, a1, a2); break; }
 	default:
 		ret = E(ENOSYS);
-		if (verbose || trace_syscalls) kprintf("jkern: unimplemented syscall %lu (tid %d, rip %lx)\n", nr, t->tid, r->rcx);
+		if (verbose || trace_syscalls) kprintf("jvmos: unimplemented syscall %lu (tid %d, rip %lx)\n", nr, t->tid, r->rcx);
 	}
 out:
 	if (trace_syscalls) kprintf("[%d] sys %lu(%lx, %lx, %lx) = %ld\n", t->tid, nr, a0, a1, a2, ret);

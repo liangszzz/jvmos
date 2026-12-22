@@ -793,11 +793,11 @@ static void fs_setup_stdio(void)
 	for (int i = 0; i < 3; i++) fdt[i] = file_new(&dv_console, i == 0 ? 0 : 1, NULL);
 }
 
-/* GSI of virtio-mmio transport 0 when the command line does not say (QEMU microvm: 5; with ACPI + PCIe: 16): jk.virtio_irq_base= */
+/* GSI of virtio-mmio transport 0 when the command line does not say (QEMU microvm: 5; with ACPI + PCIe: 16): jv.virtio_irq_base= */
 int virtio_irq_base = 5;
-bool data_nvme; /* jk.data=nvme: /data may be on an NVMe disk or partition */
-bool app_nvme;  /* jk.app=nvme: so may the application */
-bool root_nvme; /* jk.root=nvme: the root is on NVMe even if there are virtio disks (they then belong to Java) */
+bool data_nvme; /* jv.data=nvme: /data may be on an NVMe disk or partition */
+bool app_nvme;  /* jv.app=nvme: so may the application */
+bool root_nvme; /* jv.root=nvme: the root is on NVMe even if there are virtio disks (they then belong to Java) */
 
 static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
 {
@@ -830,7 +830,7 @@ void fs_boot(const char *devices)
 		have_blk = virtio_probe(base, gsi, have_blk, &took);
 	}
 	/* With ACPI the machine does not put virtio_mmio.device= on the command line (the firmware tables describe the devices):
-	   probe the transports at their fixed addresses (QEMU microvm: 0xfeb00000 + 0x200 * i, GSI jk.virtio_irq_base + i). */
+	   probe the transports at their fixed addresses (QEMU microvm: 0xfeb00000 + 0x200 * i, GSI jv.virtio_irq_base + i). */
 	if (!listed)
 		for (int i = 0; i < 24; i++) {
 			u64 base = 0xfeb00000UL + 0x200UL * i;
@@ -841,7 +841,7 @@ void fs_boot(const char *devices)
 		extern int nvme_init(void);
 		int r = nvme_init();
 		if (r == 0) have_blk = true;
-		else if (root_nvme) panic("jk.root=nvme: no usable NVMe disk (%d)", r);
+		else if (root_nvme) panic("jv.root=nvme: no usable NVMe disk (%d)", r);
 	}
 	if (!have_blk) panic("no root disk (virtio-blk or NVMe)");
 	if (e4_mount() < 0) panic("cannot mount the root file system");
@@ -855,7 +855,7 @@ void fs_boot(const char *devices)
 	ds_mount();
 	strcpy(cwd_path, "/data");
 	fs_setup_stdio();
-	kprintf("jkern: native root (ext4 read-only, tmpfs on /tmp and /data) ready in %lu ms\n", (now_ns() - t0) / 1000000);
+	kprintf("jvmos: native root (ext4 read-only, tmpfs on /tmp and /data) ready in %lu ms\n", (now_ns() - t0) / 1000000);
 }
 
 long fs_read_all(const char *path, u8 **buf, size_t *len)

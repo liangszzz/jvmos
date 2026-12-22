@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
@@ -6,7 +6,7 @@ import java.lang.invoke.VarHandle;
 
 import static java.lang.foreign.ValueLayout.*;
 
-/** Platform calls of jkern (platform layer) used by the Java kernel path; restricted to this module. */
+/** Platform calls of jvmos (platform layer) used by the Java kernel path; restricted to this module. */
 final class Sys {
     private static final Linker LINKER = Linker.nativeLinker();
     private static final MethodHandle SYSCALL = LINKER.downcallHandle(
@@ -27,7 +27,7 @@ final class Sys {
     /** Physically contiguous, zeroed memory; its address is also its physical (DMA) address. */
     static MemorySegment dmaAlloc(long bytes) {
         long p = syscall(1000, bytes, 0, 0);
-        if (p <= 0) throw new IllegalStateException("jk_dma_alloc failed: " + p);
+        if (p <= 0) throw new IllegalStateException("jv_dma_alloc failed: " + p);
         return MemorySegment.ofAddress(p).reinterpret(bytes);
     }
 

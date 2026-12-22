@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Make the application disk of a jkern machine: the jar, its configuration and secrets, and how to start it. Attach it as a
+# Make the application disk of a jvmos machine: the jar, its configuration and secrets, and how to start it. Attach it as a
 # disk (APP=app.img ./run.sh ...) or write it to a partition; a new version is a new image and a restart.
 #   ./mkapp.sh -o app.img [-m main.Class] [-c application.properties]... [-s secret-file]... [-e env-file] app.jar [-- java options]
 # The files of -c are in /deploy/config (Spring Boot reads them), those of -s in /deploy/secrets; -e: lines NAME=value that
@@ -20,11 +20,11 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 cp "$jar" "$t/app.jar"
 {
   echo "-cp"; echo "/deploy/app.jar"
-  echo "-Djkern.main=$main"
+  echo "-Djvmos.main=$main"
   [ ${#config[@]} = 0 ] || echo "-Dspring.config.additional-location=file:/deploy/config/"
   for o in "$@"; do printf '"%s"\n' "$(printf %s "$o" | sed 's/\\/\\\\/g; s/"/\\"/g')"; done
-} > "$t/jkern.conf"
-members=(jkern.conf app.jar)
+} > "$t/jvmos.conf"
+members=(jvmos.conf app.jar)
 if [ ${#config[@]} != 0 ]; then mkdir "$t/config"; cp "${config[@]}" "$t/config/"; members+=(config); fi
 if [ ${#secrets[@]} != 0 ]; then mkdir "$t/secrets"; cp "${secrets[@]}" "$t/secrets/"; members+=(secrets); fi
 if [ -n "$envfile" ]; then cp "$envfile" "$t/env"; members+=(env); fi

@@ -7,7 +7,7 @@ set -euo pipefail
 [ -f tests/sbmin/target/sbmin.jar ] || (cd tests/sbmin && $MVN -q -B package -DskipTests) || exit 1
 IMG=$KROOT/out/root-fs.ext4 SIZE=700M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/sbmin/target/sbmin.jar tools/mkroot.sh >/dev/null 2>&1
 HOST=$(python3 tests/fs-digest.py out/rootfs)
-OUT=$(EXTRA="jk.nolkl=1 jk.stats=2" DISK=$KROOT/out/root-fs.ext4 SMP=${SMP:-2} MEM=1G timeout 280 tools/run.sh -cp /app FsTest 2>&1)
+OUT=$(EXTRA="jv.nolkl=1 jv.stats=2" DISK=$KROOT/out/root-fs.ext4 SMP=${SMP:-2} MEM=1G timeout 280 tools/run.sh -cp /app FsTest 2>&1)
 echo "$OUT" | grep -E "^  (ok|FAIL)|FAILURES|walk and hash|ext4:"
 GUEST=$(echo "$OUT" | tr -d "\r" | grep "^TREE")
 echo "host : $HOST"; echo "guest: $GUEST"

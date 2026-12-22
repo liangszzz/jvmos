@@ -57,5 +57,5 @@ void acpi_init(const u8 *rsdp)
 			for (u32 e = 44; e + 16 <= s->len; e += 16)
 				if (!(t[e + 8] | t[e + 9]) && t[e + 10] == 0) { acpi_ecam = le64(t + e); acpi_ecam_buses = t[e + 11] + 1; }
 	}
-	kprintf("jkern: acpi: %d cpu(s), PCI configuration space at %lx\n", acpi_ncpu, acpi_ecam);
+	kprintf("jvmos: acpi: %d cpu(s), PCI configuration space at %lx\n", acpi_ncpu, acpi_ecam);
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crash-only supervisor for a jkern VM: run the command; when it ends with a failure (the VM aborted, e.g. because the
+# Crash-only supervisor for a jvmos VM: run the command; when it ends with a failure (the VM aborted, e.g. because the
 # safepoint watchdog fired), start it again. A clean exit (status 0) ends the supervision.
 #   supervise.sh [-n MAX_RESTARTS] [-d DELAY_S] -- command args...
 max=5; delay=1

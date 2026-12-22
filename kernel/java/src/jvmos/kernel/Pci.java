@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -6,9 +6,9 @@ import java.util.List;
 
 /**
  * PCI(e) enumeration through ECAM (memory-mapped configuration space), in Java, in ring 0.
- * The ECAM base is {@code -Djkern.pci.ecam} (default 0xe0000000, QEMU microvm with {@code acpi=on,pcie=on}); on real hardware
+ * The ECAM base is {@code -Djvmos.pci.ecam} (default 0xe0000000, QEMU microvm with {@code acpi=on,pcie=on}); on real hardware
  * it comes from the ACPI MCFG table (not parsed yet). Without firmware nobody has assigned the BARs, so this class does it from the
- * host bridge's memory window ({@code -Djkern.pci.mmio=0xc0000000:0xe0000000}); BARs that are already assigned are left alone.
+ * host bridge's memory window ({@code -Djvmos.pci.mmio=0xc0000000:0xe0000000}); BARs that are already assigned are left alone.
  * Buses behind bridges are found through the bridges' bus numbers. Bridges are not configured here: they, and the BARs
  * behind them, come from the firmware.
  */
@@ -23,8 +23,8 @@ final class Pci {
         public String toString() { return String.format("%02x:%02x.%d %04x:%04x class %06x", bus, dev, fn, vendor, device, cls); }
     }
 
-    private static final long ECAM = System.getProperty("jkern.pci.ecam") != null ? parse(System.getProperty("jkern.pci.ecam")) : Sys.ecam();
-    private static final int BUSES = Integer.getInteger("jkern.pci.buses", Sys.pciBuses());
+    private static final long ECAM = System.getProperty("jvmos.pci.ecam") != null ? parse(System.getProperty("jvmos.pci.ecam")) : Sys.ecam();
+    private static final int BUSES = Integer.getInteger("jvmos.pci.buses", Sys.pciBuses());
     private static long mmioNext, mmioEnd;
     private static MemorySegment ecam;
 
@@ -32,7 +32,7 @@ final class Pci {
 
     private static MemorySegment ecam() {
         if (ecam == null) {
-            String[] w = System.getProperty("jkern.pci.mmio", "0xc0000000:0xe0000000").split(":");
+            String[] w = System.getProperty("jvmos.pci.mmio", "0xc0000000:0xe0000000").split(":");
             mmioNext = parse(w[0]); mmioEnd = parse(w[1]);
             ecam = Sys.mmio(Sys.mmioMap(ECAM, (long) BUSES << 20), (long) BUSES << 20);
         }

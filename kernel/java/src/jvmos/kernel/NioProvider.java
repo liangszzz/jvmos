@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.util.Objects;
 import java.io.OutputStream;
@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * {@code java.nio} channels on top of the Java network stack ({@link NetStack}), so that unmodified
- * NIO servers (Tomcat, Netty, Jetty) run on it: {@code -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider}.
+ * NIO servers (Tomcat, Netty, Jetty) run on it: {@code -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider}.
  *
  * The stack is single threaded (the packet loop); application threads never touch it. They talk to it
  * through per-connection buffers and a command queue ({@link Kernel#post}):
@@ -70,15 +70,15 @@ public final class NioProvider extends SelectorProvider {
     static NetStack net() { return Kernel.net; }
 
     // ---- what the main class (an ordinary application on the class path) may do ----
-    // -Djkern.main.grant=8080,9090  TCP ports it may bind (empty: none; property absent: unrestricted)
-    // -Djkern.main.quota=conns:N    concurrent TCP connections (more are refused with RST)
-    static final java.util.Set<Integer> GRANT = parseGrant(System.getProperty("jkern.main.grant"));
-    static final int MAX_CONNS = parseConns(System.getProperty("jkern.main.quota", ""));
+    // -Djvmos.main.grant=8080,9090  TCP ports it may bind (empty: none; property absent: unrestricted)
+    // -Djvmos.main.quota=conns:N    concurrent TCP connections (more are refused with RST)
+    static final java.util.Set<Integer> GRANT = parseGrant(System.getProperty("jvmos.main.grant"));
+    static final int MAX_CONNS = parseConns(System.getProperty("jvmos.main.quota", ""));
     static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
     static volatile long refusedByQuota, deniedBinds, deniedConnects;
-    // -Djkern.main.connect=10.0.2.2:18555,10.0.2.3:*  destinations the main class may connect to (ip:port, port may be *;
+    // -Djvmos.main.connect=10.0.2.2:18555,10.0.2.3:*  destinations the main class may connect to (ip:port, port may be *;
     // "*" alone: any; empty: none; property absent: unrestricted)
-    static final java.util.Set<String> CONNECT = parseConnect(System.getProperty("jkern.main.connect"));
+    static final java.util.Set<String> CONNECT = parseConnect(System.getProperty("jvmos.main.connect"));
     private static java.util.Set<String> parseConnect(String s) {
         if (s == null) return null;
         java.util.Set<String> r = new java.util.HashSet<>();
@@ -101,13 +101,13 @@ public final class NioProvider extends SelectorProvider {
             if (c <= 0) continue;
             String k = kv.substring(0, c).trim();
             if (k.equals("conns")) n = Integer.parseInt(kv.substring(c + 1).trim());
-            else if (!k.equals("store") && !k.equals("heap") && !k.equals("cpu")) Kernel.log("jkern.main.quota: '" + k + "' is not enforced for the main class (only conns, store, heap and cpu are)");
+            else if (!k.equals("store") && !k.equals("heap") && !k.equals("cpu")) Kernel.log("jvmos.main.quota: '" + k + "' is not enforced for the main class (only conns, store, heap and cpu are)");
         }
         return n;
     }
 
-    // ---- optional event trace (-Djkern.nio.trace=true): where does a request spend its time?
-    static final boolean TRACE = Boolean.getBoolean("jkern.nio.trace");
+    // ---- optional event trace (-Djvmos.nio.trace=true): where does a request spend its time?
+    static final boolean TRACE = Boolean.getBoolean("jvmos.nio.trace");
     private static final java.util.concurrent.ConcurrentLinkedQueue<String> TR = new java.util.concurrent.ConcurrentLinkedQueue<>();
     static void tr(String ev) { if (TRACE) TR.add(String.format("%d %s %s", System.nanoTime() / 1000, Thread.currentThread().getName(), ev)); }
     static {
@@ -617,8 +617,8 @@ public final class NioProvider extends SelectorProvider {
 
     // ------------------------------------------------------------------ datagram channel (UDP)
     static final int DG_QUEUE_BYTES = 128 * 1024, DG_QUEUE_MAX = 512, DG_INFLIGHT_MAX = 256;
-    // -Djkern.main.udp=N  UDP channels the main class may have open at once (default 64)
-    static final int MAX_UDP = Integer.getInteger("jkern.main.udp", 64);
+    // -Djvmos.main.udp=N  UDP channels the main class may have open at once (default 64)
+    static final int MAX_UDP = Integer.getInteger("jvmos.main.udp", 64);
     static final java.util.concurrent.atomic.AtomicInteger UDP_LIVE = new java.util.concurrent.atomic.AtomicInteger();
     static volatile long udpDroppedFull;
 

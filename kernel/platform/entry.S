@@ -1,4 +1,4 @@
-/* jkern boot (PVH, 32-bit) + interrupt/syscall entry + context switch */
+/* jvmos boot (PVH, 32-bit) + interrupt/syscall entry + context switch */
 
 /* PVH ELF note: XEN_ELFNOTE_PHYS32_ENTRY (18) */
 	.section .note.Xen, "a"
@@ -290,9 +290,9 @@ uthread_trampoline:
 	jmp ret_to_frame
 
 /* lkl jmp_buf helpers (gcc builtins would need frame pointer juggling) */
-/* int jk_setjmp(u64 buf[8]) ; void jk_longjmp(u64 buf[8], int v) */
-	.globl jk_setjmp
-jk_setjmp:
+/* int jv_setjmp(u64 buf[8]) ; void jv_longjmp(u64 buf[8], int v) */
+	.globl jv_setjmp
+jv_setjmp:
 	movq %rbx, 0(%rdi)
 	movq %rbp, 8(%rdi)
 	movq %r12, 16(%rdi)
@@ -305,8 +305,8 @@ jk_setjmp:
 	movq %rdx, 56(%rdi)
 	xorl %eax, %eax
 	ret
-	.globl jk_longjmp
-jk_longjmp:
+	.globl jv_longjmp
+jv_longjmp:
 	movl %esi, %eax
 	testl %eax, %eax
 	jnz 1f

@@ -124,7 +124,7 @@ public class Cluster {
             ch.setReceiver(new Receiver() {
                 public void receive(org.jgroups.Message m) { if ((ME + other).equals(m.getObject())) heard.countDown(); }
             });
-            ch.connect("jkern-test");
+            ch.connect("jvmos-test");
             long end = System.nanoTime() + 60_000_000_000L;
             while (ch.getView().size() < 2 && System.nanoTime() < end) Thread.sleep(200);
             int size = ch.getView().size();
@@ -141,7 +141,7 @@ public class Cluster {
 
         step("Hazelcast default discovery forms a cluster of two", () -> {
             var config = new Config();
-            config.setClusterName("jkern-test");
+            config.setClusterName("jvmos-test");
             var hz = Hazelcast.newHazelcastInstance(config);
             long end = System.nanoTime() + 90_000_000_000L;
             while (hz.getCluster().getMembers().size() < 2 && System.nanoTime() < end) Thread.sleep(200);

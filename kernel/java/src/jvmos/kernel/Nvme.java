@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
@@ -19,7 +19,7 @@ final class Nvme implements BlockDev {
     private static final int CAP = 0x00, CC = 0x14, CSTS = 0x1c, AQA = 0x24, ASQ = 0x28, ACQ = 0x30, DOORBELL = 0x1000;
     private static final int QD = 64, ADMIN_QD = 16, MAXIO = 256 * 1024, SQE = 64, CQE = 16;
 
-    private static final boolean TRACE = Boolean.getBoolean("jkern.nvme.trace");
+    private static final boolean TRACE = Boolean.getBoolean("jvmos.nvme.trace");
     private final Pci.Dev pci;
     private final MemorySegment regs;
     private final int dstrd; // doorbell stride shift
@@ -230,7 +230,7 @@ final class Nvme implements BlockDev {
     }
 
     /**
-     * Destructive self test (-Djkern.nvme.selftest=true, only on a scratch disk): random writes of 512 bytes up to 1.5 MiB at
+     * Destructive self test (-Djvmos.nvme.selftest=true, only on a scratch disk): random writes of 512 bytes up to 1.5 MiB at
      * random 512-byte offsets in a 16 MiB region checked against an in-memory copy, with read-backs along the way.
      * Covers PRP lists, splitting at the transfer limit and (with 4 KiB blocks) read-modify-write of partial blocks.
      */

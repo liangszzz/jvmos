@@ -19,7 +19,7 @@ sudo -n env T=$T JAVA=$JAVA KROOT=$KROOT MODE=$MODE unshare -n bash -c '
     tc qdisc add dev tap0 root netem delay 5ms 2ms loss 2% reorder 10% duplicate 0.5% corrupt 0.1%
     PROPS="$PROPS -Dloss=0.02 -Dreorder=0.03 -Ddup=0.005"
   fi
-  $JAVA --enable-native-access=ALL-UNNAMED $PROPS -cp $T/cls jkern.kernel.TapTest > $T/server.log 2>&1 &
+  $JAVA --enable-native-access=ALL-UNNAMED $PROPS -cp $T/cls jvmos.kernel.TapTest > $T/server.log 2>&1 &
   S=$!
   for i in $(seq 100); do grep -q ready $T/server.log && break; sleep 0.1; done
   sleep 0.3

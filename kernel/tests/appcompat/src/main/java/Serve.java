@@ -29,7 +29,7 @@ public class Serve {
         System.out.println("SERVE transferTo " + java.util.Arrays.equals(Files.readAllBytes(to), java.util.Arrays.copyOfRange(data, 100, data.length)));
         Thread.ofVirtual().name("a-worker-of-the-application").start(() -> { try { Thread.sleep(600_000); } catch (InterruptedException e) { } });
         // the application must not be able to take the admin port's token or bind a port it was not granted
-        System.out.println("SERVE token property " + System.getProperty("jkern.admin.token.sha256", "-").length());
+        System.out.println("SERVE token property " + System.getProperty("jvmos.admin.token.sha256", "-").length());
         try (var s = new java.net.ServerSocket(9999)) { System.out.println("SERVE bound an ungranted port"); }
         catch (java.io.IOException e) { System.out.println("SERVE ungranted port refused"); }
         Thread.sleep(600_000);

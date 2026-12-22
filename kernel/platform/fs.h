@@ -1,6 +1,6 @@
 /* Native file system layer: vnodes, the ext4 reader and the syscall-facing VFS. */
-#ifndef JK_FS_H
-#define JK_FS_H
+#ifndef JV_FS_H
+#define JV_FS_H
 #include "kernel.h"
 
 enum { FS_E4 = 1, FS_TMP, FS_DEV };

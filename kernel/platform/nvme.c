@@ -1,6 +1,6 @@
 /* NVMe driver of the platform layer: the root file system (read only) and the disk /data is kept on. Page-granular like
  * blk.c, up to NSLOT commands in flight per controller, completion by MSI-X (with a timed re-check).
- * The Java driver (form C) is separate and uses the controllers this one does not keep. */
+ * The Java driver is separate and uses the controllers this one does not keep. */
 #include "kernel.h"
 #include "pci.h"
 
@@ -149,7 +149,7 @@ static int ctrl_init(int idx)
 	c->sectors = nsze * (c->lbs / 512);
 	c->bdf = (d->bus << 8) | (d->dev << 3) | d->fn;
 	c->up = true;
-	kprintf("jkern: nvme %02x:%02x.%d: %lu MiB, %d-byte blocks, %s\n", d->bus, d->dev, d->fn, c->sectors / 2048, c->lbs, msix ? "MSI-X" : "polled");
+	kprintf("jvmos: nvme %02x:%02x.%d: %lu MiB, %d-byte blocks, %s\n", d->bus, d->dev, d->fn, c->sectors / 2048, c->lbs, msix ? "MSI-X" : "polled");
 	return 0;
 }
 

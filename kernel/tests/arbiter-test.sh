@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The jvmos node agent's guest side, unmodified (/data/jvmos, built from a copy), against a jkern VM: STAT, MEM, RECLAIM from
+# The jvmos node agent's guest side, unmodified (/data/jvmos, built from a copy), against a jvmos VM: STAT, MEM, RECLAIM from
 # the host, and the reclaimed memory leaving the VM's footprint through the balloon.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
@@ -13,9 +13,9 @@ mkdir -p out; cp $JAR out/jvmos-agent.jar; rm -rf $W
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS="$KROOT/tests/appcompat/target/appcompat.jar $KROOT/out/jvmos-agent.jar" tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 LOG=/tmp/jv.log; PIDF=/tmp/jv.pid; rm -f $PIDF
 env BALLOON=1 JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 SMP=2 MEM=2G PIDFILE=$PIDF NET=user NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:18098-:9100 \
-  tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS -Xmx1400m --enable-native-access=jkern.kernel --illegal-native-access=deny \
-  -javaagent:/app/jvmos-agent.jar -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none \
-  -Djkern.ip=10.0.2.15 -Djkern.main=Serve -Djkern.args=fat -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+  tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS -Xmx1400m --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+  -javaagent:/app/jvmos-agent.jar -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none \
+  -Djvmos.ip=10.0.2.15 -Djvmos.main=Serve -Djvmos.args=fat -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &
 q=$!
 for i in $(seq 600); do grep -aq "SERVE garbage made\|panic\|fatal signal" $LOG && break; kill -0 $q 2>/dev/null || break; sleep 0.2; done
 ask() { python3 - "$1" <<'PY'

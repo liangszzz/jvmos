@@ -1,4 +1,4 @@
-package jkern.kernel;
+package jvmos.kernel;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -8,7 +8,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Keeps the wall clock right with SNTP (RFC 4330). Servers: {@code -Djkern.ntp=ip[:port],...}, else what DHCP offers.
+ * Keeps the wall clock right with SNTP (RFC 4330). Servers: {@code -Djvmos.ntp=ip[:port],...}, else what DHCP offers.
  * The clock is stepped (not slewed): at start, then every ten minutes if it is off by more than 100 ms.
  * System.nanoTime() does not move.
  */
@@ -19,12 +19,12 @@ final class Sntp {
 
     static List<Server> servers(List<Integer> fromDhcp) {
         List<Server> s = new ArrayList<>();
-        for (String x : System.getProperty("jkern.ntp", "").split(",")) {
+        for (String x : System.getProperty("jvmos.ntp", "").split(",")) {
             x = x.trim();
             if (x.isEmpty()) continue;
             int c = x.indexOf(':');
             try { s.add(new Server(NetStack.parseIp(c < 0 ? x : x.substring(0, c)), c < 0 ? 123 : Integer.parseInt(x.substring(c + 1)))); }
-            catch (RuntimeException e) { Kernel.log("jkern.ntp: bad server '" + x + "'"); }
+            catch (RuntimeException e) { Kernel.log("jvmos.ntp: bad server '" + x + "'"); }
         }
         if (s.isEmpty()) for (int ip : fromDhcp) s.add(new Server(ip, 123));
         return s;
@@ -34,7 +34,7 @@ final class Sntp {
     static void start(NetStack net, List<Server> servers) {
         if (servers.isEmpty()) return;
         var first = new java.util.concurrent.CountDownLatch(1);
-        Thread.ofPlatform().daemon().name("jkern-ntp").start(() -> {
+        Thread.ofPlatform().daemon().name("jvmos-ntp").start(() -> {
             boolean synced = false;
             for (;;) {
                 for (Server s : servers) {

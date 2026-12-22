@@ -1,4 +1,4 @@
-/* jkern: JVM in ring 0 of the machine. This file boots the platform layer. */
+/* jvmos: JVM in ring 0 of the machine. This file boots the platform layer. */
 #include "kernel.h"
 #include "fs.h"
 
@@ -27,7 +27,7 @@ void enable_cpu_features(void)
 
 static void parse_cmdline(void)
 {
-	/* "jk.key=value ... -- /path/prog args ... [virtio_mmio.device=...]" */
+	/* "jv.key=value ... -- /path/prog args ... [virtio_mmio.device=...]" */
 	static char buf[2048];
 	strcpy(buf, cmdline);
 	char *p = buf;
@@ -48,26 +48,26 @@ static void parse_cmdline(void)
 		}
 		if (in_args) { if (argc < 63) argv[argc++] = tok; continue; }
 		if (!strcmp(tok, "--")) { in_args = true; continue; }
-		if (!strncmp(tok, "jk.ncpu=", 8)) smp_ncpu = strtol(tok + 8, NULL, 10);
-		else if (!strncmp(tok, "jk.verbose=", 11)) verbose = strtol(tok + 11, NULL, 10);
-		else if (!strncmp(tok, "jk.trace=", 9)) syscall_trace(strtol(tok + 9, NULL, 10));
-		else if (!strncmp(tok, "jk.stats=", 9)) { show_stats = strtol(tok + 9, NULL, 10); { extern volatile int bkl_prof; bkl_prof = show_stats >= 3; } }
-		else if (!strncmp(tok, "jk.root=", 8)) { extern bool root_nvme; root_nvme = !strncmp(tok + 8, "nvme", 4); }
-		else if (!strncmp(tok, "jk.reboot=", 10)) { extern bool reboot_on_failure; reboot_on_failure = strtol(tok + 10, NULL, 10) != 0; }
-		else if (!strncmp(tok, "jk.data=", 8)) { extern bool data_nvme; data_nvme = !strncmp(tok + 8, "nvme", 4); }
-		else if (!strncmp(tok, "jk.app=", 7)) { extern bool app_nvme; app_nvme = !strncmp(tok + 7, "nvme", 4); }
-		else if (!strncmp(tok, "jk.virtio_irq_base=", 19)) { extern int virtio_irq_base; virtio_irq_base = strtol(tok + 19, NULL, 10); }
-		else if (!strncmp(tok, "jk.steal=", 9)) { extern u64 steal_ns; steal_ns = strtol(tok + 9, NULL, 10) * 1000; }
-		else if (!strncmp(tok, "jk.idlepoll=", 12)) { extern u64 idle_poll_ns; extern int idle_poll_set; idle_poll_ns = strtol(tok + 12, NULL, 10) * 1000; idle_poll_set = 1; }
-		else if (!strncmp(tok, "jk.sigtrace=", 12)) { extern int sig_trace; sig_trace = strtol(tok + 12, NULL, 10); }
-		else if (!strncmp(tok, "jk.slice=", 9)) { extern u64 timeslice_ns; timeslice_ns = strtol(tok + 9, NULL, 10) * 1000; }
-		else if (!strncmp(tok, "jk.javadev=", 11)) { extern u64 java_dev_base; java_dev_base = !strncmp(tok + 11, "net", 3) ? 1 : (u64)strtol(tok + 11, NULL, 16); }
-		else if (!strncmp(tok, "jk.env=", 7)) { if (envc < 63) envp[envc++] = tok + 7; }
+		if (!strncmp(tok, "jv.ncpu=", 8)) smp_ncpu = strtol(tok + 8, NULL, 10);
+		else if (!strncmp(tok, "jv.verbose=", 11)) verbose = strtol(tok + 11, NULL, 10);
+		else if (!strncmp(tok, "jv.trace=", 9)) syscall_trace(strtol(tok + 9, NULL, 10));
+		else if (!strncmp(tok, "jv.stats=", 9)) { show_stats = strtol(tok + 9, NULL, 10); { extern volatile int bkl_prof; bkl_prof = show_stats >= 3; } }
+		else if (!strncmp(tok, "jv.root=", 8)) { extern bool root_nvme; root_nvme = !strncmp(tok + 8, "nvme", 4); }
+		else if (!strncmp(tok, "jv.reboot=", 10)) { extern bool reboot_on_failure; reboot_on_failure = strtol(tok + 10, NULL, 10) != 0; }
+		else if (!strncmp(tok, "jv.data=", 8)) { extern bool data_nvme; data_nvme = !strncmp(tok + 8, "nvme", 4); }
+		else if (!strncmp(tok, "jv.app=", 7)) { extern bool app_nvme; app_nvme = !strncmp(tok + 7, "nvme", 4); }
+		else if (!strncmp(tok, "jv.virtio_irq_base=", 19)) { extern int virtio_irq_base; virtio_irq_base = strtol(tok + 19, NULL, 10); }
+		else if (!strncmp(tok, "jv.steal=", 9)) { extern u64 steal_ns; steal_ns = strtol(tok + 9, NULL, 10) * 1000; }
+		else if (!strncmp(tok, "jv.idlepoll=", 12)) { extern u64 idle_poll_ns; extern int idle_poll_set; idle_poll_ns = strtol(tok + 12, NULL, 10) * 1000; idle_poll_set = 1; }
+		else if (!strncmp(tok, "jv.sigtrace=", 12)) { extern int sig_trace; sig_trace = strtol(tok + 12, NULL, 10); }
+		else if (!strncmp(tok, "jv.slice=", 9)) { extern u64 timeslice_ns; timeslice_ns = strtol(tok + 9, NULL, 10) * 1000; }
+		else if (!strncmp(tok, "jv.javadev=", 11)) { extern u64 java_dev_base; java_dev_base = !strncmp(tok + 11, "net", 3) ? 1 : (u64)strtol(tok + 11, NULL, 16); }
+		else if (!strncmp(tok, "jv.env=", 7)) { if (envc < 63) envp[envc++] = tok + 7; }
 	}
 	argv[argc] = NULL; envp[envc] = NULL;
 }
 
-/* What the application disk says about starting Java: /deploy/jkern.conf holds options and properties (a java argument file),
+/* What the application disk says about starting Java: /deploy/jvmos.conf holds options and properties (a java argument file),
  * /deploy/env lines NAME=value for the environment (secrets go there: unlike the command line they are not printed). */
 static bool has(const u8 *buf, size_t len, const char *what)
 {
@@ -87,10 +87,10 @@ static void deployment(void)
 	size_t len;
 	int m = 0;
 	while (m < argc && strcmp(argv[m], "-m")) m++;
-	if (m < argc && fs_read_all("/deploy/jkern.conf", &buf, &len) >= 0) {
-		argv_insert(m, "@/deploy/jkern.conf"); /* before -m: it overrides what was said before */
-		/* another Java agent opens sockets before main: the network has to be up first (jkern.kernel.NetAgent) */
-		if (has(buf, len, "-javaagent:") && argc > 1) argv_insert(1 + (argv[1] && strstr(argv[0], "ld-linux") ? 1 : 0), "-javaagent:/formc/jkern-net.jar");
+	if (m < argc && fs_read_all("/deploy/jvmos.conf", &buf, &len) >= 0) {
+		argv_insert(m, "@/deploy/jvmos.conf"); /* before -m: it overrides what was said before */
+		/* another Java agent opens sockets before main: the network has to be up first (jvmos.kernel.NetAgent) */
+		if (has(buf, len, "-javaagent:") && argc > 1) argv_insert(1 + (argv[1] && strstr(argv[0], "ld-linux") ? 1 : 0), "-javaagent:/jvmos/jvmos-net.jar");
 		kfree(buf);
 	}
 	if (fs_read_all("/deploy/env", &buf, &len) >= 0) {
@@ -112,25 +112,25 @@ static void deployment(void)
 
 static void console_watch(void *arg);
 
-void jk_shutdown(int code)
+void jv_shutdown(int code)
 {
 	sti();
 	{ extern void fs_data_sync(void); fs_data_sync(); }
 	cli();
 	if (show_stats) {
 		extern volatile u64 stat_syscalls, stat_pf, stat_irqs, stat_switches;
-		kprintf("jkern: uptime %lu ms, syscalls %lu, page faults %lu, irqs %lu, switches %lu, resident %lu MiB, free %lu MiB\n",
+		kprintf("jvmos: uptime %lu ms, syscalls %lu, page faults %lu, irqs %lu, switches %lu, resident %lu MiB, free %lu MiB\n",
 			now_ns() / 1000000, stat_syscalls, stat_pf, stat_irqs, stat_switches,
 			vm_resident_pages() * 4 / 1024, pmm_free_pages() * 4 / 1024);
 		if (smp_ncpu > 1) {
 			extern volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns;
-			kprintf("jkern: smp: giant lock %lu acquisitions, %lu contended, %lu spins; %lu ipis, %lu shootdowns\n",
+			kprintf("jvmos: smp: giant lock %lu acquisitions, %lu contended, %lu spins; %lu ipis, %lu shootdowns\n",
 				stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns);
 		}
 		if (show_stats > 1) syscall_stats();
 		{ extern void e4_stats(void); e4_stats(); }
 	}
-	kprintf("jkern: exit %d\n", code);
+	kprintf("jvmos: exit %d\n", code);
 	poweroff(code);
 }
 
@@ -158,7 +158,7 @@ void kmain(void *start_info)
 		extern int acpi_ecam_buses, pci_buses;
 		if (acpi_ecam) { pci_ecam = acpi_ecam; pci_buses = acpi_ecam_buses; }
 		extern void iommu_init(bool test, bool keep);
-		iommu_init(strstr(cmdline, "jk.iommu.test=1") != NULL, strstr(cmdline, "jk.iommu=keep") != NULL);
+		iommu_init(strstr(cmdline, "jv.iommu.test=1") != NULL, strstr(cmdline, "jv.iommu=keep") != NULL);
 	}
 	time_init();
 	sched_init();
@@ -171,13 +171,13 @@ void kmain(void *start_info)
 	}
 	{
 		extern int acpi_ncpu;
-		if (smp_ncpu <= 0) smp_ncpu = acpi_ncpu > 0 ? MIN(acpi_ncpu, MAX_CPUS) : 1; /* jk.ncpu=0: all */
+		if (smp_ncpu <= 0) smp_ncpu = acpi_ncpu > 0 ? MIN(acpi_ncpu, MAX_CPUS) : 1; /* jv.ncpu=0: all */
 	}
 	smp_boot();
-	kprintf("jkern: platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);
+	kprintf("jvmos: platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);
 	fs_boot(devices);
 	deployment();
-	if (!argc) { kprintf("jkern: nothing to run\n"); jk_shutdown(0); }
+	if (!argc) { kprintf("jvmos: nothing to run\n"); jv_shutdown(0); }
 	{ extern void mm_guard_null(void); mm_guard_null(); }
 	exec_start(argc, argv, envc, envp);
 	thread_create_kernel("console", console_watch, NULL);
@@ -190,7 +190,7 @@ void kmain(void *start_info)
 			extern volatile u64 stat_syscalls, stat_pf, stat_irqs, stat_switches;
 			static u64 l[4];
 			u64 c[4] = { stat_syscalls, stat_pf, stat_irqs, stat_switches };
-			kprintf("jkern-stats: syscalls %lu pf %lu irqs %lu switches %lu (per 5 s)\n",
+			kprintf("jvmos-stats: syscalls %lu pf %lu irqs %lu switches %lu (per 5 s)\n",
 				c[0] - l[0], c[1] - l[1], c[2] - l[2], c[3] - l[3]);
 			memcpy(l, c, sizeof l);
 			{ /* top system calls in this interval */
@@ -200,7 +200,7 @@ void kmain(void *start_info)
 					int b = -1; u64 bd = 0;
 					for (int i = 0; i < 512; i++) { u64 d = sc_hist[i] - hl[i]; if (d > bd) { bd = d; b = i; } }
 					if (b < 0 || bd < 1000) break;
-					kprintf("jkern-top-syscall: nr %d count %lu\n", b, bd);
+					kprintf("jvmos-top-syscall: nr %d count %lu\n", b, bd);
 					hl[b] = sc_hist[b];
 				}
 				for (int i = 0; i < 512; i++) hl[i] = sc_hist[i];
@@ -213,7 +213,7 @@ void kmain(void *start_info)
 						if (b < 0 || bd < 100000) break;
 						const char *nm = "?";
 						for (struct thread *t = all_threads; t; t = t->all_next) if (t->tid == b) nm = t->comm;
-						kprintf("jkern-clock-callers: tid %d (%s) %lu\n", b, nm, bd);
+						kprintf("jvmos-clock-callers: tid %d (%s) %lu\n", b, nm, bd);
 						tl[b] = clk_tid[b];
 					}
 					for (int i = 0; i < 1024; i++) tl[i] = clk_tid[i];
@@ -223,7 +223,7 @@ void kmain(void *start_info)
 				extern volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns;
 				static u64 sl[5];
 				u64 d[5] = { stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns };
-				kprintf("jkern-smp: lock %lu contended %lu spins %lu ipis %lu shootdowns %lu (per 5 s)\n",
+				kprintf("jvmos-smp: lock %lu contended %lu spins %lu ipis %lu shootdowns %lu (per 5 s)\n",
 					d[0] - sl[0], d[1] - sl[1], d[2] - sl[2], d[3] - sl[3], d[4] - sl[4]);
 				memcpy(sl, d, sizeof sl);
 				{ extern void bkl_prof_dump(void); bkl_prof_dump(); }
@@ -244,9 +244,9 @@ static void console_watch(void *arg)
 		irq_restore(f);
 		while (inb(0x3fd) != 0xff && (inb(0x3fd) & 1)) {
 			if (inb(0x3f8) != 3) continue;
-			if (asked) { kprintf("jkern: stopping now\n"); jk_shutdown(130); }
+			if (asked) { kprintf("jvmos: stopping now\n"); jv_shutdown(130); }
 			asked = true;
-			kprintf("jkern: stop requested on the console, sending SIGTERM\n");
+			kprintf("jvmos: stop requested on the console, sending SIGTERM\n");
 			extern long sys_tgkill(int tgid, int tid, int sig);
 			sys_tgkill(1, 1, 15);
 		}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Two jkern machines on a private network of their own (a QEMU socket link): IPv4 multicast with the JDK's two APIs, then
+# Two jvmos machines on a private network of their own (a QEMU socket link): IPv4 multicast with the JDK's two APIs, then
 # JGroups and Hazelcast finding each other with their default settings.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
@@ -8,9 +8,9 @@ IMG=$KROOT/out/root-cl.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tes
 start() { # start <a|b> <ip> <mac> <netdev>
   rm -f /tmp/mc-$1.pid
   env JAVADEV=1 DISK=$KROOT/out/root-cl.ext4 SMP=2 MEM=2G PIDFILE=/tmp/mc-$1.pid NET=user NETDEV="$4" MAC=$3 \
-    tools/run.sh --module-path /formc/mods --add-modules $JK_MODS,jdk.unsupported $JK_JVMFLAGS --enable-native-access=jkern.kernel,ALL-UNNAMED --illegal-native-access=deny \
-    -cp /app/cluster.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=$2 \
-    -Djkern.main=Cluster -Djkern.args=$1 -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > /tmp/mc-$1.log 2>&1 < /dev/null &
+    tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS,jdk.unsupported $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
+    -cp /app/cluster.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=$2 \
+    -Djvmos.main=Cluster -Djvmos.args=$1 -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > /tmp/mc-$1.log 2>&1 < /dev/null &
 }
 PORT=18199
 start a 10.7.0.1 52:54:00:00:07:01 "socket,id=n0,listen=127.0.0.1:$PORT"; A=$!

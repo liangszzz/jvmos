@@ -4,15 +4,15 @@
 fails=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fails=$((fails+1)); }
 (cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/bd-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/bd-mvn.log; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
-DATA=$KROOT/out/jk-big.img; LOG=/tmp/bd.log; PIDF=/tmp/bd.pid
-rm -f $DATA; truncate -s 4G $DATA; printf JKDATA01 | dd of=$DATA conv=notrunc status=none
+DATA=$KROOT/out/jv-big.img; LOG=/tmp/bd.log; PIDF=/tmp/bd.pid
+rm -f $DATA; truncate -s 4G $DATA; printf JVDATA01 | dd of=$DATA conv=notrunc status=none
 for mode in write verify; do
   echo "== $mode"
   rm -f $PIDF
   env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 VOL=$DATA SMP=2 MEM=1G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user \
-    tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS -Xmx256m --enable-native-access=jkern.kernel,ALL-UNNAMED --illegal-native-access=deny \
-    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 \
-    -Djkern.main=Big -Djkern.args=$mode -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > $LOG 2>&1 < /dev/null &
+    tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS -Xmx256m --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
+    -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
+    -Djvmos.main=Big -Djvmos.args=$mode -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &
   Q=$!
   for i in $(seq 3000); do grep -aq "panic\|fatal signal" $LOG && break; kill -0 $Q 2>/dev/null || break; sleep 0.2; done
   [ -f $PIDF ] && kill -0 $(cat $PIDF) 2>/dev/null && kill $(cat $PIDF); wait $Q 2>/dev/null

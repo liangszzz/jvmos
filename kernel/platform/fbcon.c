@@ -79,5 +79,5 @@ void fbcon_init(void)
 	memset(cells, ' ', sizeof cells);
 	for (u32 y = 0; y < fb_height; y++) memset(fb + (u64)y * fb_pitch, 0, fb_width * (fb_bpp / 8));
 	memset(shown, ' ', sizeof shown);
-	kprintf("jkern: screen %ux%u, %u bits, %dx%d text\n", fb_width, fb_height, fb_bpp, cols, rows);
+	kprintf("jvmos: screen %ux%u, %u bits, %dx%d text\n", fb_width, fb_height, fb_bpp, cols, rows);
 }

@@ -81,7 +81,7 @@ static int vblk_init(struct vblk *d, u64 base, int gsi)
 {
 	d->regs = (volatile u8 *)base;
 	if (rd(d, R_MAGIC) != 0x74726976 || rd(d, R_DEVICE_ID) != 2) return -2;
-	if (rd(d, R_VERSION) != 1) { kprintf("jkern: blk: only the legacy virtio-mmio interface is implemented\n"); return -3; }
+	if (rd(d, R_VERSION) != 1) { kprintf("jvmos: blk: only the legacy virtio-mmio interface is implemented\n"); return -3; }
 	wr(d, R_STATUS, 0);
 	wr(d, R_STATUS, 1 | 2);
 	d->flush = rd(d, R_HOST_FEATURES) & VIRTIO_BLK_F_FLUSH;
@@ -106,7 +106,7 @@ static int vblk_init(struct vblk *d, u64 base, int gsi)
 	irq_register(d->vec, blk_irq);
 	ioapic_route(gsi, d->vec, false);
 	wr(d, R_STATUS, 1 | 2 | 4);
-	kprintf("jkern: virtio-blk %lx (gsi %d): %lu MiB\n", base, gsi, d->sectors / 2048);
+	kprintf("jvmos: virtio-blk %lx (gsi %d): %lu MiB\n", base, gsi, d->sectors / 2048);
 	return 0;
 }
 
@@ -156,7 +156,7 @@ static long blk_xfer(struct vblk *d, int type, u64 sector, const u64 *pages, int
 }
 
 /* ---- the data disk (/data) ----
-   Claimed only if it says it is ours: the disk, or one partition of its GPT, starts with "JKDATA01". Everything else is only
+   Claimed only if it says it is ours: the disk, or one partition of its GPT, starts with "JVDATA01". Everything else is only
    read, never written; reads and writes of /data cannot leave the disk or partition that carries the mark. */
 extern int nvme_disk(int idx, u64 *sectors, int *lbs);
 extern void nvme_release(int idx);
@@ -180,8 +180,8 @@ static long raw_io(bool nvme, int unit, bool write, u64 sector, const u64 *pages
 }
 
 /* what a disk or partition says it is, by its first page */
-static bool is_data(const u8 *p) { return !memcmp(p, "JKDATA01", 8); }
-static bool is_app(const u8 *p) { return !memcmp(p, "jkern.conf\0", 11) && !memcmp(p + 257, "ustar", 5); }
+static bool is_data(const u8 *p) { return !memcmp(p, "JVDATA01", 8); }
+static bool is_app(const u8 *p) { return !memcmp(p, "jvmos.conf\0", 11) && !memcmp(p + 257, "ustar", 5); }
 static bool marked(bool nvme, int unit, u64 sector, u64 pg, bool (*is)(const u8 *)) { return !raw_io(nvme, unit, false, sector, &pg, 1) && is((u8 *)pg); }
 
 /* the byte at offset off of the disk, through the one-page cache pg (which holds the page at *have) */
@@ -230,8 +230,8 @@ static bool claim(bool nvme, int unit, u64 sectors, int lbs)
 	int part;
 	if (data.on || sectors < 512 || !find(nvme, unit, sectors, lbs, is_data, &start, &len, &part) || len < 512) return false;
 	data.on = true; data.nvme = nvme; data.unit = unit; data.start = start; data.sectors = len;
-	if (part) kprintf("jkern: /data disk: partition %d of %s, %lu MiB\n", part, nvme ? "an NVMe disk" : "a virtio disk", len / 2048);
-	else kprintf("jkern: /data disk: a whole %s disk, %lu MiB\n", nvme ? "NVMe" : "virtio", len / 2048);
+	if (part) kprintf("jvmos: /data disk: partition %d of %s, %lu MiB\n", part, nvme ? "an NVMe disk" : "a virtio disk", len / 2048);
+	else kprintf("jvmos: /data disk: a whole %s disk, %lu MiB\n", nvme ? "NVMe" : "virtio", len / 2048);
 	return true;
 }
 
@@ -288,7 +288,7 @@ int blk_data_probe(u64 base, int gsi)
 	d->up = false; wr(d, R_STATUS, 0);
 	return -1;
 }
-/* jk.data=nvme: look for the mark on the NVMe disks. Those without it are stopped again and left to Java. */
+/* jv.data=nvme: look for the mark on the NVMe disks. Those without it are stopped again and left to Java. */
 void blk_probe_nvme(bool want_data, bool want_app)
 {
 	for (int i = 0; (want_data && !data.on) || (want_app && !app.on); i++) {
@@ -299,8 +299,8 @@ void blk_probe_nvme(bool want_data, bool want_app)
 		if (want_app) load_app(true, i, sectors, lbs); /* may be another partition of the disk /data is on */
 		if (!(want_data && claim(true, i, sectors, lbs))) nvme_release(i);
 	}
-	if (want_data && !data.on) kprintf("jkern: jk.data=nvme: no NVMe disk or partition is marked JKDATA01, /data stays in memory\n");
-	if (want_app && !app.on) kprintf("jkern: jk.app=nvme: no NVMe disk or partition holds an application archive\n");
+	if (want_data && !data.on) kprintf("jvmos: jv.data=nvme: no NVMe disk or partition is marked JVDATA01, /data stays in memory\n");
+	if (want_app && !app.on) kprintf("jvmos: jv.app=nvme: no NVMe disk or partition holds an application archive\n");
 }
 u64 blk_data_blocks(void) { return data.on ? data.sectors / 8 : 0; }
 /* n pages from/to 4 KiB block `blk` of the data disk */
@@ -326,7 +326,7 @@ void blk_ram_init(void)
 {
 	blk_sectors = ramroot_size / 512;
 	ram_up = true;
-	kprintf("jkern: root image in memory: %lu MiB at %lx\n", ramroot_size >> 20, ramroot_base);
+	kprintf("jvmos: root image in memory: %lu MiB at %lx\n", ramroot_size >> 20, ramroot_base);
 }
 
 /* read n pages starting at 4 KiB block `blk` into the (physical == virtual) pages */

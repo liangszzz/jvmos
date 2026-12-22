@@ -1,11 +1,11 @@
 package app.items;
 
-import jkern.api.App;
-import jkern.api.Caps;
+import jvmos.api.App;
+import jvmos.api.Caps;
 
 import java.nio.charset.StandardCharsets;
 
-/** Same catalogue and JSON as V6Server (form A/B benchmark), served through the Java kernel path. */
+/** A small catalogue served as JSON through the Java kernel path. */
 public final class ItemsApp implements App {
     static final String[] NAMES = new String[10_000];
     static { for (int i = 0; i < NAMES.length; i++) NAMES[i] = "item-" + i + "-" + Integer.toHexString(i * 2654435761L > 0 ? i * 31 : i); }

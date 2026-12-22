@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Port grants and connection quota of the main class (NioProvider): jkern.main.grant / jkern.main.quota
+# Port grants and connection quota of the main class (NioProvider): jvmos.main.grant / jvmos.main.quota
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 sb_image || exit 1
 fails=0
@@ -7,18 +7,18 @@ ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails+1)); }
 boot() { # boot <java -D args...>; waits until port answers or 25 s
   rm -f /tmp/gr.pid
-  (env JAVADEV=1 DISK=$KROOT/out/root-sb.ext4 SMP=2 MEM=1G PIDFILE=/tmp/gr.pid NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080 NET=user taskset -c 2-5 tools/run.sh --module-path /formc/mods --add-modules $JK_MODS $JK_JVMFLAGS --enable-native-access=jkern.kernel --illegal-native-access=deny -cp /app/sbmin.jar -Djava.nio.channels.spi.SelectorProvider=jkern.kernel.NioProvider -Djkern.apps=/none -Djkern.ip=10.0.2.15 -Djkern.main=org.springframework.boot.loader.launch.JarLauncher "$@" -Xshare:auto -m jkern.kernel/jkern.kernel.Kernel > /tmp/gr.log 2>&1 < /dev/null &)
+  (env JAVADEV=1 DISK=$KROOT/out/root-sb.ext4 SMP=2 MEM=1G PIDFILE=/tmp/gr.pid NETDEV=user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080 NET=user taskset -c 2-5 tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny -cp /app/sbmin.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 -Djvmos.main=org.springframework.boot.loader.launch.JarLauncher "$@" -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > /tmp/gr.log 2>&1 < /dev/null &)
   for i in $(seq 250); do curl -sf --max-time 1 http://127.0.0.1:18090/hello >/dev/null && return 0; grep -q "failed:" /tmp/gr.log && return 1; sleep 0.1; done; return 1
 }
 stop() { kill $(cat /tmp/gr.pid) 2>/dev/null; sleep 1; }
 
 echo "== port not granted"
-if boot -Djkern.main.grant=9999; then bad "Tomcat started on a port that was not granted"; else ok "Tomcat could not start"; fi
+if boot -Djvmos.main.grant=9999; then bad "Tomcat started on a port that was not granted"; else ok "Tomcat could not start"; fi
 grep -q "bind denied: port 8080 is not granted" /tmp/gr.log && ok "kernel logged the denied bind" || bad "no 'bind denied' log line"
 stop
 
 echo "== port granted, 4 concurrent connections allowed"
-if boot -Djkern.main.grant=8080 -Djkern.main.quota=conns:4; then ok "Tomcat started on the granted port"; else bad "Tomcat did not start"; fi
+if boot -Djvmos.main.grant=8080 -Djvmos.main.quota=conns:4; then ok "Tomcat started on the granted port"; else bad "Tomcat did not start"; fi
 python3 - <<'PY'
 import socket, time
 def probe(n):

@@ -29,7 +29,7 @@ static inline void tlb_poll(void)
 	}
 }
 
-/* lock profile (jk.stats>=3): who takes the lock, by return address */
+/* lock profile (jv.stats>=3): who takes the lock, by return address */
 volatile int bkl_prof;
 static struct { u64 addr, n, cont; } prof[256];
 static void prof_add(u64 a, bool cont)
@@ -46,7 +46,7 @@ void bkl_prof_dump(void)
 		int b = -1;
 		for (int i = 0; i < 256; i++) if (prof[i].addr && (b < 0 || prof[i].n > prof[b].n)) b = i;
 		if (b < 0 || !prof[b].n) break;
-		kprintf("jkern-lockprof: %lx n=%lu contended=%lu\n", prof[b].addr, prof[b].n, prof[b].cont);
+		kprintf("jvmos-lockprof: %lx n=%lu contended=%lu\n", prof[b].addr, prof[b].n, prof[b].cont);
 		prof[b].n = 0;
 	}
 	memset(prof, 0, sizeof prof);
@@ -158,10 +158,10 @@ void smp_boot(void)
 		u64 t = now_ns();
 		while (!(online_mask & (1UL << i)) && now_ns() - t < 1000000000UL) cpu_relax();
 		if (!(online_mask & (1UL << i))) {
-			kprintf("jkern: cpu %d did not start\n", i);
+			kprintf("jvmos: cpu %d did not start\n", i);
 			smp_ncpu = i; /* CPUs are brought up in order: use what we have */
 			break;
 		}
 	}
-	kprintf("jkern: %d cpu(s) online\n", smp_ncpu);
+	kprintf("jvmos: %d cpu(s) online\n", smp_ncpu);
 }

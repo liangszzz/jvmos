@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class Hello {
     @GetMapping("/hello")
-    public String hello(@RequestParam(defaultValue = "jkern") String name) { return "hello " + name + "\n"; }
+    public String hello(@RequestParam(defaultValue = "jvmos") String name) { return "hello " + name + "\n"; }
 
     /** n bytes of a deterministic pattern: byte i = (i % 251) * 131 + 7 */
     @GetMapping(value = "/size/{n}", produces = "application/octet-stream")
@@ -26,27 +26,27 @@ public class Hello {
         return body.length + " " + java.util.HexFormat.of().formatHex(md.digest(body)) + "\n";
     }
 
-    // ---- the persistent store (jkern.api.Store): a data disk managed by the Java kernel
+    // ---- the persistent store (jvmos.api.Store): a data disk managed by the Java kernel
     @PutMapping("/kv/{key}")
     public String kvPut(@PathVariable String key, @RequestBody(required = false) byte[] body) throws Exception {
-        jkern.api.Store.system().put(key, body == null ? new byte[0] : body);
+        jvmos.api.Store.system().put(key, body == null ? new byte[0] : body);
         return "stored " + key + "\n";
     }
 
     @GetMapping(value = "/kv/{key}", produces = "application/octet-stream")
     public org.springframework.http.ResponseEntity<byte[]> kvGet(@PathVariable String key) throws Exception {
-        byte[] v = jkern.api.Store.system().get(key);
+        byte[] v = jvmos.api.Store.system().get(key);
         return v == null ? org.springframework.http.ResponseEntity.notFound().build() : org.springframework.http.ResponseEntity.ok(v);
     }
 
     @DeleteMapping("/kv/{key}")
     public org.springframework.http.ResponseEntity<String> kvDelete(@PathVariable String key) throws Exception {
-        return jkern.api.Store.system().delete(key) ? org.springframework.http.ResponseEntity.ok("deleted\n") : org.springframework.http.ResponseEntity.notFound().build();
+        return jvmos.api.Store.system().delete(key) ? org.springframework.http.ResponseEntity.ok("deleted\n") : org.springframework.http.ResponseEntity.notFound().build();
     }
 
     @GetMapping("/kv")
     public String kvKeys(@RequestParam(defaultValue = "") String prefix) {
-        var s = jkern.api.Store.system();
+        var s = jvmos.api.Store.system();
         return String.join("\n", s.keys(prefix)) + "\n" + s.liveBytes() + " live bytes\n";
     }
 
@@ -99,7 +99,7 @@ public class Hello {
         return "wedge ended " + (x > 0) + "\n";
     }
 
-    // ---- name resolution and UDP (jkern DnsProvider, NioProvider datagram channels)
+    // ---- name resolution and UDP (jvmos DnsProvider, NioProvider datagram channels)
     @GetMapping("/resolve")
     public String resolve(@RequestParam String name) {
         long t = System.nanoTime();

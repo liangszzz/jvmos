@@ -1,4 +1,4 @@
-/* The application disk, included by fs.c: a tar archive (ustar) whose first member is "jkern.conf", on a disk or GPT
+/* The application disk, included by fs.c: a tar archive (ustar) whose first member is "jvmos.conf", on a disk or GPT
  * partition of its own (blk.c finds it). It is unpacked into memory under /deploy, so a new version of the application, its
  * configuration or its secrets is a new archive and a restart; the root image stays as it is. */
 
@@ -67,5 +67,5 @@ void fs_deploy(u64 size)
 		}
 		off += (len + 511) & ~511UL;
 	}
-	kprintf("jkern: application disk: %lu files, %lu MiB in /deploy, %lu ms\n", files, bytes >> 20, (now_ns() - t0) / 1000000);
+	kprintf("jvmos: application disk: %lu files, %lu MiB in /deploy, %lu ms\n", files, bytes >> 20, (now_ns() - t0) / 1000000);
 }
