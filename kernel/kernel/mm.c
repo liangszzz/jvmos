@@ -1,6 +1,5 @@
 /* physical frames, kernel heap, and the (single) user address space */
 #include "kernel.h"
-#include "lklnr.h"
 #include "fs.h"
 
 extern char kernel_end[];
@@ -248,9 +247,8 @@ void mm_guard_null(void)
 #define EEXIST 17
 #define EFAULT 14
 
-/* A file mapping holds its own LKL file descriptor (dup of the caller's), shared by the VMAs
-   that map it. Pages are read on first touch (fault-around), not at mmap time. */
-struct mfile { int fd; int refs; struct file *file; bool shared; };
+/* A file mapping holds its own reference to the open file, shared by the VMAs that map it. Pages are read on first touch (fault-around), not at mmap time. */
+struct mfile { int refs; struct file *file; bool shared; };
 struct vma { u64 start, end; u32 prot, flags; struct mfile *file; u64 off; struct vma *next; };
 static struct vma *vmas;
 static u64 resident;
@@ -267,26 +265,13 @@ u64 vm_vsize(void)
 	return n;
 }
 
-/* LKL cannot be entered with the VMA list in an intermediate state, so closes are queued */
-static int close_q[256], nclose;
 static void mfile_put(struct mfile *m)
 {
 	if (!m || --m->refs > 0) return;
-	if (nolkl) { if (m->shared) fs_file_map(m->file, -1); fs_fput(m->file); }
-	else if (nclose < 256) close_q[nclose++] = m->fd;
+	if (m->shared) fs_file_map(m->file, -1);
+	fs_fput(m->file);
 	kfree(m);
 }
-static void mm_flush(void)
-{
-	for (;;) {
-		u64 f = irq_save();
-		int fd = nclose ? close_q[--nclose] : -1;
-		irq_restore(f);
-		if (fd < 0) return;
-		lkl_sys(LNR_close, fd, 0, 0, 0, 0, 0);
-	}
-}
-
 static u64 *pt_walk(u64 va, bool create)
 {
 	u64 *t = (u64 *)(read_cr3() & PTE_ADDR);
@@ -440,17 +425,14 @@ long sys_mmap(u64 addr, u64 len, u64 prot, u64 flags, s64 fd, u64 off)
 	len = ALIGN_UP(len, PAGE_SIZE);
 	bool anon = flags & MAP_ANONYMOUS;
 	struct mfile *mf = NULL;
-	mm_flush();
 	if (!anon) {
 		/* private (copy-on-first-touch) file mapping: keep our own descriptor, read on fault */
 		struct file *nf = NULL;
-		long nfd = -9;
-		if (nolkl) { nf = fs_fget(fd); if (!nf) return -9; nfd = 0; }
-		else nfd = lkl_sys(LNR_dup, fd, 0, 0, 0, 0, 0);
-		if (nfd < 0) return nfd;
+		nf = fs_fget(fd);
+		if (!nf) return -9;
 		mf = kmalloc(sizeof *mf);
-		mf->fd = (int)nfd; mf->file = nf; mf->refs = 1; /* this reference is dropped below */
-		mf->shared = nolkl && (flags & MAP_SHARED) && fs_file_shared(nf);
+		mf->file = nf; mf->refs = 1; /* this reference is dropped below */
+		mf->shared = (flags & MAP_SHARED) && fs_file_shared(nf);
 		if (mf->shared) fs_file_map(nf, 1);
 	}
 	u64 f = irq_save();
@@ -461,7 +443,7 @@ long sys_mmap(u64 addr, u64 len, u64 prot, u64 flags, s64 fd, u64 off)
 		vma_remove(addr, addr + len);
 		at = addr;
 	} else if (flags & MAP_FIXED_NOREPLACE) {
-		if (!range_free(addr, addr + len)) { mfile_put(mf); irq_restore(f); mm_flush(); return -EEXIST; }
+		if (!range_free(addr, addr + len)) { mfile_put(mf); irq_restore(f); return -EEXIST; }
 		at = addr;
 	} else if (addr && !(addr & (PAGE_SIZE - 1)) && range_free(addr, addr + len)) {
 		at = addr;
@@ -472,19 +454,16 @@ long sys_mmap(u64 addr, u64 len, u64 prot, u64 flags, s64 fd, u64 off)
 	vma_insert(at, at + len, prot, flags & (MAP_SHARED | MAP_PRIVATE), mf, off);
 	mfile_put(mf);
 	irq_restore(f);
-	mm_flush();
 	return at;
 fail:
 	mfile_put(mf);
 	irq_restore(f);
-	mm_flush();
 	return -ENOMEM;
 }
 
 /* fill [ws, we) of a file mapping around va from the file; called with interrupts off, may sleep */
 static int file_fault(struct vma *v, u64 va)
 {
-	if (current->in_lkl) panic("jkern: file-mapping fault at %lx inside LKL (buffer not prefaulted)", va);
 	u64 ws = MAX(v->start, ALIGN_DOWN(va, FAULT_AROUND)), we = MIN(v->end, ws + FAULT_AROUND);
 	struct mfile *mf = v->file;
 	u64 foff = v->off + (ws - v->start);
@@ -500,8 +479,7 @@ static int file_fault(struct vma *v, u64 va)
 	}
 	mf->refs++;
 	u8 *buf = kmalloc(we - ws);
-	long r = nolkl ? fs_file_pread(mf->file, buf, we - ws, foff) /* sleeps for the disk */
-		       : lkl_sys(LNR_pread64, mf->fd, (long)buf, we - ws, foff, 0, 0); /* sleeps with IRQs on */
+	long r = fs_file_pread(mf->file, buf, we - ws, foff); /* sleeps for the disk */
 	if (r < 0) r = 0;
 	stat_file_faults++;
 	/* the address space may have changed while we slept: map only what still maps this file */
@@ -525,7 +503,7 @@ static int file_fault(struct vma *v, u64 va)
 	return 0; /* the faulting access is retried (and faults again if the mapping went away) */
 }
 
-/* Fault in the file-mapped pages of a user buffer before LKL touches it (LKL is not re-entrant) */
+/* Fault in the file-mapped pages of a user buffer before the kernel copies to or from it */
 void vm_prefault(u64 addr, u64 len)
 {
 	if (!len || addr + len <= file_lo || addr >= file_hi) return;
@@ -551,7 +529,6 @@ void vm_prefault(u64 addr, u64 len)
 		a += PAGE_SIZE;
 	}
 	irq_restore(f);
-	mm_flush();
 }
 
 long sys_munmap(u64 addr, u64 len)
@@ -562,7 +539,6 @@ long sys_munmap(u64 addr, u64 len)
 	u64 f = irq_save();
 	vma_remove(addr, addr + len);
 	irq_restore(f);
-	mm_flush();
 	return 0;
 }
 
@@ -634,7 +610,6 @@ long sys_mremap(u64 old, u64 oldlen, u64 newlen, u64 flags, u64 newaddr)
 	vma_remove(old, old + oldlen);
 	mfile_put(mf);
 	irq_restore(f);
-	mm_flush();
 	return at;
 }
 

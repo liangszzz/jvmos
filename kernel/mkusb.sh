@@ -19,10 +19,10 @@ insmod part_gpt
 insmod fat
 search --no-floppy --file --set=root /jkern/root.img
 echo "grub: loading jkern (this takes a while from a slow stick)"
-multiboot2 /jkern/jkern.elf jk.ncpu=0 jk.nolkl=1 jk.verbose=0 ${EXTRA:-} -- /lib64/ld-linux-x86-64.so.2 /jre/bin/java $*
+multiboot2 /jkern/jkern.elf jk.ncpu=0 jk.verbose=0 ${EXTRA:-} -- /lib64/ld-linux-x86-64.so.2 /jre/bin/java $*
 module2 /jkern/root.img
 boot
 CFG
 grub-mkstandalone -O x86_64-efi -o $W/bootx64.efi "boot/grub/grub.cfg=$W/grub.cfg"
-python3 $FBC/tools/mkgptfat.py "$OUT" /EFI/BOOT/BOOTX64.EFI=$W/bootx64.efi /jkern/jkern.elf=$FBC/kernel/jkern-c.elf /jkern/root.img=$W/root.img
+python3 $FBC/tools/mkgptfat.py "$OUT" /EFI/BOOT/BOOTX64.EFI=$W/bootx64.efi /jkern/jkern.elf=$FBC/kernel/jkern.elf /jkern/root.img=$W/root.img
 echo "$OUT: $(($(stat -c %s "$OUT") >> 20)) MiB"

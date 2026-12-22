@@ -1,4 +1,4 @@
-/* Native file system layer (no LKL): vnodes, the ext4 reader and the syscall-facing VFS. */
+/* Native file system layer: vnodes, the ext4 reader and the syscall-facing VFS. */
 #ifndef JK_FS_H
 #define JK_FS_H
 #include "kernel.h"
@@ -77,7 +77,6 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 struct file *fs_fget(long fd);
 void fs_fput(struct file *f);
 long fs_file_pread(struct file *f, void *buf, u64 len, u64 off);
-extern bool nolkl;
 void fs_data_sync(void); /* commit /data to its disk */
 /* shared mappings of tmpfs files (mm.c): the file's own pages are mapped */
 bool fs_file_shared(struct file *f);

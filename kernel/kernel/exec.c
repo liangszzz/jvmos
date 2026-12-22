@@ -1,6 +1,5 @@
 /* start the (single) process: load the ELF interpreter and jump to it in ring 0 */
 #include "kernel.h"
-#include "lklnr.h"
 #include "fs.h"
 
 struct ehdr { u8 ident[16]; u16 type, machine; u32 version; u64 entry, phoff, shoff; u32 flags; u16 ehsize, phentsize, phnum, shentsize, shnum, shstrndx; };
@@ -8,29 +7,10 @@ struct phdr { u32 type, flags; u64 offset, vaddr, paddr, filesz, memsz, align; }
 #define PT_LOAD 1
 #define PT_INTERP 3
 
-long kfile_read_all(const char *path, u8 **buf, size_t *len)
-{
-	if (nolkl) return fs_read_all(path, buf, len);
-	long fd = lkl_sys(LNR_openat, -100, (long)path, 0, 0, 0, 0);
-	if (fd < 0) return fd;
-	size_t cap = 1 << 20, n = 0;
-	u8 *b = kmalloc(cap);
-	for (;;) {
-		if (n == cap) { u8 *nb = kmalloc(cap * 2); memcpy(nb, b, n); kfree(b); b = nb; cap *= 2; }
-		long r = lkl_sys(LNR_read, fd, (long)(b + n), cap - n, 0, 0, 0);
-		if (r < 0) { kfree(b); lkl_sys(LNR_close, fd, 0, 0, 0, 0, 0); return r; }
-		if (r == 0) break;
-		n += r;
-	}
-	lkl_sys(LNR_close, fd, 0, 0, 0, 0, 0);
-	*buf = b; *len = n;
-	return 0;
-}
-
 static u64 load_elf(const char *path, struct ehdr *out_eh, u64 *phdr_addr)
 {
 	u8 *img; size_t len;
-	long r = kfile_read_all(path, &img, &len);
+	long r = fs_read_all(path, &img, &len);
 	if (r < 0) panic("exec: cannot read %s: %ld", path, r);
 	struct ehdr *eh = (void *)img;
 	if (memcmp(eh->ident, "\177ELF", 4) || eh->machine != 62) panic("exec: %s is not an x86_64 ELF", path);

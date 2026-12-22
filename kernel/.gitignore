@@ -1,10 +1,7 @@
 # build outputs
 *.class
 *.elf
-/kernel/jkern-c.full
 /kernel/jkern.full
-/lkl/
-# LKL is an external clone (642b93a78); our change lives in patches/
 *.log
 *.o
 /out/

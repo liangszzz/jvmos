@@ -1,4 +1,4 @@
-/* jkern: form B platform layer -- JVM in ring 0, Linux (LKL) as a library. */
+/* jkern: platform layer -- JVM in ring 0 of the machine. */
 #ifndef JK_KERNEL_H
 #define JK_KERNEL_H
 
@@ -219,10 +219,8 @@ struct thread {
 	int sig_code[65]; u64 sig_addr[65];
 	u64 altstack_sp, altstack_size; int altstack_flags;
 	struct regs *uregs; /* user frame of current syscall */
-	/* lkl */
 	void *tls[TLS_KEYS];
 	bool detached, is_user;
-	int in_lkl; /* inside lkl_syscall: LKL must not be re-entered from a fault */
 	struct waitq exitq;
 	u64 cpu_ns, last_run;
 	int on_cpu; /* CPU it is running on, -1 if not running */
@@ -269,7 +267,7 @@ extern u8 *fpu_init_state;
 void ctx_stats(u64 *switches);
 void dump_threads(void);
 
-/* kernel timers (for LKL) */
+/* kernel timers */
 struct ktimer { void (*fn)(void); u64 deadline; struct ktimer *next; bool armed; };
 void ktimer_arm(struct ktimer *t, u64 deadline);
 void ktimer_cancel(struct ktimer *t);
@@ -307,19 +305,11 @@ void force_signal(struct regs *r, int sig, int code, u64 addr);
 /* ---------- syscall.c ---------- */
 void syscall_init(void);
 void syscall_dispatch(struct regs *r);
-long kfile_read_all(const char *path, u8 **buf, size_t *len);
-long lkl_sys(long nr, long a, long b, long c, long d, long e, long f);
-
-/* ---------- lklhost.c ---------- */
-void lkl_boot(const char *cmdline);
-void lkl_irq_raise(int irq);
-long lkl_syscall(long no, long *params);
-int lkl_trigger_irq(int irq);
 
 /* ---------- exec.c ---------- */
 void exec_start(int argc, char **argv, int envc, char **envp);
 
-/* ---------- javacall: form C helpers ---------- */
-extern volatile u64 stat_syscalls, stat_lkl_syscalls, stat_pf, stat_irqs, stat_switches;
+/* ---------- javacall: helpers for the Java kernel ---------- */
+extern volatile u64 stat_syscalls, stat_pf, stat_irqs, stat_switches;
 
 #endif

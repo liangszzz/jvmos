@@ -1,5 +1,5 @@
-/* virtio-blk (virtio-mmio, legacy interface) driver of the platform layer: the native replacement for
- * the block layer LKL used to provide. Requests are page-granular (4 KiB) scatter/gather transfers
+/* virtio-blk (virtio-mmio, legacy interface) driver of the platform layer: in place of
+ * the block layer. Requests are page-granular (4 KiB) scatter/gather transfers
  * between the disk and kernel pages; the caller sleeps until the device completes them. */
 #include "kernel.h"
 

@@ -5,7 +5,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import java.util.zip.CRC32;
 
-/** SMP stress for jkern: parallel compute, GC churn, locks, file I/O through LKL, thread and
+/** SMP stress for jkern: parallel compute, GC churn, locks, file I/O thread and
  *  mapping churn (mmap/munmap/mprotect -> TLB shootdown), timers, wait/notify. Prints PASS/FAIL. */
 public class Stress {
     static final int T = Math.max(4, Runtime.getRuntime().availableProcessors() * 2);

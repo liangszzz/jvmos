@@ -5,12 +5,12 @@
 set -euo pipefail
 FBC=${FBC:-/data/formbc}
 IMG=${IMG:-$FBC/out/root-fs.ext4}
-KERNEL=$FBC/kernel/jkern-c.elf
+KERNEL=$FBC/kernel/jkern.elf
 SMP=${SMP:-4}
 ESP=${ESP:-$FBC/out/esp}
 # Another Java agent runs before main and may open sockets there: the network has to be up first (jkern.kernel.NetAgent).
 case " $* " in *" -javaagent:"*" jkern.kernel/"*) set -- -javaagent:/formc/jkern-net.jar "$@" ;; esac
-KARGS="jk.ncpu=${NCPU:-0} jk.nolkl=1 jk.verbose=${VERBOSE:-0} jk.stats=${STATS:-0} ${EXTRA:-} -- ${PROG:-/lib64/ld-linux-x86-64.so.2 /jre/bin/java} $*"
+KARGS="jk.ncpu=${NCPU:-0} jk.verbose=${VERBOSE:-0} jk.stats=${STATS:-0} ${EXTRA:-} -- ${PROG:-/lib64/ld-linux-x86-64.so.2 /jre/bin/java} $*"
 mkdir -p $ESP/EFI/BOOT
 # the image is loaded into memory: shrink a copy to what it holds (the FAT partition QEMU makes holds at most 500 MiB)
 SMALL=$ESP.root.img

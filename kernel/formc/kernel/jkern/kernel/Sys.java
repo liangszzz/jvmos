@@ -6,7 +6,7 @@ import java.lang.invoke.VarHandle;
 
 import static java.lang.foreign.ValueLayout.*;
 
-/** Platform calls of jkern (form B layer) used by the Java kernel path; restricted to this module. */
+/** Platform calls of jkern (platform layer) used by the Java kernel path; restricted to this module. */
 final class Sys {
     private static final Linker LINKER = Linker.nativeLinker();
     private static final MethodHandle SYSCALL = LINKER.downcallHandle(

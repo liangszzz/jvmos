@@ -2,7 +2,7 @@
  *
  * Locking model: see the comment on irq_save() in kernel.h. One ticket lock (the "giant lock")
  * protects all kernel data; it is held exactly while a CPU runs with interrupts off. Everything
- * that runs with interrupts on (user code, LKL between its syscall entry and exit) runs in
+ * that runs with interrupts on (user code) runs in
  * parallel on all CPUs. */
 #include "kernel.h"
 

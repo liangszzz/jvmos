@@ -15,6 +15,8 @@
  */
 #include "kernel.h"
 
+u64 java_dev_base; /* jk.javadev=: the virtio device that Java drives */
+
 struct jdev { u64 base; int gsi; int vec; volatile u64 count; volatile bool masked; struct waitq q; };
 static struct jdev jdevs[8];
 static int nr_jdevs;
@@ -136,9 +138,9 @@ long jk_syscall(u64 nr, long a0, long a1, long a2)
 		return 0;
 	}
 	case 1003: {
-		extern volatile u64 stat_syscalls, stat_lkl_syscalls, stat_pf, stat_irqs, stat_switches;
+		extern volatile u64 stat_syscalls, stat_pf, stat_irqs, stat_switches;
 		u64 *o = (u64 *)a0;
-		o[0] = stat_syscalls; o[1] = stat_lkl_syscalls; o[2] = stat_irqs; o[3] = stat_switches;
+		o[0] = stat_syscalls; o[1] = 0; o[2] = stat_irqs; o[3] = stat_switches;
 		o[4] = stat_pf; o[5] = vm_resident_pages(); o[6] = stat_jdev_irqs; o[7] = now_ns();
 		return 0;
 	}

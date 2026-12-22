@@ -1,4 +1,4 @@
-/* Native VFS of the platform layer (jk.nolkl=1): the root is the read-only ext4 image on virtio-blk,
+/* Native VFS of the platform layer : the root is the read-only ext4 image on virtio-blk,
  * /tmp is an in-memory file system, /dev holds a few pseudo devices. One process, one fd table.
  * Everything runs under the giant lock; only a disk read can sleep, so there are no other locks. */
 #include "fs.h"
@@ -42,7 +42,6 @@
 #define MAXFD 1024
 #define S_IFSOCK 0140000
 
-bool nolkl;
 extern u64 java_dev_base;
 extern void jdev_add(u64 base, int gsi);
 

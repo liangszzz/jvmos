@@ -214,7 +214,7 @@ static void reap_zombie(void)
 			else pmm_free_contig(base + KSTACK_SIZE, (ISTACK_SIZE + PFSTACK_SIZE) / PAGE_SIZE);
 			pmm_free((u64)z->fpu);
 			z->stack_base = NULL; z->fpu = NULL;
-			if (z->is_user) { /* nobody joins a user thread here (futex on clear_child_tid); LKL joins its kernel threads */
+			if (z->is_user) { /* nobody joins a user thread here (futex on clear_child_tid) */
 				struct thread **pp = &all_threads;
 				while (*pp && *pp != z) pp = &(*pp)->all_next;
 				if (*pp) *pp = z->all_next;
@@ -555,9 +555,6 @@ void sched_kick(void) { this_cpu()->need_resched = true; }
 void thread_exit_current(void)
 {
 	struct thread *t = current;
-	extern void lkl_tls_destroy(struct thread *t);
-	cli();
-	lkl_tls_destroy(t);
 	cli();
 	if (t->clear_child_tid) {
 		*(u32 *)t->clear_child_tid = 0;

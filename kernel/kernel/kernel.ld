@@ -11,7 +11,6 @@ SECTIONS {
 	.text : { *(.text .text.*) } :text
 	.rodata : { *(.rodata .rodata.*) } :text
 	.data : { *(.data .data.*) } :text
-	/* everything else from lkl.o (init sections, tables) is placed here as orphans */
 	.bss (NOLOAD) : ALIGN(4096) { *(.bss .bss.*) *(COMMON) } :text
 	. = ALIGN(4096);
 	kernel_end = .;

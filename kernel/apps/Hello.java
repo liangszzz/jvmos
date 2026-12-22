@@ -1,11 +1,11 @@
 public class Hello {
     public static void main(String[] args) throws Exception {
-        System.out.println("Hello from a JVM running in ring 0 (jkern, form B)");
+        System.out.println("Hello from a JVM running in ring 0 (jkern)");
         System.out.println("os.name=" + System.getProperty("os.name") + " os.version=" + System.getProperty("os.version")
                 + " cpus=" + Runtime.getRuntime().availableProcessors() + " maxMemory=" + (Runtime.getRuntime().maxMemory() >> 20) + "M");
         long t0 = System.nanoTime();
         java.nio.file.Path p = java.nio.file.Path.of("/tmp/hello.txt");
-        java.nio.file.Files.writeString(p, "written by java through LKL ext4\n");
+        java.nio.file.Files.writeString(p, "written by java to tmpfs\n");
         System.out.print("read back: " + java.nio.file.Files.readString(p));
         long sum = 0;
         for (int i = 0; i < 50_000_000; i++) sum += i % 7;
