@@ -22,7 +22,7 @@ for t in ${TESTS:-$ALL}; do
   esac
   s=$SECONDS
   timeout ${TEST_TIMEOUT:-900} $cmd > $LOGS/$t.log 2>&1; rc=$?
-  summary=$(grep -a '^FAILURES' $LOGS/$t.log | tail -1)
+  summary=$(tr -d '\r' < $LOGS/$t.log | grep -a '^FAILURES' | tail -1)
   bad=$(grep -ac '^ *FAIL ' $LOGS/$t.log)
   if [ $rc = 0 ] && [ "$bad" = 0 ] && { [ -z "$summary" ] || [ "$summary" = "FAILURES: 0" ]; }; then
     passed=$((passed + 1)); echo "PASS $t ($((SECONDS - s)) s) $summary"
