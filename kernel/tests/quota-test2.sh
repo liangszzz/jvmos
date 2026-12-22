@@ -6,7 +6,7 @@ tools/mkroot.sh >/dev/null 2>&1 || exit 1
 start() { # $1 = quota spec
   rm -f /tmp/jvq.log
   JAVADEV=1 SMP=2 NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18081-:8081" NET=user MEM=768M PIDFILE=/tmp/jvq.pid \
-    taskset -c 2-5 tools/run.sh --module-path /jvmos/mods --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+    taskset -c 2-5 tools/run.sh --module-path /jvmos/mods $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny \
     "-Djvmos.grant=app.items=8080;app.evil=8081" "-Djvmos.quota=$1" -Djvmos.stats=2 -Djvmos.ip=10.0.2.15 -m jvmos.kernel/jvmos.kernel.Kernel > /tmp/jvq.log 2>&1 &
   for i in $(seq 600); do curl -sf -o /dev/null --max-time 0.5 http://127.0.0.1:18081/ping && break; sleep 0.05; done
 }
@@ -78,6 +78,7 @@ a=$(ps -o cputimes= -p $pid); sleep 4; b=$(ps -o cputimes= -p $pid)
 used=$(( (b-a)*100/4 ))
 echo "     4 s after quarantine: ${used}% of a CPU"
 [ $used -lt 60 ] && chk "frozen worker stops burning CPU" ok "${used}%" || chk "frozen worker stops burning CPU" bad "${used}%"
-curl -s -o /dev/null -w 'items %{http_code}\n' http://127.0.0.1:18080/item?id=1
+it=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 'http://127.0.0.1:18080/item?id=1')
+[ "$it" = 200 ] && chk "items still served" ok "$it" || chk "items still served" bad "$it"
 stop
 echo "FAILURES: $fails"; exit $fails

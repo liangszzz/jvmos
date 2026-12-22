@@ -43,6 +43,7 @@ APP=app.img tools/run.sh ...
 - 只支持 virtio-net 网卡；磁盘是 virtio-blk 或 NVMe。真实服务器的网卡没有驱动。
 - 单进程：不能 `fork` / `exec`，应用启动子进程会失败。
 - 应用和内核同在 ring 0，没有硬件隔离；隔离靠 Java 模块系统和禁用原生访问（`tests/escape-test.sh`），资源只能限制，堆不能硬分区。
-- SMP 用一把巨锁，最多 8 个 CPU。
+- SMP 用一把巨锁。
+- **已知问题**：失控的应用线程被配额冻结（`restarts:0`）几秒后，整台虚拟机可能停止响应，其他应用也一起（`tests/quota-test2.sh` 最后一项，稳定复现，原因未查明）。
 
 与 memory-arbiter 的关系：它的 JVM 内代理可以不加修改地跑在这里（`tests/arbiter-test.sh`），回收的内存经 virtio-balloon 还给宿主。

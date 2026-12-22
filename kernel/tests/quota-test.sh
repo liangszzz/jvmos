@@ -8,7 +8,7 @@ SMP=${SMP:-2}
 Q='app.evil=conns:4,rate:2000,cpu:25,req_ms:400,req_alloc:48m,restarts:2,restart_ms:700'
 rm -f /tmp/jvq.log
 JAVADEV=1 SMP=$SMP NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18081-:8081" NET=user MEM=768M PIDFILE=/tmp/jvq.pid \
-  taskset -c 2-5 tools/run.sh --module-path /jvmos/mods --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+  taskset -c 2-5 tools/run.sh --module-path /jvmos/mods $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny \
   "-Djvmos.grant=app.items=8080;app.evil=8081" "-Djvmos.quota=$Q" -Djvmos.stats=2 -Djvmos.ip=10.0.2.15 -m jvmos.kernel/jvmos.kernel.Kernel > /tmp/jvq.log 2>&1 &
 for i in $(seq 600); do curl -sf -o /dev/null --max-time 0.5 http://127.0.0.1:18081/ping && break; sleep 0.05; done
 fails=0
