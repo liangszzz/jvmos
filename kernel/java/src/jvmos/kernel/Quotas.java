@@ -170,7 +170,9 @@ final class Quotas {
         }
 
         private void quarantine(Worker w, String why) {
-            Sys.cpuCap(w.tid, 1, 10_000); // frozen: 1 us per 10 ms, so it reaches safepoints but makes no progress
+            // 1% of a CPU, no less: the thread has to run far enough to reach a safepoint poll, or the next GC waits for it
+            // for ever and the whole VM stops (measured with 1 us per 10 ms)
+            Sys.cpuCap(w.tid, 100, 10_000);
             w.stop = true; worker = null; down = true; quarantines++;
             restartAt = System.nanoTime() + q.restartMs * 1_000_000L;
             Kernel.log(name + ": QUARANTINED (" + why + "); worker frozen" + (restartsUsed < q.restarts ? ", restart in " + q.restartMs + " ms" : ", no restarts left"));

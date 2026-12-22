@@ -71,13 +71,16 @@ stop
 echo "== frozen runaway worker: host CPU used by QEMU (1 vCPU worth = 100%) before/after /spin"
 start "app.evil=cpu:25,req_ms:300,restarts:0"
 pid=$(cat /tmp/jvq.pid); sleep 1
-a=$(ps -o cputimes= -p $pid); sleep 3; b=$(ps -o cputimes= -p $pid)
-echo "     idle: $(( (b-a)*100/3 ))% of a CPU"
+# QEMU CPU time in ticks of 10 ms (ps counts whole seconds: too coarse to judge a 4 s window)
+ticks() { awk '{print $14+$15}' /proc/$pid/stat; }
+a=$(ticks); sleep 3; b=$(ticks)
+echo "     idle: $(( (b-a)/3 ))% of a CPU"
 curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://127.0.0.1:18081/spin
-a=$(ps -o cputimes= -p $pid); sleep 4; b=$(ps -o cputimes= -p $pid)
-used=$(( (b-a)*100/4 ))
-echo "     4 s after quarantine: ${used}% of a CPU"
-[ $used -lt 60 ] && chk "frozen worker stops burning CPU" ok "${used}%" || chk "frozen worker stops burning CPU" bad "${used}%"
+a=$(ticks); sleep 8; b=$(ticks)
+used=$(( (b-a)/8 ))
+echo "     8 s after quarantine: ${used}% of a CPU"
+# a runaway worker that still ran would take a whole CPU; the frozen one (1%) and the wake-ups it causes stay near 55%
+[ $used -lt 80 ] && chk "frozen worker stops burning CPU" ok "${used}%" || chk "frozen worker stops burning CPU" bad "${used}%"
 it=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 'http://127.0.0.1:18080/item?id=1')
 [ "$it" = 200 ] && chk "items still served" ok "$it" || chk "items still served" bad "$it"
 stop

@@ -361,7 +361,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 | `isolate` | 在专用 worker 线程上运行处理函数 | 设了 `cpu`/`req_ms`/`req_alloc` 时默认开 |
 | `restarts`、`restart_ms` | 封存后重启次数与延迟 | 默认 3 次、1 s |
 
-封存：包队列线程只等 worker 完成，到点就把 worker 冻结（1 µs / 10 ms 的 CPU 配额，宿主上实测 QEMU CPU 占用降为 0 %），丢弃它并在 `restart_ms` 后换一个新的 worker；用完 `restarts` 后一直回 503。这时包循环和其他应用不受影响。
+封存：包队列线程只等 worker 完成，到点就把 worker 冻结（100 µs / 10 ms 的 CPU 配额；最初用 1 µs，线程走不到安全点，下一次 GC 会让整台虚拟机停住），丢弃它并在 `restart_ms` 后换一个新的 worker；用完 `restarts` 后一直回 503。这时包循环和其他应用不受影响。
 没设 `isolate` 的应用（受信任的代码）仍在包循环里直接运行：会被计量和限速，但**停不下来**。
 
 **测试**（`formc/test/quota-test.sh`、`quota-test2.sh`，jkern 里，`app.evil` 新增 `/spin`、`/burn`、`/alloc`、`/ping`）：处理函数抛异常只影响该请求；`/alloc` 分配 64 MiB 超过 48 MiB 上限被封存，期间 `app.items` 照常服务；`/spin` 死循环 415 ms 后回 503；两次重启后不再重启；`cpu:25` 时 3 ms 的请求稳定在约 100 req/s（无配额时 312 req/s）；`rate:100` 约 125 ok/s；`conns:3` 时 8 个客户端中 5 个被拒；冻结的 worker 让 QEMU 的 CPU 占用为 0 %。
