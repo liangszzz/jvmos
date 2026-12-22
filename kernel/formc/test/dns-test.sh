@@ -34,7 +34,7 @@ boot -Djkern.dns=10.0.2.2:5353,10.0.2.2:5354 -Dsun.net.inetaddr.ttl=0 -Dsun.net.
 r=$(res a.test); case "$r" in "10.9.8.1 ("*) ok "A record: $r";; *) bad "a.test: $r";; esac
 res a.test >/dev/null; res a.test >/dev/null
 [ "$(qcount 5353 a.test)" = 1 ] && ok "three lookups, one query (cached)" || bad "a.test queried $(qcount 5353 a.test) times"
-[ "$(grep -c ' 28$' /tmp/dns.q)" = 0 ] && ok "no AAAA queries" || bad "AAAA queries were sent"
+r=$(res six.test); case "$r" in "10.9.8.11 fd00:0:0:0:0:0:0:5 ("*) ok "A and AAAA (the VM has a global IPv6 address), IPv4 first: $r";; *) bad "six.test: $r";; esac
 r=$(res multi.test); case "$r" in "10.9.8.2 10.9.8.3 ("*) ok "two addresses: $r";; *) bad "multi.test: $r";; esac
 r=$(res big.test); [ "$(echo $r | wc -w)" -ge 20 ] && ok "20 addresses in one answer" || bad "big.test: $r"
 r=$(res chain.test); case "$r" in "10.9.8.4 ("*) ok "CNAME chain in reverse order: $r";; *) bad "chain.test: $r";; esac
@@ -89,6 +89,12 @@ stop
 boot -Djkern.dns=10.0.2.2:5353 -Djkern.main.dns=off || bad "no boot"
 r=$(res a.test); case "$r" in "UNKNOWN a.test: name resolution is not granted"*) ok "dns=off: $r";; *) bad "dns=off: $r";; esac
 r=$(res localhost); case "$r" in *127.0.0.1*) ok "dns=off leaves single-label names alone: $r";; *) bad "localhost dns=off: $r";; esac
+stop
+
+echo "== IPv4 only (jkern.ip6=off): no AAAA queries"
+before=$(grep -c ' 28$' /tmp/dns.q)
+boot -Djkern.dns=10.0.2.2:5353 -Djkern.ip6=off || bad "no boot"
+r=$(res six.test); case "$r" in "10.9.8.11 ("*) [ "$(grep -c ' 28$' /tmp/dns.q)" = "$before" ] && ok "only the A record, nothing else asked: $r" || bad "AAAA queries were sent";; *) bad "six.test without IPv6: $r";; esac
 stop
 
 echo "== the slirp resolver (10.0.2.3), if the host can resolve names"

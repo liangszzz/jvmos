@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * selectors (OP_ACCEPT/OP_READ/OP_WRITE), outgoing connections, datagram channels (UDP, {@link Dgram}).
  * {@code java.net.Socket}/{@code ServerSocket}/{@code DatagramSocket} sit on these channels through {@link SocketImpls}; pipes
  * are {@link Pipes}. 127.0.0.0/8 and 0.0.0.0 as a destination mean this machine (the stack's loopback).
- * Not supported: IPv6.
+ * IPv6 peers are handles to the stack ({@link Ipv6}).
  */
 public final class NioProvider extends SelectorProvider {
     static final int RX_CAP = 128 * 1024, OUT_CAP = 256 * 1024;
@@ -124,8 +124,14 @@ public final class NioProvider extends SelectorProvider {
 
     public java.nio.channels.DatagramChannel openDatagramChannel() throws IOException { return new Dgram(this); }
     public java.nio.channels.DatagramChannel openDatagramChannel(ProtocolFamily family) throws IOException {
-        if (family != null && family != StandardProtocolFamily.INET) throw new UnsupportedOperationException("only IPv4");
+        supported(family);
         return new Dgram(this);
+    }
+    public ServerSocketChannel openServerSocketChannel(ProtocolFamily family) throws IOException { supported(family); return new Srv(this); }
+    public SocketChannel openSocketChannel(ProtocolFamily family) throws IOException { supported(family); return new Sock(this); }
+    private static void supported(ProtocolFamily family) {
+        if (family != null && family != StandardProtocolFamily.INET && family != StandardProtocolFamily.INET6)
+            throw new UnsupportedOperationException("only IPv4 and IPv6");
     }
     public Pipe openPipe() throws IOException { return new Pipes(this); }
 
@@ -133,6 +139,7 @@ public final class NioProvider extends SelectorProvider {
     static int stackIp(InetAddress a) {
         byte[] b = a.getAddress();
         if (a.isLoopbackAddress() || a.isAnyLocalAddress()) return Kernel.localIp;
+        if (b.length == 16) return Ipv6.own(b) ? Kernel.localIp : Ipv6.handle(b, false, null); // 0 (table full): no route
         return ((b[0] & 255) << 24) | ((b[1] & 255) << 16) | ((b[2] & 255) << 8) | (b[3] & 255);
     }
     /** A peer as the application sees it: a connection from this machine comes from 127.0.0.1. */
@@ -152,7 +159,14 @@ public final class NioProvider extends SelectorProvider {
 
     interface Ready { int ready(int ops); }
 
+    /** This machine's end of a connection with {@code peer}. */
+    static InetSocketAddress local(int peer, int port) {
+        if (!Ipv6.is(peer)) return addr(Kernel.localIp, port);
+        try { return new InetSocketAddress(InetAddress.getByAddress(Ipv6.source(peer)), port); }
+        catch (UnknownHostException e) { throw new IllegalStateException(e); }
+    }
     static InetSocketAddress addr(int ip, int port) {
+        if (Ipv6.is(ip)) return new InetSocketAddress(Ipv6.inet(ip), port);
         try { return new InetSocketAddress(InetAddress.getByAddress(new byte[] { (byte) (ip >>> 24), (byte) (ip >>> 16), (byte) (ip >>> 8), (byte) ip }), port); }
         catch (UnknownHostException e) { throw new IllegalStateException(e); }
     }
@@ -459,8 +473,7 @@ public final class NioProvider extends SelectorProvider {
             if (!(to instanceof InetSocketAddress ia)) throw new UnsupportedAddressTypeException();
             if (ia.isUnresolved()) throw new UnresolvedAddressException(); // there is no DNS client
             byte[] a = ia.getAddress().getAddress();
-            if (a.length != 4) throw new UnsupportedAddressTypeException();
-            String ips = (a[0] & 255) + "." + (a[1] & 255) + "." + (a[2] & 255) + "." + (a[3] & 255);
+            String ips = ia.getAddress().getHostAddress();
             if (!connectAllowed(ips, ia.getPort())) {
                 deniedConnects++;
                 Kernel.log("connect denied: " + ips + ":" + ia.getPort() + " is not granted to the application");
@@ -504,7 +517,7 @@ public final class NioProvider extends SelectorProvider {
         }
         public SocketChannel bind(SocketAddress local) throws IOException { throw new AlreadyBoundException(); }
         public SocketAddress getRemoteAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return remote != null ? remote : c == null ? null : peer(c.rip, c.rport); }
-        public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return c == null ? null : addr(Kernel.localIp, c.lport); }
+        public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return c == null ? null : local(c.rip, c.lport); }
         public <T> SocketChannel setOption(SocketOption<T> name, T value) { return this; }
         @SuppressWarnings("unchecked")
         public <T> T getOption(SocketOption<T> name) {
@@ -579,11 +592,11 @@ public final class NioProvider extends SelectorProvider {
                         public void setTrafficClass(int t) { }
                         public int getTrafficClass() { return 0; }
                         public InetAddress getInetAddress() { var t = me.c; return t != null ? peer(t.rip, t.rport).getAddress() : me.remote == null ? null : ((InetSocketAddress) me.remote).getAddress(); }
-                        public InetAddress getLocalAddress() { return addr(me.c == null ? 0 : Kernel.localIp, 0).getAddress(); }
+                        public InetAddress getLocalAddress() { var t = me.c; return (t == null ? addr(0, 0) : local(t.rip, 0)).getAddress(); }
                         public int getPort() { var t = me.c; return t != null ? t.rport : me.remote == null ? 0 : ((InetSocketAddress) me.remote).getPort(); }
                         public int getLocalPort() { var t = me.c; return t == null ? -1 : t.lport; }
                         public SocketAddress getRemoteSocketAddress() { var t = me.c; return t == null ? me.remote : peer(t.rip, t.rport); }
-                        public SocketAddress getLocalSocketAddress() { var t = me.c; return t == null ? null : addr(Kernel.localIp, t.lport); }
+                        public SocketAddress getLocalSocketAddress() { var t = me.c; return t == null ? null : local(t.rip, t.lport); }
                         public boolean isConnected() { return me.isConnected(); }
                         public boolean isBound() { return true; }
                         public boolean isClosed() { return !me.isOpen(); }
@@ -714,7 +727,6 @@ public final class NioProvider extends SelectorProvider {
         private static InetSocketAddress checkAddr(SocketAddress to) {
             if (!(to instanceof InetSocketAddress ia)) throw new UnsupportedAddressTypeException();
             if (ia.isUnresolved()) throw new UnresolvedAddressException();
-            if (ia.getAddress().getAddress().length != 4) throw new UnsupportedAddressTypeException();
             return ia;
         }
 

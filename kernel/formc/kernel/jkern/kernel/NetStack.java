@@ -24,7 +24,7 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
  * recovery, initial window 10); RFC 6298 RTT estimation with Karn's rule and exponential
  * backoff; retransmission by go-back-N after a timeout; zero-window probing; checksums verified;
  * bounded connection table (SYN backlog, idle reaping). Not implemented: SACK, timestamps,
- * delayed ACK, IP fragments (dropped), IPv6.
+ * delayed ACK, IP fragments (dropped). IPv6 frames are translated to and from this form by {@link Ipv6}.
  */
 final class NetStack {
     /** Where frames go. Returns false if the link cannot take the frame right now (queue full). */
@@ -55,7 +55,13 @@ final class NetStack {
     long segsIn, segsOut, retransmits, fastRetransmits, timeouts, resets, requests, oooSegs, dupSegs,
             badChecksum, dropped, refused, probes, icmpEchos, connsOpened, connsClosed, windowStalls;
 
+    Ipv6 v6; // null: IPv4 only
+
     private boolean emit(byte[] f, int len) {
+        if (len >= 34 && f[12] == 8 && f[13] == 0 && Ipv6.is(i32(f, 30))) {
+            byte[] o = v6 == null ? null : v6.output(f, len);
+            return o == null || wire.send(o, o.length);
+        }
         if (len >= 34 && f[12] == 8 && f[13] == 0 && i32(f, 30) == ip) { // loopback: queued, handled by the packet loop
             if (looped.size() >= LOOP_MAX) return false;
             looped.add(java.util.Arrays.copyOf(f, len));
@@ -63,6 +69,20 @@ final class NetStack {
         }
         return wire.send(f, len);
     }
+
+    boolean sendRaw(byte[] f) { return wire.send(f, f.length); }
+    /** A link address learnt from the peer with handle {@code h}; what waits for it goes out. */
+    void learn(int h, byte[] f, int off) {
+        arpCache.put(h, java.util.Arrays.copyOfRange(f, off, off + 6));
+        flushArpWait();
+        resolvePending();
+    }
+    boolean inUse(int h) {
+        if (arpWait.containsKey(h)) return true;
+        for (Conn c : conns.values()) if (c.rip == h) return true;
+        return false;
+    }
+    void forget(int h) { arpCache.remove(h); }
 
     boolean loopbackPending() { return !looped.isEmpty(); }
 
@@ -181,12 +201,17 @@ final class NetStack {
         if (len < 14) return;
         int type = u16(rxf, 12);
         if (type == 0x0806) arp(len);
-        else if (type == 0x0800) ipv4(len);
+        else if (type == 0x0800) { if (len < 34 || !Ipv6.is(i32(rxf, 26))) ipv4(len); } // 240/4 sources are ours to make up
+        else if (type == 0x86dd && v6 != null) {
+            int n = v6.input(rxf, len);
+            if (n > 0) ipv4(n);
+        }
     }
 
     private void arp(int len) {
         if (len < 42 || u16(rxf, 14) != 1 || u16(rxf, 16) != 0x0800) return;
         int op = u16(rxf, 20), sip = i32(rxf, 28), tip = i32(rxf, 38);
+        if (Ipv6.is(sip)) return;
         if (op == 2 || (op == 1 && tip == ip)) arpCache.put(sip, java.util.Arrays.copyOfRange(rxf, 22, 28)); // learn
         flushArpWait();
         if (op == 2) { resolvePending(); return; }
@@ -201,6 +226,7 @@ final class NetStack {
     }
 
     private void arpRequest(int target) {
+        if (Ipv6.is(target)) { if (v6 != null) v6.solicit(target); return; }
         byte[] f = txf;
         java.util.Arrays.fill(f, 0, 6, (byte) 0xff);
         System.arraycopy(mac, 0, f, 6, 6);
@@ -210,7 +236,7 @@ final class NetStack {
         link.send(f, 42);
     }
 
-    private int nextHop(int dst) { return ((dst ^ ip) & mask) == 0 ? dst : gw; }
+    private int nextHop(int dst) { return Ipv6.is(dst) ? v6 == null ? 0 : v6.nextHop(dst) : ((dst ^ ip) & mask) == 0 ? dst : gw; }
 
     /** Fill in the peer's MAC from the ARP cache, or ask for it. */
     private boolean resolve(Conn c) {
@@ -694,7 +720,7 @@ final class NetStack {
         f[t + 12] = (byte) (((20 + opt) / 4) << 4); f[t + 13] = (byte) flags;
         p16(f, t + 14, w16); p16(f, t + 16, 0); p16(f, t + 18, 0);
         if (synOpts != 0) {
-            f[t + 20] = 2; f[t + 21] = 4; p16(f, t + 22, MSS);
+            f[t + 20] = 2; f[t + 21] = 4; p16(f, t + 22, mss(c.rip));
             if (c.wsOk || c.state == SYN_SENT) { f[t + 24] = 1; f[t + 25] = 3; f[t + 26] = 3; f[t + 27] = (byte) RCV_WSCALE; }
             else { f[t + 24] = 1; f[t + 25] = 1; f[t + 26] = 1; f[t + 27] = 0; }
         }
@@ -704,6 +730,8 @@ final class NetStack {
         if (ok) { segsOut++; c.ackPending = false; }
         return ok;
     }
+
+    private static int mss(int peer) { return Ipv6.is(peer) ? Ipv6.MSS : MSS; }
 
     private void parseSynOptions(Conn c, int o, int n) {
         int peerMss = 536;
@@ -718,7 +746,7 @@ final class NetStack {
             if (kind == 3 && l == 3) { c.wsOk = true; c.sndWscale = Math.min(14, rxf[o + i + 2] & 0xff); }
             i += l;
         }
-        c.mss = Math.max(88, Math.min(MSS, peerMss));
+        c.mss = Math.max(88, Math.min(mss(c.rip), peerMss));
         if (!c.wsOk) c.sndWscale = 0;
         c.rcvWscale = c.wsOk ? RCV_WSCALE : 0;
     }
@@ -855,7 +883,7 @@ final class NetStack {
 
     /** Send one datagram. 0: sent or queued for ARP; -1: no route; -2: too big. */
     int udpSend(int sport, int dst, int dport, byte[] d, int off, int len) {
-        if (len > MAX_UDP_PAYLOAD) return -2;
+        if (len > (Ipv6.is(dst) ? Ipv6.MAX_UDP_PAYLOAD : MAX_UDP_PAYLOAD)) return -2;
         int hop = nextHop(dst);
         if (hop == 0) return -1;
         int ulen = 8 + len, tot = 20 + ulen;
@@ -906,6 +934,7 @@ final class NetStack {
 
     /** ICMP destination unreachable / port unreachable for the datagram in rxf. */
     private void portUnreachable(int ihl) {
+        if (Ipv6.is(i32(rxf, 26))) return;
         int quote = ihl + 8;
         byte[] f = txf;
         System.arraycopy(rxf, 6, f, 0, 6); System.arraycopy(mac, 0, f, 6, 6); p16(f, 12, 0x0800);

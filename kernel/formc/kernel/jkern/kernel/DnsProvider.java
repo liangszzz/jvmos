@@ -101,7 +101,20 @@ public final class DnsProvider extends InetAddressResolverProvider {
         }
     }
 
+    /** The A records, and with a global IPv6 address the AAAA records after them. */
     static Entry resolve(String key, String host) throws UnknownHostException {
+        Entry four = resolve(key, host, 1);
+        if (!Ipv6.hasGlobal() || Boolean.getBoolean("java.net.preferIPv4Stack") || four.expires == 0
+                || "Name or service not known".equals(four.error)) return four;
+        Entry six = resolve(key, host, 28);
+        if (six.addrs.isEmpty()) return four;
+        if (four.addrs.isEmpty()) return six;
+        List<byte[]> all = new ArrayList<>(four.addrs);
+        all.addAll(six.addrs);
+        return new Entry(all, Math.min(four.expires, six.expires), null);
+    }
+
+    private static Entry resolve(String key, String host, int type) throws UnknownHostException {
         byte[] qname = encodeName(key);
         if (qname == null) throw new UnknownHostException(host + ": not a valid host name");
         if (Kernel.net == null) throw new UnknownHostException(host + ": the network is not up");
@@ -114,9 +127,9 @@ public final class DnsProvider extends InetAddressResolverProvider {
             String lastError = "no DNS server answered";
             for (Server s : servers()) {
                 q.srvIp = s.ip; q.srvPort = s.port;
-                for (int attempt = 0; attempt < 2; attempt++) {
+                for (int attempt = 0; attempt < (type == 1 ? 2 : 1); attempt++) {
                     int id = ThreadLocalRandom.current().nextInt(0x10000);
-                    byte[] pkt = query(id, qname);
+                    byte[] pkt = query(id, qname, type);
                     q.in.clear();
                     final int fp = port;
                     Kernel.post(() -> Kernel.net.udpSend(fp, s.ip, s.port, pkt, 0, pkt.length));
@@ -158,11 +171,11 @@ public final class DnsProvider extends InetAddressResolverProvider {
         return o.toByteArray();
     }
 
-    static byte[] query(int id, byte[] qname) {
+    static byte[] query(int id, byte[] qname, int type) {
         byte[] p = new byte[12 + qname.length + 4];
         NetStack.p16(p, 0, id); NetStack.p16(p, 2, 0x0100); NetStack.p16(p, 4, 1);
         System.arraycopy(qname, 0, p, 12, qname.length);
-        NetStack.p16(p, 12 + qname.length, 1); NetStack.p16(p, 14 + qname.length, 1); // A, IN
+        NetStack.p16(p, 12 + qname.length, type); NetStack.p16(p, 14 + qname.length, 1); // IN
         return p;
     }
 
@@ -200,9 +213,9 @@ public final class DnsProvider extends InetAddressResolverProvider {
             List<byte[]> addrs = new ArrayList<>();
             long ttl = MAX_TTL_MS / 1000;
             for (int[] c : recs) {
-                if (c[0] == 1 && c[2] == 4 && names.contains(readName(r, c[4]))) {
-                    byte[] a = java.util.Arrays.copyOfRange(r, c[1], c[1] + 4);
-                    if (a[0] == 0 || (a[0] & 0xf0) == 0xe0) continue; // 0.x.x.x and multicast are not usable answers
+                if ((c[0] == 1 && c[2] == 4 || c[0] == 28 && c[2] == 16) && names.contains(readName(r, c[4]))) {
+                    byte[] a = java.util.Arrays.copyOfRange(r, c[1], c[1] + c[2]);
+                    if (a.length == 4 ? a[0] == 0 || (a[0] & 0xf0) == 0xe0 : a[0] == (byte) 0xff) continue; // 0.x.x.x and multicast are not usable answers
                     addrs.add(a); ttl = Math.min(ttl, c[3]);
                 }
             }

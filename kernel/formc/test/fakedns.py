@@ -6,6 +6,8 @@ TTL = {"short.test": 1}
 A = {"a.test": ["10.9.8.1"], "multi.test": ["10.9.8.2", "10.9.8.3"], "echo.test": ["10.0.2.2"], "web.test": ["10.0.2.2"],
      "short.test": ["10.9.8.7"], "drop1.test": ["10.9.8.8"], "spoof.test": ["10.9.8.9"], "sf.test": ["10.9.8.10"],
      "big.test": ["10.9.8.%d" % (20 + i) for i in range(20)]}
+AAAA = {"six.test": ["fd00::5"]}
+A["six.test"] = ["10.9.8.11"]
 seen = {}
 log = open("/tmp/dns.q", "w", buffering=1)
 
@@ -29,6 +31,7 @@ def serve(port, role):
         def reply(rcode, answers, flags_extra=0, id_=None, q=qsec):
             h = (id_ or hid) + struct.pack(">HHHHH", 0x8180 | rcode | flags_extra, 1, len(answers), 0, 0)
             s.sendto(h + q + b"".join(answers), a)
+        if qt == 28: reply(0, [rr(name, 28, 60, socket.inet_pton(socket.AF_INET6, x)) for x in AAAA.get(name, [])]); continue
         if qt != 1: reply(0, []); continue
         key = (port, name); seen[key] = seen.get(key, 0) + 1
         if name == "nx.test": reply(3, []); continue

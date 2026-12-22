@@ -112,6 +112,8 @@ public final class Kernel {
                     + ", lease " + lease.leaseSec() + " s");
         }
         Sys.netif(ip, net.mask, nic.mac); // what the platform reports to NetworkInterface
+        net.v6 = Ipv6.start(net);
+        if (net.v6 != null) { net.v6.solicitRouter(); log(net.v6.describe()); }
         if (NioProvider.class.getName().equals(System.getProperty("java.nio.channels.spi.SelectorProvider"))) {
             SocketImpls.install((NioProvider) java.nio.channels.spi.SelectorProvider.provider());
             // Netty would otherwise prefer its native epoll library, whose sockets bypass this stack
