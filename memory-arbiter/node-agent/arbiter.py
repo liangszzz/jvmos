@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-jvmos host memory broker (prototype).
+arbiter host memory broker (prototype).
 
 Watches host memory pressure and asks the JVM inside a VM to give memory back (RECLAIM via the
-jvmos-agent control port) only when the host actually needs it -- instead of every JVM collecting
+arbiter-agent control port) only when the host actually needs it -- instead of every JVM collecting
 on a timer.
 
 Pressure signal (first that applies):

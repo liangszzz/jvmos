@@ -2,19 +2,19 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <!-- jvmos 0.1: the JVM <-> platform memory protocol (agent, Spring Boot starter) and the embedded AI runtime -->
+  <!-- arbiter 0.1: the JVM <-> platform memory protocol (agent, Spring Boot starter) and the embedded AI runtime -->
   <groupId>io.jvmos</groupId>
-  <artifactId>jvmos-parent</artifactId>
+  <artifactId>arbiter-parent</artifactId>
   <version>0.2.1</version>
   <packaging>pom</packaging>
-  <name>jvmos</name>
+  <name>arbiter</name>
 
   <modules>
-    <module>jvmos-agent</module>
-    <module>jvmos-spring-boot-starter</module>
-    <module>jvmos-ai</module>
-    <module>jvmos-ai-spring</module>
-    <module>jvmos-ai-langchain4j</module>
+    <module>arbiter-agent</module>
+    <module>arbiter-spring-boot-starter</module>
+    <module>arbiter-ai</module>
+    <module>arbiter-ai-spring</module>
+    <module>arbiter-ai-langchain4j</module>
     <module>examples/sbapp-starter</module>
   </modules>
 
@@ -29,9 +29,9 @@
 
   <dependencyManagement>
     <dependencies>
-      <dependency><groupId>io.jvmos</groupId><artifactId>jvmos-agent</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>io.jvmos</groupId><artifactId>jvmos-ai</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>io.jvmos</groupId><artifactId>jvmos-spring-boot-starter</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>io.jvmos</groupId><artifactId>arbiter-agent</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>io.jvmos</groupId><artifactId>arbiter-ai</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>io.jvmos</groupId><artifactId>arbiter-spring-boot-starter</artifactId><version>${project.version}</version></dependency>
       <dependency>
         <groupId>org.springframework.boot</groupId><artifactId>spring-boot-dependencies</artifactId>
         <version>${spring-boot.version}</version><type>pom</type><scope>import</scope>

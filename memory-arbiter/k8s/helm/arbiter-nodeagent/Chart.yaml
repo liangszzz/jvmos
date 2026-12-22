@@ -1,0 +1,8 @@
+apiVersion: v2
+name: arbiter-nodeagent
+description: >-
+  arbiter node agent: one per node, finds JVM pods by annotation and manages their memory with them (reclaim when
+  little is held, admission of heavy work by declared need and heap room, KV budgets of embedded AI runtimes).
+type: application
+version: 0.2.1
+appVersion: "0.2.1"

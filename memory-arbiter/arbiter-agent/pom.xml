@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <!-- The in-JVM agent: control channel (STAT, RECLAIM, ADMIT, MEMBUDGET, DCMD) + application hints (HELD, heavy-work
+       gate, budget hook). No dependencies. Use as -javaagent:arbiter-agent.jar[=port] or start it from the starter. -->
+  <parent><groupId>io.jvmos</groupId><artifactId>arbiter-parent</artifactId><version>0.2.1</version></parent>
+  <artifactId>arbiter-agent</artifactId>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive><manifestEntries><Premain-Class>io.arbiter.arbiter.agent.ArbiterAgent</Premain-Class></manifestEntries></archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# jvmos end-to-end check on the k3s test node (K2: 0.1; K3: 0.2): the Helm chart deploys the node agent (list + watch), three pods
+# arbiter end-to-end check on the k3s test node (K2: 0.1; K3: 0.2): the Helm chart deploys the node agent (list + watch), three pods
 # of the example service use the Spring Boot starter (no -javaagent). Checks: the agent finds the pods through the
 # watch, admits batch work by need, follows a pod that is deleted and recreated, and the node stays under its limit.
-# 0.2 (K3) adds: the example's product reads go through a jvmos elastic Caffeine cache (jvmos.cache.enabled), and
+# 0.2 (K3) adds: the example's product reads go through a arbiter elastic Caffeine cache (arbiter.cache.enabled), and
 # the agent runs with kvBudget=cheap and priceUnit=rate: it shrinks / regrows the caches by price.
 # Usage: memory-arbiter/k8s/e2e.sh [memory.high=2000M] [duration_s=120]    Env: VER (0.2.1)  RESNAME (k3b)  KVBUDGET (cheap)
 #   PRODUCT_RPS (60, product reads per pod per s)  VALUE_CHARS (512: product value size; K3b 4096, so the caches fill)
@@ -16,45 +16,46 @@ SLICE=kubepods-burstable.slice; CG=/sys/fs/cgroup/kubepods.slice/$SLICE
 
 # ---- images (local, no download) ----
 TAG=$VER $JVMOS/research/k8s/build.sh > $RES/build.log 2>&1 || { cat $RES/build.log; exit 1; }
+docker tag jvmos-nodeagent:$VER arbiter-nodeagent:$VER
 IMG=$P/examples/sbapp-starter/target/image; rm -rf $IMG; mkdir -p $IMG/lib
 cp $P/examples/sbapp-starter/target/sbapp-starter.jar $IMG/app.jar
-cp $P/examples/sbapp-starter/target/lib/*.jar $P/jvmos-agent/target/jvmos-agent-$VER.jar \
-   $P/jvmos-spring-boot-starter/target/jvmos-spring-boot-starter-$VER.jar $IMG/lib/
+cp $P/examples/sbapp-starter/target/lib/*.jar $P/arbiter-agent/target/arbiter-agent-$VER.jar \
+   $P/arbiter-spring-boot-starter/target/arbiter-spring-boot-starter-$VER.jar $IMG/lib/
 cp $P/examples/sbapp-starter/Dockerfile $IMG/
-docker build -q -t jvmos-example-sbapp:$VER $IMG >/dev/null
+docker build -q -t arbiter-example-sbapp:$VER $IMG >/dev/null
 
 # ---- the chart through k3s's helm-controller (HelmChart with the chart inlined) ----
-kubectl delete helmchart -n kube-system jvmos-nodeagent --ignore-not-found --wait=true >/dev/null 2>&1
-kubectl delete ns jvmos-system jvmos-e2e --ignore-not-found --wait=true >/dev/null 2>&1
-kubectl delete clusterrole,clusterrolebinding jvmos-nodeagent --ignore-not-found >/dev/null 2>&1   # K1 left these (plain manifests)
-CHART=$(mktemp -d)/jvmos-nodeagent-$VER.tgz
-tar -C $P/k8s/helm -czf $CHART jvmos-nodeagent || exit 1
-kubectl create ns jvmos-system >/dev/null
+kubectl delete helmchart -n kube-system arbiter-nodeagent --ignore-not-found --wait=true >/dev/null 2>&1
+kubectl delete ns arbiter-system arbiter-e2e --ignore-not-found --wait=true >/dev/null 2>&1
+kubectl delete clusterrole,clusterrolebinding arbiter-nodeagent --ignore-not-found >/dev/null 2>&1   # K1 left these (plain manifests)
+CHART=$(mktemp -d)/arbiter-nodeagent-$VER.tgz
+tar -C $P/k8s/helm -czf $CHART arbiter-nodeagent || exit 1
+kubectl create ns arbiter-system >/dev/null
 cat <<EOF | kubectl apply -f - >/dev/null
 apiVersion: helm.cattle.io/v1
 kind: HelmChart
-metadata: {name: jvmos-nodeagent, namespace: kube-system}
+metadata: {name: arbiter-nodeagent, namespace: kube-system}
 spec:
-  targetNamespace: jvmos-system
+  targetNamespace: arbiter-system
   chartContent: $(base64 -w0 $CHART)
   valuesContent: |-
     image: {tag: "$VER", pullPolicy: Never}
     policy: {kvBudget: ${KVBUDGET:-cheap}, priceUnit: rate}
     logDir: $RES
 EOF
-for _ in $(seq 120); do kubectl get ds -n jvmos-system jvmos-nodeagent >/dev/null 2>&1 && break; sleep 1; done
-kubectl rollout status -n jvmos-system ds/jvmos-nodeagent --timeout=120s
+for _ in $(seq 120); do kubectl get ds -n arbiter-system arbiter-nodeagent >/dev/null 2>&1 && break; sleep 1; done
+kubectl rollout status -n arbiter-system ds/arbiter-nodeagent --timeout=120s
 
 # ---- three example pods ----
-kubectl create ns jvmos-e2e >/dev/null
+kubectl create ns arbiter-e2e >/dev/null
 pod() { cat <<EOF
 apiVersion: v1
 kind: Pod
 metadata:
   name: $1
-  namespace: jvmos-e2e
+  namespace: arbiter-e2e
   labels:
-    app: jvmos-e2e
+    app: arbiter-e2e
     jvmos.io/vm: $1
   annotations:
     jvmos.io/agent-port: "9100"
@@ -62,11 +63,11 @@ spec:
   terminationGracePeriodSeconds: 1
   containers:
   - name: app
-    image: jvmos-example-sbapp:$VER
+    image: arbiter-example-sbapp:$VER
     imagePullPolicy: Never
     env:
     - name: JAVA_OPTS
-      value: "-Djvmos.example.value-chars=${VALUE_CHARS:-512} -XX:+UseG1GC -Xms16m -Xmx600m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrent"
+      value: "-Darbiter.example.value-chars=${VALUE_CHARS:-512} -XX:+UseG1GC -Xms16m -Xmx600m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrent"
     readinessProbe:
       httpGet:
         path: /api/items?n=1
@@ -84,7 +85,7 @@ EOF
 svc() { cat <<EOF
 apiVersion: v1
 kind: Service
-metadata: {name: $1, namespace: jvmos-e2e}
+metadata: {name: $1, namespace: arbiter-e2e}
 spec:
   selector: {jvmos.io/vm: $1}
   ports: [{port: 8080, targetPort: 8080}]
@@ -92,26 +93,26 @@ spec:
 EOF
 }
 { pod e2e1; pod e2e2; pod e2e3; svc e2e1; svc e2e2; svc e2e3; } | kubectl apply -f - >/dev/null
-kubectl wait -n jvmos-e2e --for=condition=Ready pod -l app=jvmos-e2e --timeout=180s >/dev/null
+kubectl wait -n arbiter-e2e --for=condition=Ready pod -l app=arbiter-e2e --timeout=180s >/dev/null
 sudo systemctl set-property --runtime $SLICE MemoryHigh=$MEMHIGH MemorySwapMax=0
-IPS=$(for p in e2e1 e2e2 e2e3; do echo -n "$(kubectl get svc -n jvmos-e2e $p -o jsonpath='{.spec.clusterIP}'):8080 "; done)
+IPS=$(for p in e2e1 e2e2 e2e3; do echo -n "$(kubectl get svc -n arbiter-e2e $p -o jsonpath='{.spec.clusterIP}'):8080 "; done)
 echo "services: $IPS"
 
 # ---- load; in the middle, delete one pod and recreate it ----
 PRODUCT_RPS=${PRODUCT_RPS:-60} KEYS=${KEYS:-200000} java $JVMOS/research/bench/LoadGen.java $RES/e2e.a $DUR $IPS > $RES/e2e.latency.txt 2>&1 & LA=$!
 echo "t_s,cg_current_mib,cg_high_mib" > $RES/e2e.csv; t0=$(date +%s)
-( sleep $((DUR / 2)); kubectl delete pod -n jvmos-e2e e2e3 --wait=true >/dev/null; pod e2e3 | kubectl apply -f - >/dev/null; echo "$(( $(date +%s) - t0 )) recreated e2e3" > $RES/e2e.recreate ) &
+( sleep $((DUR / 2)); kubectl delete pod -n arbiter-e2e e2e3 --wait=true >/dev/null; pod e2e3 | kubectl apply -f - >/dev/null; echo "$(( $(date +%s) - t0 )) recreated e2e3" > $RES/e2e.recreate ) &
 while kill -0 $LA 2>/dev/null; do
   echo "$(( $(date +%s) - t0 )),$(( $(cat $CG/memory.current) >> 20 )),$(( $(cat $CG/memory.high) >> 20 ))" >> $RES/e2e.csv; sleep 1
 done
 wait
 sudo systemctl set-property --runtime $SLICE MemoryHigh=infinity
-kubectl logs -n jvmos-system ds/jvmos-nodeagent > $RES/agent.log 2>&1
+kubectl logs -n arbiter-system ds/arbiter-nodeagent > $RES/agent.log 2>&1
 
 echo "== events"; cut -d, -f2 $RES/events.csv | sort | uniq -c
 echo "== discovery"; grep -E "discovered|k8s-" $RES/events.csv
 echo "== elastic (0.2)"; grep -E ",(kvbudget|heapshrink)," $RES/events.csv | head -5; echo "kvbudget=$(grep -c ,kvbudget, $RES/events.csv) heapshrink=$(grep -c ,heapshrink, $RES/events.csv)"
-for p in e2e1 e2e2; do ip=$(kubectl get pod -n jvmos-e2e $p -o jsonpath='{.status.podIP}'); echo "$p: $(python3 -c "import socket,sys; s=socket.create_connection((sys.argv[1],9100),2); s.sendall(b'STAT\n'); print(s.makefile().readline())" $ip 2>/dev/null | grep -oE "(elastic_mib|elastic_cheap_mib|elastic_cost_ms_per_mib|products_mib|mem_budget_mib)=[^ ]*" | tr "\n" " ")"; done
+for p in e2e1 e2e2; do ip=$(kubectl get pod -n arbiter-e2e $p -o jsonpath='{.status.podIP}'); echo "$p: $(python3 -c "import socket,sys; s=socket.create_connection((sys.argv[1],9100),2); s.sendall(b'STAT\n'); print(s.makefile().readline())" $ip 2>/dev/null | grep -oE "(elastic_mib|elastic_cheap_mib|elastic_cost_ms_per_mib|products_mib|mem_budget_mib)=[^ ]*" | tr "\n" " ")"; done
 echo "== recreate"; cat $RES/e2e.recreate
 echo "== load"; cat $RES/e2e.latency.txt
 echo "== errors by pod and 10 s window"; python3 -c "
@@ -122,5 +123,5 @@ print(sorted(c.items()) or 'none')"
 python3 -c "
 import csv; r=list(csv.DictReader(open('$RES/e2e.csv'))); c=[int(x['cg_current_mib']) for x in r]
 print(f'cgroup mean={sum(c)//len(c)} peak={max(c)} MiB, memory.high={r[-1][\"cg_high_mib\"]} MiB')"
-kubectl delete ns jvmos-e2e --wait=false >/dev/null
-kubectl delete helmchart -n kube-system jvmos-nodeagent >/dev/null
+kubectl delete ns arbiter-e2e --wait=false >/dev/null
+kubectl delete helmchart -n kube-system arbiter-nodeagent >/dev/null

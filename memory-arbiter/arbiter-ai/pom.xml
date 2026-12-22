@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <!-- The embedded AI runtime core (framework-neutral): llama.cpp through FFM, shared prefixes, KV host tier with a
+       budget, conversation lifecycle, tool calls, KVCOST. Needs the llama.cpp b13043 shared libraries + v7shim
+       (native/build-*.sh) at run time and the JVM flag enable-native-access. No dependencies. -->
+  <parent><groupId>io.jvmos</groupId><artifactId>arbiter-parent</artifactId><version>0.2.1</version></parent>
+  <artifactId>arbiter-ai</artifactId>
+</project>
