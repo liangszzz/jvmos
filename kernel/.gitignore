@@ -1,14 +1,14 @@
 # build outputs
 *.class
 *.elf
-/kernel/jkern.full
+/platform/jkern.full
 *.log
 *.o
 /out/
-/sbmin/lib/
-/sbmin/target/
-/kernel/fontdata.h
-/netcompat/target/
-/appcompat/target/
-/serverapps/target/
-cluster/target/
+/tests/sbmin/lib/
+/tests/sbmin/target/
+/platform/fontdata.h
+/tests/netcompat/target/
+/tests/appcompat/target/
+/tests/serverapps/target/
+/tests/cluster/target/
