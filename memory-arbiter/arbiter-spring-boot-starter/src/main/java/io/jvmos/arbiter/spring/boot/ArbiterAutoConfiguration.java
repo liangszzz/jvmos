@@ -1,6 +1,6 @@
-package io.arbiter.arbiter.spring.boot;
+package io.jvmos.arbiter.spring.boot;
 
-import io.arbiter.arbiter.agent.ArbiterAgent;
+import io.jvmos.arbiter.agent.ArbiterAgent;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;

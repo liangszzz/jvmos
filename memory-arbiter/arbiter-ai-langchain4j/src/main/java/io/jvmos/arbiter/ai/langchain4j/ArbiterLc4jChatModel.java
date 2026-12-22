@@ -1,6 +1,6 @@
-package io.arbiter.arbiter.ai.langchain4j;
+package io.jvmos.arbiter.ai.langchain4j;
 
-import io.arbiter.arbiter.ai.ArbiterConversations;
+import io.jvmos.arbiter.ai.ArbiterConversations;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;

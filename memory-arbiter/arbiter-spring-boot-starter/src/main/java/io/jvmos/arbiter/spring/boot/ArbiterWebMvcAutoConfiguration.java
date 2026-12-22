@@ -1,6 +1,6 @@
-package io.arbiter.arbiter.spring.boot;
+package io.jvmos.arbiter.spring.boot;
 
-import io.arbiter.arbiter.agent.ArbiterHints;
+import io.jvmos.arbiter.agent.ArbiterHints;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

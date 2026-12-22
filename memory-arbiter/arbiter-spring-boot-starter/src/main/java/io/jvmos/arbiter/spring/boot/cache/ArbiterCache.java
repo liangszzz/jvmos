@@ -1,6 +1,6 @@
-package io.arbiter.arbiter.spring.boot.cache;
+package io.jvmos.arbiter.spring.boot.cache;
 
-import io.arbiter.arbiter.agent.ArbiterHints;
+import io.jvmos.arbiter.agent.ArbiterHints;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;

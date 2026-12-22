@@ -1,3 +1,3 @@
-io.arbiter.arbiter.spring.boot.ArbiterAutoConfiguration
-io.arbiter.arbiter.spring.boot.ArbiterWebMvcAutoConfiguration
-io.arbiter.arbiter.spring.boot.cache.ArbiterCacheAutoConfiguration
+io.jvmos.arbiter.spring.boot.ArbiterAutoConfiguration
+io.jvmos.arbiter.spring.boot.ArbiterWebMvcAutoConfiguration
+io.jvmos.arbiter.spring.boot.cache.ArbiterCacheAutoConfiguration

@@ -1,4 +1,4 @@
-package io.arbiter.arbiter.spring.boot.cache;
+package io.jvmos.arbiter.spring.boot.cache;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;

@@ -1,4 +1,4 @@
-package io.arbiter.arbiter.ai;
+package io.jvmos.arbiter.ai;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;

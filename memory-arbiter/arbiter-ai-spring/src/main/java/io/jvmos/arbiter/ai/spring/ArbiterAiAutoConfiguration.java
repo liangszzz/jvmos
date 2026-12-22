@@ -1,6 +1,6 @@
-package io.arbiter.arbiter.ai.spring;
+package io.jvmos.arbiter.ai.spring;
 
-import io.arbiter.arbiter.agent.ArbiterHints;
+import io.jvmos.arbiter.agent.ArbiterHints;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

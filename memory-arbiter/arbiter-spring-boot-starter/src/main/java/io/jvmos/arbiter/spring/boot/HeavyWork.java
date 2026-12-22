@@ -1,4 +1,4 @@
-package io.arbiter.arbiter.spring.boot;
+package io.jvmos.arbiter.spring.boot;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

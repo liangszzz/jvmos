@@ -1,4 +1,4 @@
-package io.arbiter.arbiter.examples.sbapp;
+package io.jvmos.arbiter.examples.sbapp;
 
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;

@@ -1,4 +1,4 @@
-package io.arbiter.arbiter.ai;
+package io.jvmos.arbiter.ai;
 
 import java.nio.file.Path;
 import java.util.*;

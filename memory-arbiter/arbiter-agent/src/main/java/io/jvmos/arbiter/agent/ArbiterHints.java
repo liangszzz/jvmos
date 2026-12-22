@@ -1,4 +1,4 @@
-package io.arbiter.arbiter.agent;
+package io.jvmos.arbiter.agent;
 
 import com.sun.net.httpserver.Filter;
 import com.sun.net.httpserver.HttpExchange;

@@ -1,6 +1,6 @@
-package io.arbiter.arbiter.spring.boot.cache;
+package io.jvmos.arbiter.spring.boot.cache;
 
-import io.arbiter.arbiter.agent.ArbiterHints;
+import io.jvmos.arbiter.agent.ArbiterHints;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

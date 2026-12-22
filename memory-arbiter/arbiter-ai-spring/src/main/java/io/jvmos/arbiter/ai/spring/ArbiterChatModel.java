@@ -1,6 +1,6 @@
-package io.arbiter.arbiter.ai.spring;
+package io.jvmos.arbiter.ai.spring;
 
-import io.arbiter.arbiter.ai.ArbiterConversations;
+import io.jvmos.arbiter.ai.ArbiterConversations;
 
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;

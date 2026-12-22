@@ -1,7 +1,7 @@
-package io.arbiter.arbiter.examples.sbapp;
+package io.jvmos.arbiter.examples.sbapp;
 
-import io.arbiter.arbiter.spring.boot.HeavyWork;
-import io.arbiter.arbiter.spring.boot.ArbiterGate;
+import io.jvmos.arbiter.spring.boot.HeavyWork;
+import io.jvmos.arbiter.spring.boot.ArbiterGate;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;

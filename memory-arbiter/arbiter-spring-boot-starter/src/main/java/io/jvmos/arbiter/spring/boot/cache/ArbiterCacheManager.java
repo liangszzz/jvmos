@@ -1,6 +1,6 @@
-package io.arbiter.arbiter.spring.boot.cache;
+package io.jvmos.arbiter.spring.boot.cache;
 
-import io.arbiter.arbiter.agent.ArbiterHints;
+import io.jvmos.arbiter.agent.ArbiterHints;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 

@@ -1,4 +1,4 @@
-package io.arbiter.arbiter.spring.boot.cache;
+package io.jvmos.arbiter.spring.boot.cache;
 
 import org.springframework.cache.support.AbstractValueAdaptingCache;
 

@@ -1,4 +1,4 @@
-package io.arbiter.arbiter.ai;
+package io.jvmos.arbiter.ai;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
