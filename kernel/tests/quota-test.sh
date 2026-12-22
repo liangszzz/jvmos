@@ -3,6 +3,7 @@
 #   KROOT=/data/formbc tests/quota-test.sh
 set -uo pipefail
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
+tools/mkroot.sh >/dev/null 2>&1 || exit 1
 SMP=${SMP:-2}
 Q='app.evil=conns:4,rate:2000,cpu:25,req_ms:400,req_alloc:48m,restarts:2,restart_ms:700'
 rm -f /tmp/jvq.log

@@ -2,6 +2,7 @@
 # CPU cap / rate / connection limits and the cost of a frozen runaway worker.
 set -uo pipefail
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
+tools/mkroot.sh >/dev/null 2>&1 || exit 1
 start() { # $1 = quota spec
   rm -f /tmp/jvq.log
   JAVADEV=1 SMP=2 NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18081-:8081" NET=user MEM=768M PIDFILE=/tmp/jvq.pid \
