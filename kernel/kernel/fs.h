@@ -17,6 +17,9 @@ enum { DV_NONE = 0, DV_ROOT, DV_NULL, DV_ZERO, DV_RANDOM, DV_CONSOLE, DV_SOCK, D
 #define S_ISLNK(m) (((m) & S_IFMT) == S_IFLNK)
 
 struct tdent;
+/* a page of a file under /data as the disk layer sees it (dstore.inc) */
+struct dpage { u32 loc, crc; u8 flags, pin; u16 ver; }; /* loc: block on the disk, 0 if the page is not there */
+
 struct vnode {
 	u8 fs, dev;
 	u32 mode, uid, gid, nlink, flags;
@@ -37,7 +40,9 @@ struct vnode {
 	void *priv;               /* pipe end, inotify instance, /proc generator */
 	/* persistence (dstore.inc): nodes under /data */
 	u64 pid, psize;           /* id in the log (0: not persistent), size last logged */
-	u8 *dirty; u64 *phash;    /* per page: written since the last commit / hash of the logged content (mapped files) */
+	struct dpage *dp; u64 *phash; /* per page: where it is on the disk and its state / hash of the logged content (mapped files) */
+	struct vnode *cnext, *cprev; /* the nodes that have dp */
+	bool chg;                 /* written since the size and time were last logged */
 	bool mapped;              /* was mapped shared: stores do not go through write() */};
 struct tdent { char *name; struct vnode *vn; struct tdent *next; };
 

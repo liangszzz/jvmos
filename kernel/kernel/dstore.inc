@@ -1,25 +1,38 @@
-/* Persistence of /data: included by fs.c. The files live in memory (tmpfs); this writes them to a disk of their own as a log.
+/* Persistence of /data: included by fs.c. The files are written to a disk of their own as a log; what is in memory is a cache.
  *
  * Disk: block 0 is the mark "JKDATA01" (written by whoever prepares the disk; a disk without it is never touched), the rest
- * is two halves. A commit is a header block and a stream of records, both under a CRC, followed by a flush: it is either there
- * completely or not at all. Every commit holds all changes since the previous one, so what survives a power cut is the state at
- * some commit, never a mixture. fsync, fdatasync, msync and sync commit; so does a kernel thread every second and the shutdown.
+ * is two halves. A commit is a header block, the pages it brings (one per block), and a stream of records that says whose they
+ * are. Pages and records are flushed before the header is written, so a commit is either there completely or not at all. Every
+ * commit holds all changes since the previous one, so what survives a power cut is the state at some commit, never a mixture.
+ * fsync, fdatasync, msync and sync commit; so does a kernel thread every second, a writer that is far ahead, and the shutdown.
  * When a half is full, everything is written as one checkpoint commit into the other half.
  *
- * The data must fit in memory, and in half of the disk. */
-#define DS_MAGIC 0x544d4d434a4b414aUL
+ * Every page knows its block on the disk. A page that has not changed since it was written there can be dropped from memory
+ * when memory runs low and is read back when somebody asks for it, so /data is as large as half of the disk, not as memory.
+ * Pages of files that are mapped stay in memory. */
+#define DS_MAGIC 0x32474f4c434a4b4aUL
+#define DS_MAGIC1 0x544d4d434a4b414aUL /* the earlier layout (pages inside the record stream): read, then rewritten */
 enum { R_NODE = 1, R_UNLINK, R_SIZE, R_PAGE, R_TARGET };
-struct drec { u8 type, pad; u16 namelen; u32 mode; u64 pid, a, b; }; /* + name, padded to 8; R_PAGE: + 4096 bytes */
-struct dhdr { u64 magic, gen, seq, len; u32 crc, hcrc; };
+struct drec { u8 type, pad; u16 namelen; u32 mode; u64 pid, a, b; }; /* + name, padded to 8 */
+struct dhdr { u64 magic, gen, seq, len, ndata; u32 crc, hcrc; };
+struct dhdr1 { u64 magic, gen, seq, len; u32 crc, hcrc; };
+#define DP_DIRTY 1 /* changed since it was last written */
+#define DP_BUSY 2  /* in the commit that is being written */
+#define DP_USED 4  /* read lately: passed over once when memory is reclaimed */
+#define DS_RUN 16
 
 /* a growing byte stream in pages (no large contiguous allocations) */
 struct dbuf { u64 *pg; u64 npg, cap, len; bool failed; };
+/* one page of a commit: from memory (a snapshot) or copied from where it is on the disk now */
+struct dsrc { struct vnode *v; u64 mem; u32 pg, loc, crc; u16 ver, pad; };
 
 static bool ds_on, ds_replaying, ds_error, ds_busy, ds_changed;
 static struct waitq ds_wq;
 static struct dbuf ds_ops; /* namespace changes since the last commit, in order */
 static u64 ds_next_pid = 2, ds_half_blocks, ds_gen, ds_seq, ds_pos; /* ds_pos: next free block in the current half */
 static int ds_half;
+static struct vnode *ds_cached; /* every node that has pages known to the disk layer */
+static u64 ds_used, ds_cap, ds_ndirty, ds_dirty_max, ds_low;
 
 static void db_put(struct dbuf *b, const void *src, u64 n)
 {
@@ -31,7 +44,7 @@ static void db_put(struct dbuf *b, const void *src, u64 n)
 				if (b->pg) { memcpy(np, b->pg, b->npg * sizeof(u64)); kfree(b->pg); }
 				b->pg = np; b->cap = nc;
 			}
-			if (pmm_free_pages() < 4096) { b->failed = true; return; }
+			if (pmm_free_pages() < 2048) { b->failed = true; return; }
 			b->pg[b->npg++] = pmm_alloc_zero();
 		}
 		memcpy((void *)(b->pg[i] + off), src, c);
@@ -53,12 +66,13 @@ static void db_get(struct dbuf *b, u64 at, void *dst, u64 n)
 	}
 }
 
-static u32 crc_tab[256];
+/* CRC-32C, the instruction of SSE 4.2 */
 static u32 crc_add(u32 c, const u8 *p, u64 n)
 {
-	if (!crc_tab[1])
-		for (u32 i = 0; i < 256; i++) { u32 r = i; for (int k = 0; k < 8; k++) r = r & 1 ? 0x82f63b78 ^ (r >> 1) : r >> 1; crc_tab[i] = r; }
-	while (n--) c = crc_tab[(c ^ *p++) & 255] ^ (c >> 8);
+	u64 r = c;
+	for (; n >= 8; p += 8, n -= 8) __asm__("crc32q %1, %0" : "+r"(r) : "m"(*(const u64 *)p));
+	c = r;
+	for (; n; p++, n--) __asm__("crc32b %1, %0" : "+r"(c) : "m"(*p));
 	return c;
 }
 static u32 db_crc(struct dbuf *b)
@@ -67,6 +81,7 @@ static u32 db_crc(struct dbuf *b)
 	for (u64 at = 0; at < b->len; at += 4096) c = crc_add(c, (u8 *)b->pg[at >> 12], MIN(4096UL, b->len - at));
 	return ~c;
 }
+static u32 page_crc(u64 pa) { return ~crc_add(~0u, (u8 *)pa, 4096); }
 static u64 page_hash(const u8 *p)
 {
 	u64 h = 0x9e3779b97f4a7c15UL;
@@ -83,23 +98,112 @@ static void emit(struct dbuf *b, int type, u64 pid, u32 mode, u64 a, u64 x, cons
 	db_put(b, zero, (8 - namelen % 8) % 8);
 }
 
+/* ---- the cache ---- */
+static bool ds_present(struct vnode *v, u64 pg) { return v->pages[pg] || (v->dp && v->dp[pg].loc); }
+/* start keeping track of v's pages (v->ncap of them) */
+static void ds_attach(struct vnode *v)
+{
+	if (v->dp || !v->ncap) return;
+	v->dp = kzalloc(v->ncap * sizeof *v->dp);
+	v->phash = kzalloc(v->ncap * sizeof(u64));
+	v->cprev = NULL; v->cnext = ds_cached;
+	if (ds_cached) ds_cached->cprev = v;
+	ds_cached = v;
+}
+static void ds_grow(struct vnode *v, u64 ncap) /* before v->ncap changes to ncap */
+{
+	struct dpage *d = kzalloc(ncap * sizeof *d);
+	u64 *h = kzalloc(ncap * sizeof(u64));
+	memcpy(d, v->dp, v->ncap * sizeof *d); kfree(v->dp);
+	memcpy(h, v->phash, v->ncap * sizeof(u64)); kfree(v->phash);
+	v->dp = d; v->phash = h;
+}
+static void ds_detach_cache(struct vnode *v) /* the node is being freed */
+{
+	if (!v->dp) return;
+	if (v->pid) for (u64 pg = 0; pg < v->ncap; pg++) if (ds_present(v, pg) && ds_used) ds_used--;
+	if (v->cprev) v->cprev->cnext = v->cnext; else ds_cached = v->cnext;
+	if (v->cnext) v->cnext->cprev = v->cprev;
+	kfree(v->dp); kfree(v->phash);
+	v->dp = NULL; v->phash = NULL;
+}
+static void ds_set_dirty(struct vnode *v, u64 pg)
+{
+	if (!(v->dp[pg].flags & DP_DIRTY)) { v->dp[pg].flags |= DP_DIRTY; ds_ndirty++; }
+}
+
+/* Drop pages that are on the disk until enough memory is free again. Does not sleep. */
+void fs_reclaim(void)
+{
+	static bool active;
+	if (!ds_on || pmm_free_pages() >= ds_low) return;
+	u64 f = irq_save();
+	if (!active) {
+		active = true;
+		for (int round = 0; round < 2 && pmm_free_pages() < ds_low + 4096; round++)
+			for (struct vnode *v = ds_cached; v && pmm_free_pages() < ds_low + 4096; v = v->cnext) {
+				if (v->mapped || v->nmaps) continue;
+				for (u64 pg = 0; pg < v->ncap; pg++) {
+					struct dpage *d = &v->dp[pg];
+					if (!v->pages[pg] || !d->loc || d->pin || (d->flags & (DP_DIRTY | DP_BUSY))) continue;
+					if (d->flags & DP_USED) { d->flags &= ~DP_USED; continue; }
+					pmm_free((u64)v->pages[pg]); v->pages[pg] = NULL;
+				}
+			}
+		active = false;
+	}
+	irq_restore(f);
+}
+
+/* bring page pg of v back from the disk (with a few that follow it there); sleeps. 0: present now, or no longer on the disk */
+static long ds_load(struct vnode *v, u64 pg)
+{
+	long r = 0;
+	u64 f = irq_save();
+	while (!r && pg < v->ncap && !v->pages[pg] && v->dp && v->dp[pg].loc) {
+		u32 loc = v->dp[pg].loc;
+		u64 pa[DS_RUN];
+		int n = 0;
+		fs_reclaim();
+		while (n < DS_RUN && pg + n < v->ncap && !v->pages[pg + n] && v->dp[pg + n].loc == loc + n && (!n || pmm_free_pages() > 4096))
+			pa[n++] = pmm_alloc();
+		v->refs++;
+		r = blk_data_io(false, loc, pa, n);
+		v->refs--;
+		for (int i = 0; i < n; i++) {
+			u64 p = pg + i;
+			if (!r && p < v->ncap && !v->pages[p] && v->dp && v->dp[p].loc == loc + i) { /* nothing happened to it meanwhile */
+				if (page_crc(pa[i]) == v->dp[p].crc) {
+					v->pages[p] = (u8 *)pa[i];
+					if (v->mapped) v->phash[p] = page_hash(v->pages[p]);
+					continue;
+				}
+				if (!i) { r = E(EIO); kprintf("jkern: /data: block %u is damaged\n", loc); }
+			}
+			pmm_free(pa[i]);
+		}
+	}
+	irq_restore(f);
+	return r;
+}
+
 /* ---- what the file system tells us (no sleeping here) ---- */
 static void ds_adopt(struct vnode *v) /* a node that was not persistent is now under /data */
 {
 	v->pid = ds_next_pid++;
 	v->psize = ~0UL;
-	if (v->ncap) {
-		v->dirty = kmalloc(v->ncap); memset(v->dirty, 1, v->ncap);
-		v->phash = kzalloc(v->ncap * sizeof(u64));
-	}
+	v->chg = true;
+	ds_attach(v);
+	for (u64 pg = 0; pg < v->ncap; pg++) if (ds_present(v, pg)) { ds_used++; if (v->pages[pg]) ds_set_dirty(v, pg); }
 	if (v->mapped) ds_mapped = true;
 }
-static void ds_forget(struct vnode *v) /* moved out of /data */
+static void ds_forget(struct vnode *v) /* moved out of /data: what is only on the disk stays readable from there */
 {
+	if (v->pid && v->dp) for (u64 pg = 0; pg < v->ncap; pg++) {
+		if (ds_present(v, pg) && ds_used) ds_used--;
+		if (v->pages[pg]) v->dp[pg].flags &= ~DP_DIRTY;
+	}
 	v->pid = 0;
-	if (v->dirty) kfree(v->dirty);
-	if (v->phash) kfree(v->phash);
-	v->dirty = NULL; v->phash = NULL;
 	for (struct tdent *e = v->ents; e; e = e->next) ds_forget(e->vn);
 }
 static void ds_link(struct vnode *d, const char *name, int len, struct vnode *v)
@@ -120,24 +224,23 @@ static void ds_unlink(struct vnode *d, const char *name, int len)
 	emit(&ds_ops, R_UNLINK, 0, 0, d->pid, 0, name, len);
 	ds_changed = true;
 }
-static void ds_write(struct vnode *v, u64 off, u64 len)
+static void ds_write(struct vnode *v)
 {
-	if (!v->pid || !len) return;
-	for (u64 pg = off >> 12; pg <= (off + len - 1) >> 12 && pg < v->ncap; pg++) v->dirty[pg] = 1;
+	if (!v->pid) return;
+	v->chg = true;
 	ds_changed = true;
 }
 static void ds_truncate(struct vnode *v, u64 size)
 {
-	if (!v->pid || ds_replaying || size >= v->size) { if (v->pid) ds_changed = true; return; }
-	emit(&ds_ops, R_SIZE, v->pid, 0, size, wall_s(), NULL, 0); /* in order with the other changes: what is cut off stays cut off */
-	for (u64 pg = (size + 4095) >> 12; pg < v->ncap; pg++) { v->dirty[pg] = 0; v->phash[pg] = 0; }
-	if ((size & 4095) && (size >> 12) < v->ncap) v->dirty[size >> 12] = 1;
+	if (!v->pid || ds_replaying) return;
+	v->chg = true;
+	if (size < v->size) emit(&ds_ops, R_SIZE, v->pid, 0, size, wall_s(), NULL, 0); /* in order with the other changes: what is cut off stays cut off */
 	ds_changed = true;
 }
 
 /* ---- commit ---- */
-/* the changed (or, for a checkpoint, all) contents below directory d */
-static void collect(struct dbuf *b, struct vnode *d, bool all)
+/* the names (for a checkpoint) and the changed sizes below directory d */
+static void collect_names(struct dbuf *b, struct vnode *d, bool all)
 {
 	for (struct tdent *e = d->ents; e; e = e->next) {
 		struct vnode *v = e->vn;
@@ -145,35 +248,95 @@ static void collect(struct dbuf *b, struct vnode *d, bool all)
 			emit(b, R_NODE, v->pid, v->mode, d->pid, 0, e->name, strlen(e->name));
 			if (S_ISLNK(v->mode)) emit(b, R_TARGET, v->pid, 0, 0, 0, v->target, strlen(v->target));
 		}
-		if (S_ISDIR(v->mode)) { collect(b, v, all); continue; }
+		if (S_ISDIR(v->mode)) { collect_names(b, v, all); continue; }
 		if (!S_ISREG(v->mode)) continue;
-		bool changed = false;
-		for (u64 pg = 0; pg < v->ncap && pg < (v->size + 4095) >> 12; pg++) {
-			if (!v->pages[pg]) { if (v->dirty) v->dirty[pg] = 0; continue; }
-			u64 h = 0;
-			if (v->mapped) h = page_hash(v->pages[pg]); /* stores through a mapping leave no other trace */
-			if (!all && !v->dirty[pg] && (!v->mapped || h == v->phash[pg])) continue;
-			emit(b, R_PAGE, v->pid, 0, pg, 0, NULL, 0);
-			db_put(b, v->pages[pg], 4096);
-			v->dirty[pg] = 0; v->phash[pg] = h;
-			changed = true;
-		}
-		if (all || changed || v->size != v->psize) {
+		if (all || v->chg || v->size != v->psize) {
 			emit(b, R_SIZE, v->pid, 0, v->size, v->mtime, NULL, 0);
-			v->psize = v->size;
+			v->psize = v->size; v->chg = false;
 		}
 	}
 }
-
-static long ds_write_commit(int half, u64 pos, u64 gen, u64 seq, struct dbuf *b)
+/* The changed (for a checkpoint: all) pages. Also those of files without a name that are still open: they can be dropped
+ * from memory, and a checkpoint has to move them along. Returns how many. */
+static u64 collect_pages(struct dbuf *meta, struct dbuf *src, bool all)
 {
-	u64 hp = pmm_alloc_zero(), base = 1 + half * ds_half_blocks;
-	struct dhdr *h = (void *)hp;
-	h->magic = DS_MAGIC; h->gen = gen; h->seq = seq; h->len = b->len; h->crc = db_crc(b);
-	h->hcrc = ~crc_add(~0u, (u8 *)h, __builtin_offsetof(struct dhdr, hcrc));
-	long r = blk_data_io(true, base + pos + 1, b->pg, b->npg);
-	if (!r) r = blk_data_io(true, base + pos, &hp, 1);
+	u64 n = 0;
+	for (struct vnode *v = ds_cached; v; v = v->cnext) {
+		for (u64 pg = 0; pg < v->ncap && pg < (v->size + 4095) >> 12; pg++) {
+			struct dpage *d = &v->dp[pg];
+			struct dsrc s = { v, 0, pg, d->loc, d->crc, d->ver, 0 };
+			u64 h = 0;
+			if (v->pages[pg] && v->mapped) h = page_hash(v->pages[pg]); /* stores through a mapping leave no other trace */
+			bool changed = v->pages[pg] && ((d->flags & DP_DIRTY) || (v->mapped && h != v->phash[pg]));
+			if (!changed && !(all && ds_present(v, pg))) continue;
+			if (v->pages[pg] && (changed || !d->loc)) {
+				if (pmm_free_pages() < 2048) { src->failed = true; return n; }
+				s.mem = pmm_alloc();
+				memcpy((void *)s.mem, v->pages[pg], 4096);
+				s.crc = page_crc(s.mem);
+				v->phash[pg] = h;
+			}
+			db_put(src, &s, sizeof s);
+			if (src->failed) { if (s.mem) pmm_free(s.mem); return n; }
+			d->flags = (d->flags & ~DP_DIRTY) | DP_BUSY;
+			v->refs++;
+			if (v->pid) emit(meta, R_PAGE, v->pid, 0, pg, n | (u64)s.crc << 32, NULL, 0);
+			n++;
+		}
+	}
+	return n;
+}
+/* after the commit (base: its first data block) or instead of it (base 0) */
+static void finish_pages(struct dbuf *src, u64 n, u64 base)
+{
+	for (u64 i = 0; i < n; i++) {
+		struct dsrc s;
+		db_get(src, i * sizeof s, &s, sizeof s);
+		struct vnode *v = s.v;
+		if (v->dp && s.pg < v->ncap) {
+			struct dpage *d = &v->dp[s.pg];
+			d->flags &= ~DP_BUSY;
+			if (d->ver == s.ver) { /* not cut off meanwhile */
+				if (base) { d->loc = base + i; d->crc = s.crc; }
+				else if (s.mem) { d->flags |= DP_DIRTY; if (v->mapped) v->phash[s.pg] = 0; }
+			}
+		}
+		if (s.mem) pmm_free(s.mem);
+		v->refs--;
+		tmp_release(v);
+	}
+}
+
+static long ds_write_commit(int half, u64 pos, u64 gen, u64 seq, struct dbuf *meta, struct dbuf *src, u64 n)
+{
+	u64 hp = pmm_alloc_zero(), base = 1 + half * ds_half_blocks + pos, bounce[DS_RUN], out[DS_RUN];
+	for (int k = 0; k < DS_RUN; k++) bounce[k] = pmm_alloc();
+	long r = 0;
+	for (u64 i = 0; i < n && !r; i += DS_RUN) {
+		int c = MIN((u64)DS_RUN, n - i);
+		struct dsrc s[DS_RUN];
+		db_get(src, i * sizeof s[0], s, c * sizeof s[0]);
+		for (int k = 0; k < c && !r;) { /* fetch what is only on the disk, in runs */
+			if (s[k].mem) { out[k] = s[k].mem; k++; continue; }
+			int m = 1;
+			while (k + m < c && !s[k + m].mem && s[k + m].loc == s[k].loc + m) m++;
+			r = blk_data_io(false, s[k].loc, bounce + k, m);
+			for (int j = 0; j < m && !r; j++) {
+				out[k + j] = bounce[k + j];
+				if (page_crc(bounce[k + j]) != s[k + j].crc) { r = E(EIO); kprintf("jkern: /data: block %u is damaged\n", s[k + j].loc); }
+			}
+			k += m;
+		}
+		if (!r) r = blk_data_io(true, base + 1 + i, out, c);
+	}
+	if (!r) r = blk_data_io(true, base + 1 + n, meta->pg, meta->npg);
 	if (!r) r = blk_data_flush();
+	struct dhdr *h = (void *)hp;
+	h->magic = DS_MAGIC; h->gen = gen; h->seq = seq; h->len = meta->len; h->ndata = n; h->crc = db_crc(meta);
+	h->hcrc = ~crc_add(~0u, (u8 *)h, __builtin_offsetof(struct dhdr, hcrc));
+	if (!r) r = blk_data_io(true, base, &hp, 1);
+	if (!r) r = blk_data_flush();
+	for (int k = 0; k < DS_RUN; k++) pmm_free(bounce[k]);
 	pmm_free(hp);
 	return r;
 }
@@ -187,30 +350,35 @@ static long ds_commit(void)
 	long r = 0;
 	if (ds_changed || ds_mapped || ds_ops.len) {
 		ds_busy = true;
+		fs_reclaim();
 		/* snapshot without sleeping: the giant lock keeps the tree still */
-		struct dbuf b = ds_ops;
+		struct dbuf meta = ds_ops, src = { 0 };
 		memset(&ds_ops, 0, sizeof ds_ops);
 		ds_changed = false;
-		collect(&b, data_root, false);
-		if (b.failed) r = E(ENOMEM);
-		else if (b.len) {
-			u64 need = 1 + b.npg;
-			if (ds_pos + need <= ds_half_blocks) {
-				r = ds_write_commit(ds_half, ds_pos, ds_gen, ds_seq, &b);
-				if (!r) { ds_pos += need; ds_seq++; }
-			} else { /* this half is full: a checkpoint of everything into the other one */
-				db_free(&b);
-				collect(&b, data_root, true);
-				if (b.failed || 1 + b.npg > ds_half_blocks) {
+		ds_ndirty = 0;
+		collect_names(&meta, data_root, false);
+		u64 n = collect_pages(&meta, &src, false);
+		int half = ds_half;
+		u64 pos = ds_pos, gen = ds_gen, seq = ds_seq;
+		if (meta.failed || src.failed) r = E(ENOMEM);
+		else if (meta.len || n) {
+			if (pos + 1 + n + meta.npg > ds_half_blocks) { /* this half is full: a checkpoint of everything into the other one */
+				finish_pages(&src, n, 0);
+				db_free(&meta); db_free(&src);
+				collect_names(&meta, data_root, true);
+				n = collect_pages(&meta, &src, true);
+				half = !ds_half; pos = 0; gen++; seq = 0;
+				if (meta.failed || src.failed) r = E(ENOMEM);
+				else if (1 + n + meta.npg > ds_half_blocks) {
 					r = E(28 /* ENOSPC */);
-					kprintf("jkern: /data does not fit on its disk (%lu MiB, half holds %lu MiB)\n", b.len >> 20, ds_half_blocks >> 8);
-				} else {
-					r = ds_write_commit(!ds_half, 0, ds_gen + 1, 0, &b);
-					if (!r) { ds_half = !ds_half; ds_gen++; ds_seq = 1; ds_pos = 1 + b.npg; }
+					kprintf("jkern: /data does not fit on its disk (%lu MiB, half holds %lu MiB)\n", n >> 8, ds_half_blocks >> 8);
 				}
 			}
+			if (!r) r = ds_write_commit(half, pos, gen, seq, &meta, &src, n);
+			if (!r) { ds_half = half; ds_gen = gen; ds_seq = seq + 1; ds_pos = pos + 1 + n + meta.npg; }
 		}
-		db_free(&b);
+		finish_pages(&src, n, r ? 0 : 1 + half * ds_half_blocks + pos + 1);
+		db_free(&meta); db_free(&src);
 		if (r) { ds_error = true; kprintf("jkern: /data: commit failed (%ld), no further writes to the disk\n", r); }
 		ds_busy = false;
 		wake_all(&ds_wq);
@@ -221,20 +389,28 @@ static long ds_commit(void)
 void fs_data_sync(void) { ds_commit(); }
 
 /* ---- replay ---- */
-/* read the commit at block pos of a half into b; false if there is none that is complete */
+/* The commit at block pos of a half: its records into b, its header into out (the earlier layout: magic DS_MAGIC1, no data
+ * blocks). False if there is none that is complete. */
 static bool ds_read(int half, u64 pos, struct dhdr *out, struct dbuf *b)
 {
 	if (pos + 1 > ds_half_blocks) return false;
 	u64 hp = pmm_alloc_zero(), base = 1 + half * ds_half_blocks;
 	bool ok = !blk_data_io(false, base + pos, &hp, 1);
 	struct dhdr h = *(struct dhdr *)hp;
+	struct dhdr1 h1 = *(struct dhdr1 *)hp;
 	pmm_free(hp);
-	if (!ok || h.magic != DS_MAGIC || h.hcrc != ~crc_add(~0u, (u8 *)&h, __builtin_offsetof(struct dhdr, hcrc))) return false;
+	if (!ok) return false;
+	if (h.magic == DS_MAGIC) {
+		if (h.hcrc != ~crc_add(~0u, (u8 *)&h, __builtin_offsetof(struct dhdr, hcrc))) return false;
+	} else if (h.magic == DS_MAGIC1) {
+		if (h1.hcrc != ~crc_add(~0u, (u8 *)&h1, __builtin_offsetof(struct dhdr1, hcrc))) return false;
+		h.len = h1.len; h.crc = h1.crc; h.ndata = 0;
+	} else return false;
 	u64 n = (h.len + 4095) >> 12;
-	if (!n || pos + 1 + n > ds_half_blocks) return false;
+	if (pos + 1 + h.ndata + n > ds_half_blocks) return false;
 	static const u8 zero[4096];
 	for (u64 i = 0; i < n; i++) db_put(b, zero, 4096);
-	if (b->failed || blk_data_io(false, base + pos + 1, b->pg, n)) return false;
+	if (b->failed || (n && blk_data_io(false, base + pos + 1 + h.ndata, b->pg, n))) return false;
 	b->len = h.len;
 	if (db_crc(b) != h.crc) return false;
 	*out = h;
@@ -257,7 +433,8 @@ static void map_set(u64 pid, struct vnode *v)
 	if (pid >= ds_next_pid) ds_next_pid = pid + 1;
 }
 
-static void ds_apply(struct dbuf *b)
+/* data: the block of the commit's first page; old: pages are inside the records */
+static void ds_apply(struct dbuf *b, u64 data, bool old)
 {
 	static char name[4097];
 	static u8 page[4096];
@@ -266,15 +443,15 @@ static void ds_apply(struct dbuf *b)
 		db_get(b, at, &r, sizeof r); at += sizeof r;
 		if (r.namelen > 4096) return;
 		db_get(b, at, name, r.namelen); name[r.namelen] = 0; at += (r.namelen + 7) & ~7;
-		if (r.type == R_PAGE) { db_get(b, at, page, 4096); at += 4096; }
+		if (r.type == R_PAGE && old) { db_get(b, at, page, 4096); at += 4096; }
 		struct vnode *v = map_get(r.pid);
 		if (r.type == R_NODE) {
 			struct vnode *d = map_get(r.a);
 			if (!d || !S_ISDIR(d->mode)) continue;
 			if (!v) { v = tmp_new(r.mode); v->pid = r.pid; v->refs++; map_set(r.pid, v); }
-			struct vnode *old = tmp_lookup(d, name, r.namelen);
-			if (old == v) continue;
-			if (old) tmp_detach(d, name, r.namelen);
+			struct vnode *o = tmp_lookup(d, name, r.namelen);
+			if (o == v) continue;
+			if (o) tmp_detach(d, name, r.namelen);
 			tmp_link(d, name, r.namelen, v);
 		} else if (r.type == R_UNLINK) {
 			struct vnode *d = map_get(r.a);
@@ -285,8 +462,14 @@ static void ds_apply(struct dbuf *b)
 			v->size = r.a; v->mtime = r.b; v->psize = r.a;
 		} else if (r.type == R_PAGE) {
 			tmp_grow(v, r.a + 1);
-			if (!v->pages[r.a]) v->pages[r.a] = (u8 *)pmm_alloc_zero();
-			memcpy(v->pages[r.a], page, 4096);
+			ds_attach(v);
+			if (old) {
+				if (!v->pages[r.a]) v->pages[r.a] = (u8 *)pmm_alloc_zero();
+				memcpy(v->pages[r.a], page, 4096);
+				ds_set_dirty(v, r.a);
+			} else {
+				v->dp[r.a].loc = data + (u32)r.b; v->dp[r.a].crc = r.b >> 32;
+			}
 		} else if (r.type == R_TARGET) {
 			if (v->target) kfree(v->target);
 			v->target = kstrndup(name, r.namelen); v->size = r.namelen;
@@ -303,11 +486,12 @@ static void ds_mark(struct vnode *d)
 static void ds_thread(void *arg)
 {
 	(void)arg;
-	for (;;) {
+	for (int tick = 1;; tick++) {
 		u64 f = irq_save();
-		sleep_until(now_ns() + 1000000000UL);
+		sleep_until(now_ns() + 50000000UL);
 		irq_restore(f);
-		ds_commit();
+		fs_reclaim();
+		if (tick % 20 == 0) ds_commit();
 	}
 }
 
@@ -315,8 +499,11 @@ static void ds_mount(void)
 {
 	u64 blocks = blk_data_blocks();
 	if (blocks < 64) return;
-	u64 t0 = now_ns();
-	ds_half_blocks = (blocks - 1) / 2;
+	u64 t0 = now_ns(), total = pmm_total_pages();
+	ds_half_blocks = MIN((blocks - 1) / 2, 0x7ffffffeUL); /* block numbers are kept in 32 bits */
+	ds_cap = ds_half_blocks - ds_half_blocks / 16;         /* the rest of a half is for records and recent commits */
+	ds_low = MIN(MAX(total / 10, 8192UL), 65536UL);
+	ds_dirty_max = MIN(MAX(total / 16, 4096UL), 32768UL);
 	struct dbuf b = { 0 };
 	struct dhdr h, best = { 0 };
 	int half = -1;
@@ -331,12 +518,14 @@ static void ds_mount(void)
 	u64 n = 0;
 	if (half >= 0) {
 		ds_half = half; ds_gen = best.gen; ds_pos = 0; ds_seq = 0;
+		bool old = best.magic == DS_MAGIC1;
 		while (ds_read(half, ds_pos, &h, &b) && h.gen == ds_gen && h.seq == ds_seq) {
-			ds_apply(&b);
-			ds_pos += 1 + b.npg; ds_seq++; n++;
+			ds_apply(&b, 1 + half * ds_half_blocks + ds_pos + 1, h.magic == DS_MAGIC1);
+			ds_pos += 1 + h.ndata + b.npg; ds_seq++; n++;
 			db_free(&b);
 		}
 		db_free(&b);
+		if (old) ds_pos = ds_half_blocks; /* the next commit rewrites everything in the current layout */
 	} else { ds_half = 1; ds_gen = 0; ds_pos = ds_half_blocks; } /* empty disk: the first commit writes a checkpoint */
 	/* nodes that no longer have a name go; the others are as logged */
 	for (u64 i = 2; i < ds_map_cap; i++) if (ds_map[i]) ds_map[i]->unlinked = true;
@@ -345,15 +534,14 @@ static void ds_mount(void)
 		struct vnode *v = ds_map[i];
 		if (!v) continue;
 		v->refs--;
-		if (v->unlinked) { tmp_release(v); continue; }
-		if (v->ncap) {
-			if (!v->dirty) v->dirty = kzalloc(v->ncap);
-			if (!v->phash) v->phash = kzalloc(v->ncap * sizeof(u64));
-		}
+		if (v->unlinked) tmp_release(v);
 	}
+	ds_used = 0;
+	for (struct vnode *v = ds_cached; v; v = v->cnext) for (u64 pg = 0; pg < v->ncap; pg++) if (ds_present(v, pg)) ds_used++;
 	ds_replaying = false;
 	if (ds_map) kfree(ds_map);
 	ds_map = NULL; ds_map_cap = 0;
 	thread_create_kernel("datasync", ds_thread, NULL);
-	kprintf("jkern: /data is persistent: %lu commits replayed in %lu ms, %lu MiB per half\n", n, (now_ns() - t0) / 1000000, ds_half_blocks >> 8);
+	kprintf("jkern: /data is persistent: %lu commits replayed in %lu ms, %lu of %lu MiB used\n", n, (now_ns() - t0) / 1000000,
+		ds_used >> 8, ds_cap >> 8);
 }

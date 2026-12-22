@@ -56,7 +56,15 @@ static void fs_notify(struct vnode *dir, u32 mask, const char *name, int len);
 static void fs_notify_modify(struct vnode *v);
 static void ds_link(struct vnode *d, const char *name, int len, struct vnode *v);
 static void ds_unlink(struct vnode *d, const char *name, int len);
-static void ds_write(struct vnode *v, u64 off, u64 len);
+static void ds_write(struct vnode *v);
+static void ds_attach(struct vnode *v);
+static void ds_grow(struct vnode *v, u64 ncap);
+static void ds_detach_cache(struct vnode *v);
+static void ds_set_dirty(struct vnode *v, u64 pg);
+static long ds_load(struct vnode *v, u64 pg);
+static bool ds_present(struct vnode *v, u64 pg);
+static bool ds_on, ds_replaying;
+static u64 ds_used, ds_cap, ds_ndirty, ds_dirty_max;
 static void ds_truncate(struct vnode *v, u64 size);
 static long ds_commit(void);
 static bool ds_mapped; /* a file under /data is or was mapped: every commit has to look for stores */
@@ -89,11 +97,10 @@ static char *kstrndup(const char *s, int n) { char *d = kmalloc(n + 1); memcpy(d
 
 static void tmp_free_data(struct vnode *v)
 {
+	ds_detach_cache(v);
 	for (u64 i = 0; i < v->ncap; i++) if (v->pages[i]) pmm_free((u64)v->pages[i]);
 	if (v->pages) kfree(v->pages);
-	if (v->dirty) kfree(v->dirty);
-	if (v->phash) kfree(v->phash);
-	v->pages = NULL; v->ncap = 0; v->dirty = NULL; v->phash = NULL;
+	v->pages = NULL; v->ncap = 0;
 }
 static void tmp_release(struct vnode *v)
 {
@@ -148,8 +155,17 @@ static long tmp_read(struct vnode *v, u8 *dst, u64 off, u64 len)
 	u64 done = 0;
 	while (done < len) {
 		u64 pos = off + done, pg = pos >> 12, po = pos & 4095, c = MIN(len - done, 4096 - po);
-		if (pg < v->ncap && v->pages[pg]) memcpy(dst + done, v->pages[pg] + po, c);
-		else memset(dst + done, 0, c);
+		if (pg < v->ncap && !v->pages[pg] && v->dp && v->dp[pg].loc) {
+			long r = ds_load(v, pg);
+			if (r < 0) return done ? (long)done : r;
+			continue;
+		}
+		if (pg < v->ncap && v->pages[pg]) {
+			u8 *page = v->pages[pg];
+			if (v->dp) { v->dp[pg].pin++; v->dp[pg].flags |= 4 /* DP_USED */; } /* the copy may fault and reclaim memory */
+			memcpy(dst + done, page + po, c);
+			if (v->dp && pg < v->ncap && v->dp[pg].pin) v->dp[pg].pin--;
+		} else memset(dst + done, 0, c);
 		done += c;
 	}
 	return done;
@@ -160,14 +176,9 @@ static long tmp_grow(struct vnode *v, u64 npages)
 	u64 nc = MAX(npages, v->ncap * 2 + 4);
 	u8 **np = kzalloc(nc * sizeof(u8 *));
 	if (v->pages) { memcpy(np, v->pages, v->ncap * sizeof(u8 *)); kfree(v->pages); }
-	if (v->pid) {
-		u8 *nd = kzalloc(nc);
-		u64 *nh = kzalloc(nc * sizeof(u64));
-		if (v->dirty) { memcpy(nd, v->dirty, v->ncap); kfree(v->dirty); }
-		if (v->phash) { memcpy(nh, v->phash, v->ncap * sizeof(u64)); kfree(v->phash); }
-		v->dirty = nd; v->phash = nh;
-	}
+	if (v->dp) ds_grow(v, nc);
 	v->pages = np; v->ncap = nc;
+	if (v->pid) ds_attach(v);
 	return 0;
 }
 static long tmp_write(struct vnode *v, const u8 *src, u64 off, u64 len)
@@ -178,27 +189,51 @@ static long tmp_write(struct vnode *v, const u8 *src, u64 off, u64 len)
 	while (done < len) {
 		u64 pos = off + done, pg = pos >> 12, po = pos & 4095, c = MIN(len - done, 4096 - po);
 		if (!v->pages[pg]) {
+			bool on_disk = v->dp && v->dp[pg].loc;
+			if (on_disk && c != 4096) { /* part of a page that is only on the disk */
+				long r = ds_load(v, pg);
+				if (r < 0) return done ? (long)done : r;
+				continue;
+			}
+			if (!on_disk && v->pid && ds_on && ds_used >= ds_cap) return done ? (long)done : E(28 /* ENOSPC */);
+			fs_reclaim();
 			if (pmm_free_pages() < 2048) return done ? (long)done : E(ENOMEM); /* keep 8 MiB for the kernel */
 			v->pages[pg] = (u8 *)pmm_alloc_zero();
+			if (!on_disk && v->pid) ds_used++;
 		}
-		memcpy(v->pages[pg] + po, src + done, c);
+		u8 *page = v->pages[pg];
+		if (v->dp) v->dp[pg].pin++;
+		memcpy(page + po, src + done, c);
+		if (v->dp) {
+			if (v->dp[pg].pin) v->dp[pg].pin--;
+			if (v->pid) ds_set_dirty(v, pg); else v->dp[pg].loc = 0; /* what is on the disk is stale */
+		}
 		done += c;
+		if (v->pid && ds_on && !(pg & 1023) && ds_ndirty > ds_dirty_max) { ds_write(v); ds_commit(); }
 	}
 	if (off + len > v->size) v->size = off + len;
 	v->mtime = v->ctime = wall_s();
-	ds_write(v, off, done);
+	ds_write(v);
 	fs_notify_modify(v);
+	if (v->pid && ds_on && ds_ndirty > ds_dirty_max) ds_commit(); /* a writer faster than the disk waits for it */
 	return done;
 }
 static void tmp_truncate(struct vnode *v, u64 size)
 {
+	/* the page that stays in part has to be in memory to be cleared (during a replay the records that follow bring it) */
+	if (size < v->size && (size & 4095) && !ds_replaying && (size >> 12) < v->ncap) ds_load(v, size >> 12);
 	ds_truncate(v, size);
 	if (size < v->size) {
-		for (u64 pg = (size + 4095) >> 12; pg < v->ncap; pg++) if (v->pages[pg]) {
-			if (v->nmaps) memset(v->pages[pg], 0, 4096); /* still mapped somewhere: keep the frame */
-			else { pmm_free((u64)v->pages[pg]); v->pages[pg] = NULL; }
+		for (u64 pg = (size + 4095) >> 12; pg < v->ncap; pg++) {
+			bool had = ds_present(v, pg);
+			if (v->dp) { v->dp[pg].loc = 0; v->dp[pg].flags &= ~1 /* DP_DIRTY */; v->dp[pg].ver++; }
+			if (v->pages[pg]) {
+				if (v->nmaps) { memset(v->pages[pg], 0, 4096); continue; } /* still mapped somewhere: keep the frame */
+				pmm_free((u64)v->pages[pg]); v->pages[pg] = NULL;
+			}
+			if (had && v->pid && ds_used) ds_used--;
 		}
-		if (size & 4095) { u64 pg = size >> 12; if (pg < v->ncap && v->pages[pg]) memset(v->pages[pg] + (size & 4095), 0, 4096 - (size & 4095)); }
+		if (size & 4095) { u64 pg = size >> 12; if (pg < v->ncap && v->pages[pg]) memset(v->pages[pg] + (size & 4095), 0, 4096 - (size & 4095)); if (v->dp && v->pid && !ds_replaying) ds_set_dirty(v, pg); }
 	}
 	v->size = size;
 	v->mtime = v->ctime = wall_s();
@@ -212,9 +247,13 @@ u64 fs_file_page(struct file *f, u64 index)
 	struct vnode *v = f->vn;
 	if (index >= (1UL << 28)) return 0;
 	tmp_grow(v, index + 1);
+	if (!v->pages[index] && v->dp && v->dp[index].loc && ds_load(v, index) < 0) return 0;
 	if (!v->pages[index]) {
+		if (v->pid && ds_on && ds_used >= ds_cap) return 0;
+		fs_reclaim();
 		if (pmm_free_pages() < 2048) return 0;
 		v->pages[index] = (u8 *)pmm_alloc_zero();
+		if (v->pid) ds_used++;
 	}
 	return (u64)v->pages[index];
 }
@@ -869,6 +908,10 @@ static long do_statfs(struct vnode *v, u8 *buf)
 	u64 type = v->fs == FS_E4 ? 0xEF53 : v->fs == FS_TMP ? 0x01021994 : 0x1373;
 	*(u64 *)(buf + 0) = type; *(u64 *)(buf + 8) = 4096;
 	if (v->fs == FS_TMP) { *(u64 *)(buf + 16) = pmm_total_pages(); *(u64 *)(buf + 24) = pmm_free_pages(); *(u64 *)(buf + 32) = pmm_free_pages(); }
+	if (v->fs == FS_TMP && v->pid && ds_on) {
+		u64 left = ds_cap > ds_used ? ds_cap - ds_used : 0;
+		*(u64 *)(buf + 16) = ds_cap; *(u64 *)(buf + 24) = left; *(u64 *)(buf + 32) = left;
+	}
 	*(u64 *)(buf + 56) = 255; *(u64 *)(buf + 64) = 4096; *(u64 *)(buf + 72) = v->fs == FS_E4 ? 1 : 0;
 	return 0;
 }

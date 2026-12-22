@@ -168,6 +168,7 @@ u64 pmm_total_pages(void);
 void *kmalloc(size_t n);
 void *kzalloc(size_t n);
 void kfree(void *p);
+void fs_reclaim(void); /* drop cached /data pages when memory is low */
 void vm_init(void);
 long sys_mmap(u64 addr, u64 len, u64 prot, u64 flags, s64 fd, u64 off);
 long sys_munmap(u64 addr, u64 len);

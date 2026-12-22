@@ -687,6 +687,7 @@ int vm_fault(u64 addr, u64 err)
 		return 0;
 	}
 	if (*p & PTE_KEPT) { *p = (*p & (PTE_ADDR | PTE_SHARED)) | prot_flags(v->prot); invlpg(va); return 0; }
+	fs_reclaim(); /* /data pages that are on the disk make room */
 	if (v->file) return file_fault(v, va);
 	*p = pmm_alloc_zero() | prot_flags(v->prot);
 	resident++;
