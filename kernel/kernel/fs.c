@@ -51,7 +51,7 @@ static struct file *fdt[MAXFD];
 static u8 fdcl[MAXFD];
 static char cwd_path[PATHMAX] = "/";
 static u32 umask_v = 022;
-static struct vnode *vroot, *tmp_root, *dev_root, *data_root;
+static struct vnode *vroot, *tmp_root, *dev_root, *data_root, *deploy_root;
 static void fs_notify(struct vnode *dir, u32 mask, const char *name, int len);
 static void fs_notify_modify(struct vnode *v);
 static void ds_link(struct vnode *d, const char *name, int len, struct vnode *v);
@@ -295,6 +295,7 @@ static struct vnode *mount_at(struct vnode *dir, const char *n, int len)
 	if (len == 3 && !memcmp(n, "tmp", 3)) return tmp_root;
 	if (len == 3 && !memcmp(n, "dev", 3)) return dev_root;
 	if (len == 4 && !memcmp(n, "data", 4)) return data_root; /* the applications' directory: cwd and home */
+		if (len == 6 && !memcmp(n, "deploy", 6)) return deploy_root; /* from the application disk */
 	if (len == 4 && !memcmp(n, "proc", 4)) return proc_root;
 	return NULL;
 }
@@ -785,6 +786,7 @@ static long do_sleep(const s64 *ts /* sec, nsec; NULL = until a signal */)
 }
 #include "events.inc"
 #include "dstore.inc"
+#include "deploy.inc"
 
 /* ---------------- boot ---------------- */
 static void fs_setup_stdio(void)
@@ -795,6 +797,7 @@ static void fs_setup_stdio(void)
 /* GSI of virtio-mmio transport 0 when the command line does not say (QEMU microvm: 5; with ACPI + PCIe: 16): jk.virtio_irq_base= */
 int virtio_irq_base = 5;
 bool data_nvme; /* jk.data=nvme: /data may be on an NVMe disk or partition */
+bool app_nvme;  /* jk.app=nvme: so may the application */
 bool root_nvme; /* jk.root=nvme: the root is on NVMe even if there are virtio disks (they then belong to Java) */
 
 static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
@@ -803,6 +806,7 @@ static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
 	if (id == 5) { extern int balloon_init(u64 base); balloon_init(base); return have_blk; }
 	if (id == 1 && (base == java_dev_base || java_dev_base == 1)) { jdev_add(base, gsi); java_dev_base = base; return have_blk; }
 	if (id == 2 && !have_blk && !root_nvme && blk_init(base, gsi) == 0) { *took_blk = true; return true; }
+	if (id == 2 && (have_blk || root_nvme) && blk_app_probe(base, gsi) == 0) return have_blk; /* the application's */
 	if (id == 2 && (have_blk || root_nvme) && blk_data_probe(base, gsi) == 0) return have_blk; /* marked as the /data disk */
 	if (id == 2 && (have_blk || root_nvme) && java_dev_base) { jdev_add(base, gsi); }
 	return have_blk; /* a further disk belongs to Java (the data store) */
@@ -812,6 +816,7 @@ void fs_boot(const char *devices)
 {
 	u64 t0 = now_ns();
 	bool have_blk = false, took = false, listed = false;
+	deploy_root = tmp_new(S_IFDIR | 0755); deploy_root->refs = 1;
 	extern u64 ramroot_size;
 	extern void blk_ram_init(void);
 	if (ramroot_size) { blk_ram_init(); have_blk = true; listed = true; } /* booted by a loader: no virtio-mmio machine */
@@ -844,9 +849,10 @@ void fs_boot(const char *devices)
 	vroot = e4_root();
 	dev_init();
 	data_root = tmp_new(S_IFDIR | 0755); data_root->refs = 1; data_root->tparent = vroot;
+	deploy_root->tparent = vroot;
 	proc_init();
 	proc_root->tparent = vroot;
-	if (data_nvme) { extern void blk_data_probe_nvme(void); blk_data_probe_nvme(); }
+	if (data_nvme || app_nvme) blk_probe_nvme(data_nvme, app_nvme);
 	ds_mount();
 	strcpy(cwd_path, "/data");
 	fs_setup_stdio();

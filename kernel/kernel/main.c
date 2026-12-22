@@ -6,7 +6,7 @@
 
 static char cmdline[2048];
 static char devices[1024];
-static char *argv[64], *envp[32];
+static char *argv[64], *envp[96];
 static int argc, envc;
 static char ipaddr[32] = "", netmask[32] = "255.255.255.0", gateway[32] = "";
 static int show_stats;
@@ -61,6 +61,7 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jk.root=", 8)) { extern bool root_nvme; root_nvme = !strncmp(tok + 8, "nvme", 4); }
 		else if (!strncmp(tok, "jk.reboot=", 10)) { extern bool reboot_on_failure; reboot_on_failure = strtol(tok + 10, NULL, 10) != 0; }
 		else if (!strncmp(tok, "jk.data=", 8)) { extern bool data_nvme; data_nvme = !strncmp(tok + 8, "nvme", 4); }
+		else if (!strncmp(tok, "jk.app=", 7)) { extern bool app_nvme; app_nvme = !strncmp(tok + 7, "nvme", 4); }
 		else if (!strncmp(tok, "jk.nolkl=", 9)) { extern bool nolkl; nolkl = strtol(tok + 9, NULL, 10) != 0; }
 		else if (!strncmp(tok, "jk.virtio_irq_base=", 19)) { extern int virtio_irq_base; virtio_irq_base = strtol(tok + 19, NULL, 10); }
 		else if (!strncmp(tok, "jk.steal=", 9)) { extern u64 steal_ns; steal_ns = strtol(tok + 9, NULL, 10) * 1000; }
@@ -71,9 +72,52 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jk.slice=", 9)) { extern u64 timeslice_ns; timeslice_ns = strtol(tok + 9, NULL, 10) * 1000; }
 		else if (!strncmp(tok, "jk.irqwd=", 9)) { extern u64 irq_watchdog_ns; irq_watchdog_ns = strtol(tok + 9, NULL, 10) * 1000; }
 		else if (!strncmp(tok, "jk.javadev=", 11)) { extern u64 java_dev_base; java_dev_base = !strncmp(tok + 11, "net", 3) ? 1 : (u64)strtol(tok + 11, NULL, 16); }
-		else if (!strncmp(tok, "jk.env=", 7)) { if (envc < 31) envp[envc++] = tok + 7; }
+		else if (!strncmp(tok, "jk.env=", 7)) { if (envc < 63) envp[envc++] = tok + 7; }
 	}
 	argv[argc] = NULL; envp[envc] = NULL;
+}
+
+/* What the application disk says about starting Java: /deploy/jkern.conf holds options and properties (a java argument file),
+ * /deploy/env lines NAME=value for the environment (secrets go there: unlike the command line they are not printed). */
+static bool has(const u8 *buf, size_t len, const char *what)
+{
+	size_t n = strlen(what);
+	for (size_t i = 0; i + n <= len; i++) if (!memcmp(buf + i, what, n)) return true;
+	return false;
+}
+static void argv_insert(int at, char *s)
+{
+	if (argc >= 63) return;
+	for (int i = argc; i > at; i--) argv[i] = argv[i - 1];
+	argv[at] = s; argc++; argv[argc] = NULL;
+}
+static void deployment(void)
+{
+	u8 *buf;
+	size_t len;
+	int m = 0;
+	while (m < argc && strcmp(argv[m], "-m")) m++;
+	if (m < argc && fs_read_all("/deploy/jkern.conf", &buf, &len) >= 0) {
+		argv_insert(m, "@/deploy/jkern.conf"); /* before -m: it overrides what was said before */
+		/* another Java agent opens sockets before main: the network has to be up first (jkern.kernel.NetAgent) */
+		if (has(buf, len, "-javaagent:") && argc > 1) argv_insert(1 + (argv[1] && strstr(argv[0], "ld-linux") ? 1 : 0), "-javaagent:/formc/jkern-net.jar");
+		kfree(buf);
+	}
+	if (fs_read_all("/deploy/env", &buf, &len) >= 0) {
+		char *text = kmalloc(len + 1); /* stays: envp points into it */
+		memcpy(text, buf, len); text[len] = 0;
+		kfree(buf);
+		for (char *p = text; *p;) {
+			char *line = p;
+			while (*p && *p != '\n') p++;
+			char *end = p;
+			if (*p) p++;
+			while (end > line && end[-1] == '\r') end--;
+			*end = 0;
+			if (*line && *line != '#' && strchr(line, '=') && envc < 95) envp[envc++] = line;
+		}
+		envp[envc] = NULL;
+	}
 }
 
 static u32 parse_ip(const char *s)
@@ -222,6 +266,7 @@ void kmain(void *start_info)
 		u64 t2 = now_ns();
 		kprintf("jkern: lkl up in %lu ms, root mounted, net %s (+%lu ms)\n", (t1 - t0) / 1000000, ipaddr[0] ? ipaddr : "none", (t2 - t1) / 1000000);
 	}
+	if (nolkl) deployment();
 	if (!argc) { kprintf("jkern: nothing to run\n"); jk_shutdown(0); }
 	{ extern void mm_guard_null(void); mm_guard_null(); }
 	exec_start(argc, argv, envc, envp);

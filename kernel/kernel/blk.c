@@ -30,7 +30,7 @@
 #define T_OUT 1
 #define T_FLUSH 4
 #define VIRTIO_BLK_F_FLUSH (1u << 9)
-#define NBLK 2 /* the root disk and the data disk (/data) */
+#define NBLK 3 /* the root disk, the data disk (/data), and one to look at the application disk */
 
 struct vdesc { u64 addr; u32 len; u16 flags, next; };
 struct slot { u32 type, rsvd; u64 sector; u8 status; u8 pad[7]; };
@@ -48,7 +48,7 @@ struct vblk {
 	int vec;
 	bool up, flush;
 };
-static struct vblk disks[NBLK]; /* 0: root, 1: data */
+static struct vblk disks[NBLK]; /* 0: root, 1: data, 2: application (only while it is read) */
 volatile u64 blk_sectors, blk_reads, blk_pages;
 
 static inline u32 rd(struct vblk *d, int off) { return *(volatile u32 *)(d->regs + off); }
@@ -179,7 +179,10 @@ static long raw_io(bool nvme, int unit, bool write, u64 sector, const u64 *pages
 	return r;
 }
 
-static bool marked(bool nvme, int unit, u64 sector, u64 pg) { return !raw_io(nvme, unit, false, sector, &pg, 1) && !memcmp((void *)pg, "JKDATA01", 8); }
+/* what a disk or partition says it is, by its first page */
+static bool is_data(const u8 *p) { return !memcmp(p, "JKDATA01", 8); }
+static bool is_app(const u8 *p) { return !memcmp(p, "jkern.conf\0", 11) && !memcmp(p + 257, "ustar", 5); }
+static bool marked(bool nvme, int unit, u64 sector, u64 pg, bool (*is)(const u8 *)) { return !raw_io(nvme, unit, false, sector, &pg, 1) && is((u8 *)pg); }
 
 /* the byte at offset off of the disk, through the one-page cache pg (which holds the page at *have) */
 static u8 *disk_at(bool nvme, int unit, u64 off, u64 pg, u64 *have)
@@ -192,13 +195,14 @@ static u8 *disk_at(bool nvme, int unit, u64 off, u64 pg, u64 *have)
 	return (u8 *)pg + (off - page);
 }
 
-static bool claim(bool nvme, int unit, u64 sectors, int lbs)
+/* The whole disk, or a partition of its GPT, that is what `is` says: its extent in 512-byte sectors (part: 0 = whole disk). */
+static bool find(bool nvme, int unit, u64 sectors, int lbs, bool (*is)(const u8 *), u64 *startp, u64 *lenp, int *partp)
 {
-	if (data.on || sectors < 512) return false;
+	if (sectors < 8) return false;
 	u64 pg = pmm_alloc_zero(), pg2 = pmm_alloc_zero(), have = ~0UL;
 	u64 start = 0, len = 0;
 	int part = 0;
-	if (marked(nvme, unit, 0, pg)) len = sectors;
+	if (marked(nvme, unit, 0, pg, is)) len = sectors;
 	else {
 		u8 *h = disk_at(nvme, unit, lbs, pg, &have);
 		if (h && !memcmp(h, "EFI PART", 8)) {
@@ -211,16 +215,69 @@ static bool claim(bool nvme, int unit, u64 sectors, int lbs)
 				u64 first = *(u64 *)(e + 32), last = *(u64 *)(e + 40);
 				if (last < first || first * lbs < 4096 || last >= sectors / (lbs / 512)) continue;
 				u64 s = first * (lbs / 512), l = (last - first + 1) * (lbs / 512);
-				if (l >= 512 && marked(nvme, unit, s, pg2)) { start = s; len = l; part = i + 1; }
+				if (l >= 8 && marked(nvme, unit, s, pg2, is)) { start = s; len = l; part = i + 1; }
 			}
 		}
 	}
 	pmm_free(pg); pmm_free(pg2);
-	if (!len) return false;
+	*startp = start; *lenp = len; *partp = part;
+	return len != 0;
+}
+
+static bool claim(bool nvme, int unit, u64 sectors, int lbs)
+{
+	u64 start, len;
+	int part;
+	if (data.on || sectors < 512 || !find(nvme, unit, sectors, lbs, is_data, &start, &len, &part) || len < 512) return false;
 	data.on = true; data.nvme = nvme; data.unit = unit; data.start = start; data.sectors = len;
 	if (part) kprintf("jkern: /data disk: partition %d of %s, %lu MiB\n", part, nvme ? "an NVMe disk" : "a virtio disk", len / 2048);
 	else kprintf("jkern: /data disk: a whole %s disk, %lu MiB\n", nvme ? "NVMe" : "virtio", len / 2048);
 	return true;
+}
+
+/* ---- the application disk (deploy.inc) ---- */
+#define APP_WINDOW 16
+void fs_deploy(u64 size); /* deploy.inc */
+static struct { bool on, nvme; int unit; u64 start, sectors, have; u64 pg[APP_WINDOW]; } app;
+
+/* len bytes at byte offset off of the application's disk or partition */
+long blk_app_read(u64 off, u8 *dst, u64 len)
+{
+	if (off + len > app.sectors * 512) return -5;
+	while (len) {
+		u64 w = off / (APP_WINDOW * 4096UL);
+		if (w != app.have) {
+			u64 sector = w * APP_WINDOW * 8, left = app.sectors - sector;
+			int n = MIN((u64)APP_WINDOW, (left + 7) / 8);
+			if (raw_io(app.nvme, app.unit, false, app.start + sector, app.pg, n)) return -5;
+			app.have = w;
+		}
+		u64 in = off % (APP_WINDOW * 4096UL), c = MIN(len, 4096 - in % 4096);
+		memcpy(dst, (u8 *)app.pg[in / 4096] + in % 4096, c);
+		dst += c; off += c; len -= c;
+	}
+	return 0;
+}
+
+static bool load_app(bool nvme, int unit, u64 sectors, int lbs)
+{
+	u64 start, len;
+	int part;
+	if (app.on || !find(nvme, unit, sectors, lbs, is_app, &start, &len, &part)) return false;
+	app.on = true; app.nvme = nvme; app.unit = unit; app.start = start; app.sectors = len & ~7UL; app.have = ~0UL;
+	for (int i = 0; i < APP_WINDOW; i++) app.pg[i] = pmm_alloc();
+	fs_deploy(app.sectors * 512);
+	for (int i = 0; i < APP_WINDOW; i++) pmm_free(app.pg[i]);
+	return true;
+}
+
+int blk_app_probe(u64 base, int gsi)
+{
+	struct vblk *d = &disks[2];
+	if (app.on || vblk_init(d, base, gsi)) return -1;
+	bool found = load_app(false, 2, d->sectors, 512);
+	d->up = false; wr(d, R_STATUS, 0);
+	return found ? 0 : -1;
 }
 
 int blk_data_probe(u64 base, int gsi)
@@ -232,15 +289,18 @@ int blk_data_probe(u64 base, int gsi)
 	return -1;
 }
 /* jk.data=nvme: look for the mark on the NVMe disks. Those without it are stopped again and left to Java. */
-void blk_data_probe_nvme(void)
+void blk_probe_nvme(bool want_data, bool want_app)
 {
-	for (int i = 0; !data.on; i++) {
+	for (int i = 0; (want_data && !data.on) || (want_app && !app.on); i++) {
 		u64 sectors;
 		int lbs, r = nvme_disk(i, &sectors, &lbs);
 		if (r == -1) break;
-		if (!r && !claim(true, i, sectors, lbs)) nvme_release(i);
+		if (r) continue;
+		if (want_app) load_app(true, i, sectors, lbs); /* may be another partition of the disk /data is on */
+		if (!(want_data && claim(true, i, sectors, lbs))) nvme_release(i);
 	}
-	if (!data.on) kprintf("jkern: jk.data=nvme: no NVMe disk or partition is marked JKDATA01, /data stays in memory\n");
+	if (want_data && !data.on) kprintf("jkern: jk.data=nvme: no NVMe disk or partition is marked JKDATA01, /data stays in memory\n");
+	if (want_app && !app.on) kprintf("jkern: jk.app=nvme: no NVMe disk or partition holds an application archive\n");
 }
 u64 blk_data_blocks(void) { return data.on ? data.sectors / 8 : 0; }
 /* n pages from/to 4 KiB block `blk` of the data disk */

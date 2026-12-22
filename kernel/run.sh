@@ -25,7 +25,7 @@ RSNAP=,snapshot=on
 # ACPI and PCIe: QEMU microvm has PCIe only with acpi=on); NVME_LBA=4096 gives the controllers 4 KiB logical blocks.
 MACHINE=${MACHINE:-microvm,acpi=off,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off}
 NVMEOPT=${NVME_LBA:+,logical_block_size=$NVME_LBA,physical_block_size=$NVME_LBA}
-if [ "${ROOTBUS:-virtio}" = nvme ] || { [ -n "${DATA:-}" ] && [ "${DATABUS:-virtio}" = nvme ]; } || { [ -n "${VOL:-}" ] && [ "${VOLBUS:-virtio}" = nvme ]; }; then
+if [ "${ROOTBUS:-virtio}" = nvme ] || { [ -n "${DATA:-}" ] && [ "${DATABUS:-virtio}" = nvme ]; } || { [ -n "${VOL:-}" ] && [ "${VOLBUS:-virtio}" = nvme ]; } || { [ -n "${APP:-}" ] && [ "${APPBUS:-virtio}" = nvme ]; }; then
   MACHINE=microvm,acpi=on,pcie=on,pit=off,pic=off,rtc=off,isa-serial=on,ioapic2=off
   KARGS="$KARGS jk.virtio_irq_base=16" # with PCIe QEMU wires the virtio-mmio transports to GSI 16+i, not 5+i; no command line entries list them
 fi
@@ -52,6 +52,12 @@ if [ -n "${VOL:-}" ]; then
   DATADISK+=(-drive id=vol,file="$VOL",format=raw,if=none)
   if [ "${VOLBUS:-virtio}" = nvme ]; then DATADISK+=(-device nvme,drive=vol,serial=jkvol$NVMEOPT); KARGS="$KARGS jk.data=nvme"
   else DATADISK+=(-device virtio-blk-device,drive=vol); fi
+fi
+# APP=file: the application disk (mkapp.sh), unpacked into /deploy at boot. APPBUS=nvme: on NVMe.
+if [ -n "${APP:-}" ]; then
+  DATADISK+=(-drive id=app,file="$APP",format=raw,if=none,snapshot=on)
+  if [ "${APPBUS:-virtio}" = nvme ]; then DATADISK+=(-device nvme,drive=app,serial=jkapp$NVMEOPT); KARGS="$KARGS jk.app=nvme"
+  else DATADISK+=(-device virtio-blk-device,drive=app); fi
 fi
 # GRACEFUL=1: Ctrl-C goes to the guest (SIGTERM for the application, shutdown hooks run) instead of killing QEMU
 SERIAL=(-serial stdio)
