@@ -154,6 +154,7 @@ ret_to_frame:
 	jz 1f
 	call bkl_unlock
 1:
+ret_unlocked:
 	popq %r15; popq %r14; popq %r13; popq %r12; popq %r11; popq %r10; popq %r9; popq %r8
 	popq %rbp; popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rbx; popq %rax
 	addq $16, %rsp
@@ -255,6 +256,10 @@ syscall_entry:
 	pushq $256
 	SAVE_REGS
 	cld
+	movq %rsp, %rdi
+	call syscall_fast               /* done without the giant lock? */
+	testb %al, %al
+	jnz ret_unlocked
 	movq %rsp, %rdi
 	call syscall_dispatch
 	jmp ret_to_frame

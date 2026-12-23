@@ -79,6 +79,7 @@ static inline void invlpg(u64 a) { __asm__ volatile("invlpg (%0)" ::"r"(a) : "me
  * uniprocessor code is now mutually exclusive across CPUs, and a context switch hands the lock
  * from the old thread to the new one (both are inside such a region). Interrupt and syscall
  * entry take the lock when the interrupted context had IF=1; ret_to_frame drops it. */
+extern volatile int bkl_prof;
 void bkl_lock(void);
 void bkl_unlock(void);
 static inline bool irqs_on(void) { u64 f; __asm__ volatile("pushfq; popq %0" : "=r"(f)); return f & 0x200; }

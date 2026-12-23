@@ -120,6 +120,26 @@ static void prefault_msg(u64 msg)
 }
 
 volatile u64 sc_hist[512], clk_tid[1024];
+/* Reading a clock needs no kernel data, so it does not take the giant lock (a third to a half of all system calls of a
+   busy JVM). Called with interrupts off and without the lock; true: done, return to the caller as it is. */
+bool syscall_fast(struct regs *r)
+{
+	if (r->rax != 228 || !(r->rflags & 0x200) || trace_syscalls) return false;
+	u32 id = r->rdi;
+	if (id > 7 || id == 2 || id == 3) return false; /* CPU time clocks */
+	struct thread *t = current;
+	if (bkl_prof) { sc_hist[228]++; if (t->tid < 1024) clk_tid[t->tid]++; }
+	u64 ns = id == 0 || id == 5 ? wall_ns() : now_ns();
+	struct timespec *ts = (void *)r->rsi;
+	/* The store can fault, and a fault with interrupts off would count as one under the lock: allow interrupts, as in
+	   the caller. This thread may move to another CPU here. */
+	__asm__ volatile("sti" ::: "memory");
+	ts->sec = ns / 1000000000UL; ts->nsec = ns % 1000000000UL;
+	__asm__ volatile("cli" ::: "memory");
+	if (t->sigpending & ~t->sigmask) return false; /* came in meanwhile, was not delivered into kernel code: the slow way does */
+	r->rax = 0;
+	return true;
+}
 void syscall_dispatch(struct regs *r)
 {
 	if (r->rflags & 0x200) bkl_lock(); /* entered from unlocked code; ret_to_frame unlocks */
