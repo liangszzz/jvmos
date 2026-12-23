@@ -650,7 +650,7 @@ long sys_mincore(u64 addr, u64 len, u8 *vec)
 }
 
 volatile u64 stat_pf;
-int vm_fault(u64 addr, u64 err)
+int vm_fault(u64 addr, u64 err, bool unlocked)
 {
 	stat_pf++;
 	struct vma *v = vma_find(addr);
@@ -667,7 +667,18 @@ int vm_fault(u64 addr, u64 err)
 	if (*p & PTE_KEPT) { *p = (*p & (PTE_ADDR | PTE_SHARED)) | prot_flags(v->prot); invlpg(va); return 0; }
 	fs_reclaim(); /* /data pages that are on the disk make room */
 	if (v->file) return file_fault(v, va);
-	*p = pmm_alloc_zero() | prot_flags(v->prot);
+	u64 fr = pmm_alloc();
+	if (unlocked) {
+		/* Clear the page without the giant lock. Interrupts stay off (nothing else runs here), so a shootdown that
+		   wants this CPU waits until bkl_lock answers it, for no longer than the clearing takes. */
+		bkl_unlock();
+		memset((void *)fr, 0, PAGE_SIZE);
+		bkl_lock();
+		/* the address space may have changed meanwhile: if anything is different, let the access fault again */
+		v = vma_find(addr);
+		if (!v || !v->prot || v->file || (*(p = pt_walk(va, true)) & (PTE_P | PTE_KEPT))) { pmm_free(fr); return 0; }
+	} else memset((void *)fr, 0, PAGE_SIZE);
+	*p = fr | prot_flags(v->prot);
 	resident++;
 	return 0;
 }

@@ -101,7 +101,7 @@ void interrupt_dispatch(struct regs *r)
 	if (r->rflags & 0x200) bkl_lock(); /* the interrupted context ran unlocked; ret_to_frame unlocks */
 	if (v == 14) {
 		u64 addr = read_cr2();
-		if (vm_fault(addr, r->err) == 0) return;
+		if (vm_fault(addr, r->err, r->rflags & 0x200) == 0) return;
 		if (user_rip(r->rip) || addr >= USER_BASE) {
 			if (!user_rip(r->rip)) {
 				kprintf("jvmos: kernel fault on user address %lx (rip %lx)\n", addr, r->rip);
@@ -212,7 +212,7 @@ static void setup_frame(struct regs *r, int sig)
 	sp = ALIGN_DOWN(sp, 16) - 8;
 	/* fault the frame in now: a nested #PF on the #PF stack would clobber this frame */
 	for (u64 pa = ALIGN_DOWN(sp, PAGE_SIZE); pa < top; pa += PAGE_SIZE)
-		if (vm_fault(pa, 2) < 0) { kprintf("jvmos: no stack for signal %d\n", sig); poweroff(128 + sig); }
+		if (vm_fault(pa, 2, false) < 0) { kprintf("jvmos: no stack for signal %d\n", sig); poweroff(128 + sig); }
 	memset((void *)fpstate + 512, 0, 64); /* xsave header must be sane */
 	fpu_save((u8 *)fpstate);
 	struct rt_sigframe *f = (void *)sp;
