@@ -225,6 +225,7 @@ tlb_ipi_entry:
 	movq %cr3, %rax
 	movq %rax, %cr3
 	lock btrq %rcx, tlb_req_mask(%rip)
+	movq %rax, %cr3                 /* again: see tlb_poll */
 3:
 	cmpb $0, x2apic(%rip)
 	je 1f

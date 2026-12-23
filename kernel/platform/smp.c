@@ -18,6 +18,7 @@ static volatile u32 bkl_next = 1, bkl_serving = 0;
    and everybody behind it would wait for the host's scheduler, at every handover. There a CPU takes a ticket only
    when it is served at once, so whoever is running gets the lock. */
 static bool bkl_unfair;
+#define PV_CHECK 256 /* rounds of a wait loop between two looks at what the host is running */
 static inline bool bkl_try(void)
 {
 	u32 s = __atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE);
@@ -36,6 +37,9 @@ static inline void tlb_poll(void)
 	if (req & (1UL << id)) {
 		write_cr3(read_cr3());
 		__atomic_fetch_and(&tlb_req_mask, ~(1UL << id), __ATOMIC_RELEASE);
+		/* Stopped by the host between the two lines above, this CPU may have been answered for (pv_tlb_flush), and what
+		   it cleared was the next request: whatever the TLB took in since the first flush must not reach user code. */
+		write_cr3(read_cr3());
 	}
 }
 
@@ -109,7 +113,13 @@ void tlb_shootdown(void)
 	__atomic_store_n(&tlb_req_mask, targets, __ATOMIC_SEQ_CST);
 	for (int i = 0; i < smp_ncpu; i++)
 		if (targets & (1UL << i)) ipi_send(i, VEC_TLB);
-	while (__atomic_load_n(&tlb_req_mask, __ATOMIC_ACQUIRE)) cpu_relax();
+	for (u32 n = 1; (targets = __atomic_load_n(&tlb_req_mask, __ATOMIC_ACQUIRE)); n++) {
+		cpu_relax();
+		if (n % PV_CHECK) continue;
+		/* one that the host has stopped since it was asked: the host flushes for it, and its IPI finds nothing to do */
+		for (int i = 0; i < smp_ncpu; i++)
+			if ((targets & (1UL << i)) && pv_tlb_flush(i)) { __atomic_fetch_and(&tlb_req_mask, ~(1UL << i), __ATOMIC_SEQ_CST); stat_pv_flushes++; }
+	}
 }
 
 /* ---------------- application processors ---------------- */
