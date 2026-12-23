@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      REFS: ${{ inputs.refs || '48490b5 origin/main HEAD~2 HEAD' }}
+      REFS: ${{ inputs.refs || 'origin/main HEAD' }}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
