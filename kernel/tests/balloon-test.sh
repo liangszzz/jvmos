@@ -3,7 +3,7 @@
 # stays. Shrink.java takes 1.2 GiB and gives it back three times and checks its data each time.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
-(cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/bl-mvn.log 2>&1) || { bad build; exit 1; }
+(cd tests/appcompat && $MVN -q -B package -DskipTests > /tmp/bl-mvn.log 2>&1) || { bad build; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 LOG=/tmp/bl.log; PIDF=/tmp/bl.pid
 rss() { awk '/VmRSS/ {print int($2/1024)}' /proc/$(cat $PIDF)/status 2>/dev/null; }

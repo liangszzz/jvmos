@@ -1,0 +1,30 @@
+# Full kernel regression on a clean machine (kernel/ci/Dockerfile) under KVM.
+name: kernel
+on:
+  push:
+    branches: [main]
+    paths: [kernel/**, env.sh, memory-arbiter/arbiter-agent/**, .github/workflows/kernel.yml]
+  pull_request:
+    paths: [kernel/**, env.sh, memory-arbiter/arbiter-agent/**, .github/workflows/kernel.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Let the runner use KVM
+        run: sudo chmod 666 /dev/kvm
+      - name: Build the test machine
+        run: docker build -t jvmos-kernel-ci kernel/ci
+      - name: Run the regression
+        run: |
+          docker run --name reg --device /dev/kvm -v "$PWD":/src:ro jvmos-kernel-ci
+      - name: Collect logs
+        if: failure()
+        run: docker cp reg:/work/kernel/out/test-logs test-logs || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: {name: test-logs, path: test-logs, if-no-files-found: ignore}

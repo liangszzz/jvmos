@@ -4,7 +4,9 @@ KROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd); export 
 cd "$KROOT"
 . "$KROOT/../env.sh"
 . "$KROOT/java/modules.sh"
-MVN=${MVN:-/data/tools/maven/bin/mvn}
+export MVN=${MVN:-$(command -v mvn || echo /data/tools/maven/bin/mvn)}
+# the VMs are kept off the first two CPUs where there are enough of them (PIN= turns pinning off)
+export PIN=${PIN-$([ "$(nproc)" -ge 6 ] && echo 'taskset -c 2-5')}
 # the JRE the tests boot: what Spring Boot and the compatibility suites need
 JRE_SB_MODULES=java.base,java.compiler,java.datatransfer,java.desktop,java.instrument,java.logging,java.management,java.management.rmi,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.transaction.xa,java.xml,jdk.charsets,jdk.httpserver,jdk.jfr,jdk.localedata,jdk.management,jdk.management.jfr,jdk.naming.dns,jdk.net,jdk.security.auth,jdk.unsupported,jdk.zipfs
 if [ ! -x "$KROOT/out/jre-sb/bin/java" ]; then

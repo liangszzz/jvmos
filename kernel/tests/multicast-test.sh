@@ -3,7 +3,7 @@
 # JGroups and Hazelcast finding each other with their default settings.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
-(cd tests/cluster && /data/tools/maven/bin/mvn -q -B package > /tmp/mc-mvn.log 2>&1) || { bad build; grep ERROR /tmp/mc-mvn.log | head; exit 1; }
+(cd tests/cluster && $MVN -q -B package > /tmp/mc-mvn.log 2>&1) || { bad build; grep ERROR /tmp/mc-mvn.log | head; exit 1; }
 IMG=$KROOT/out/root-cl.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/cluster/target/cluster.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 start() { # start <a|b> <ip> <mac> <netdev>
   rm -f /tmp/mc-$1.pid

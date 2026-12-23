@@ -3,7 +3,7 @@
 # from an NTP server, the admin port (there is no shell), and a restart after a failure.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
-(cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/sv-mvn.log 2>&1) || { bad build; exit 1; }
+(cd tests/appcompat && $MVN -q -B package -DskipTests > /tmp/sv-mvn.log 2>&1) || { bad build; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 LOG=/tmp/sv.log; PIDF=/tmp/sv.pid; QPID=; NTPPID=
 TOKEN=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'); HASH=$(printf %s "$TOKEN" | sha256sum | cut -c1-64)

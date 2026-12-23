@@ -9,7 +9,7 @@ check() { # check <name> <output>
   [ "${free:-0}" -gt 11000 ] && ok "$1: $free MiB of 12 GiB usable" || bad "$1: ${free:-no} MiB free"
   grep -q "^PASS" <<<"$2" && ok "$1: $(grep -o "MemFill [0-9]* MiB,.*" <<<"$2")" || bad "$1: $(grep -E 'MemFill|panic|Error|exception' <<<"$2" | head -4)"
 }
-check direct "$(MEM=12G SMP=4 DISK=out/root-mem.ext4 timeout 250 taskset -c 2-5 tools/run.sh -Xmx9g -cp /app MemFill 8192 2>&1 | clean)"
-check uefi "$(IMG=$KROOT/out/root-mem.ext4 ESP=$KROOT/out/esp-mem MEM=12G SMP=4 timeout 250 taskset -c 2-5 tools/run-uefi.sh -Xmx9g -cp /app MemFill 8192 2>&1 | clean)"
+check direct "$(MEM=12G SMP=4 DISK=out/root-mem.ext4 timeout 250 $PIN tools/run.sh -Xmx9g -cp /app MemFill 8192 2>&1 | clean)"
+check uefi "$(IMG=$KROOT/out/root-mem.ext4 ESP=$KROOT/out/esp-mem MEM=12G SMP=4 timeout 250 $PIN tools/run-uefi.sh -Xmx9g -cp /app MemFill 8192 2>&1 | clean)"
 rm -rf out/root-mem.ext4 out/esp-mem out/esp-mem.root.img out/esp-mem.vars
 echo "FAILURES: $fails"

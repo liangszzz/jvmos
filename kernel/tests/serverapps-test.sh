@@ -2,10 +2,10 @@
 # Embedded server software (serverapps/): Kafka, ZooKeeper, gRPC, Tomcat, RocksDB, HSQLDB, Quartz, JFR.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fails=$((fails+1)); }
-(cd tests/serverapps && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/sa-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/ac-mvn.log; exit 1; }
+(cd tests/serverapps && $MVN -q -B package -DskipTests > /tmp/sa-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/ac-mvn.log; exit 1; }
 IMG=$KROOT/out/root-sa.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/serverapps/target/serverapps.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 LOG=/tmp/sa.log; PIDF=/tmp/sa.pid; rm -f $PIDF
-env JAVADEV=1 DISK=$KROOT/out/root-sa.ext4 SMP=${SMP:-4} MEM=4G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user taskset -c 2-5 \
+env JAVADEV=1 DISK=$KROOT/out/root-sa.ext4 SMP=${SMP:-4} MEM=4G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user $PIN \
   tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
   -cp /app/serverapps.jar ${SA_ARGS:-} -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
   -Djvmos.main=ServerApps -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &

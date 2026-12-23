@@ -5,7 +5,7 @@
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
 W=$(mktemp -d); PIDF=/tmp/dp.pid; LOG=/tmp/dp.log; P=18092
 trap '[ -f $PIDF ] && kill $(cat $PIDF) 2>/dev/null; rm -rf $W' EXIT
-(cd tests/sbmin && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/dp-mvn.log 2>&1) || true
+(cd tests/sbmin && $MVN -q -B package -DskipTests > /tmp/dp-mvn.log 2>&1) || true
 IMG=$KROOT/out/root-bare.ext4 SIZE=600M JRE=$KROOT/out/jre-sb tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 mkdir -p $W/c; javac --release 25 -d $W/c tests/appcompat/deploy/Deployed.java && jar --create --file $W/demo.jar --main-class Deployed -C $W/c . || { bad jar; exit 1; }
 boot() { # boot <APP image> [VAR=value...]

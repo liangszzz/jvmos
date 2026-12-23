@@ -3,7 +3,7 @@
 # whose router advertisement gives it an address and whose fec0::2 is the host.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
-(cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/v6-mvn.log 2>&1) || { bad build; tail -5 /tmp/v6-mvn.log; exit 1; }
+(cd tests/appcompat && $MVN -q -B package -DskipTests > /tmp/v6-mvn.log 2>&1) || { bad build; tail -5 /tmp/v6-mvn.log; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 start() { # start <name> <args> <mac> <netdev> <java options...>
   local n=$1 a=$2 m=$3 d=$4; shift 4

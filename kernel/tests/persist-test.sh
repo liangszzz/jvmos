@@ -3,13 +3,13 @@
 # before a kill -9, compaction of the log; a disk without the mark is left alone.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fails=$((fails+1)); }
-(cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/pe-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/pe-mvn.log; exit 1; }
+(cd tests/appcompat && $MVN -q -B package -DskipTests > /tmp/pe-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/pe-mvn.log; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 VOLIMG=1; DATA=$KROOT/out/jv-persist.img; LOG=/tmp/pe.log; PIDF=/tmp/pe.pid
 mkdisk() { rm -f $DATA; truncate -s $1 $DATA; [ "${2:-}" = blank ] || printf JVDATA01 | dd of=$DATA conv=notrunc status=none; }
 boot() { # boot <mode> [stdin]
   rm -f $PIDF
-  env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 VOL=$DATA DATA=${STORE:-} SMP=2 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user taskset -c 2-5 \
+  env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 VOL=$DATA DATA=${STORE:-} SMP=2 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user $PIN \
     tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
     -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
     -Djvmos.main=Persist -Djvmos.args=$1 -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < ${2:-/dev/null} &

@@ -2,7 +2,7 @@
 # /data is as large as its disk, not as memory: 1.2 GiB on a machine with 1 GiB, read back before and after a restart.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fails=$((fails+1)); }
-(cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/bd-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/bd-mvn.log; exit 1; }
+(cd tests/appcompat && $MVN -q -B package -DskipTests > /tmp/bd-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/bd-mvn.log; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 DATA=$KROOT/out/jv-big.img; LOG=/tmp/bd.log; PIDF=/tmp/bd.pid
 rm -f $DATA; truncate -s 4G $DATA; printf JVDATA01 | dd of=$DATA conv=notrunc status=none

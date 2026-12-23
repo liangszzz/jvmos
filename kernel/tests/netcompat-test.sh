@@ -3,11 +3,11 @@
 # the guest, then the servers stay up and are called from the host.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fails=$((fails+1)); }
-(cd tests/netcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/nc-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/nc-mvn.log; exit 1; }
+(cd tests/netcompat && $MVN -q -B package -DskipTests > /tmp/nc-mvn.log 2>&1) || { bad "build"; tail -5 /tmp/nc-mvn.log; exit 1; }
 IMG=$KROOT/out/root-nc.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/netcompat/target/netcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 LOG=/tmp/nc.log; PIDF=/tmp/nc.pid; rm -f $PIDF
 FWD=""; for p in 1 2 3 4 5 6; do FWD="$FWD,hostfwd=tcp:127.0.0.1:1810$p-:808$p"; done
-env JAVADEV=1 DISK=$KROOT/out/root-nc.ext4 SMP=${SMP:-4} MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0$FWD NET=user taskset -c 2-5 \
+env JAVADEV=1 DISK=$KROOT/out/root-nc.ext4 SMP=${SMP:-4} MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0$FWD NET=user $PIN \
   tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny \
   -cp /app/netcompat.jar ${NC_ARGS:-} -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
   -Djvmos.main=NetCompat -Djvmos.args=serve -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $LOG 2>&1 < /dev/null &

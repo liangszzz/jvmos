@@ -2,7 +2,7 @@
 # Stress for MIN minutes (default 8): connections, files with fsync on a /data disk, mmap, watchers, pipes, threads (Soak.java).
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 MIN=${MIN:-8}
-(cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/sk-mvn.log 2>&1) || { echo "  FAIL build"; exit 1; }
+(cd tests/appcompat && $MVN -q -B package -DskipTests > /tmp/sk-mvn.log 2>&1) || { echo "  FAIL build"; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { echo "  FAIL image"; exit 1; }
 VOLF=$KROOT/out/jv-soak.img; LOG=/tmp/sk.log; PIDF=/tmp/sk.pid; rm -f $VOLF $PIDF; truncate -s 256M $VOLF; printf JVDATA01 | dd of=$VOLF conv=notrunc status=none
 env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 VOL=$VOLF SMP=4 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user taskset -c 2-5 \

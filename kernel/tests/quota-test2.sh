@@ -6,7 +6,7 @@ tools/mkroot.sh >/dev/null 2>&1 || exit 1
 start() { # $1 = quota spec
   rm -f /tmp/jvq.log
   JAVADEV=1 SMP=2 NETDEV="user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18081-:8081" NET=user MEM=768M PIDFILE=/tmp/jvq.pid \
-    taskset -c 2-5 tools/run.sh --module-path /jvmos/mods $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny \
+    $PIN tools/run.sh --module-path /jvmos/mods $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny \
     "-Djvmos.grant=app.items=8080;app.evil=8081" "-Djvmos.quota=$1" -Djvmos.stats=2 -Djvmos.ip=10.0.2.15 -m jvmos.kernel/jvmos.kernel.Kernel > /tmp/jvq.log 2>&1 &
   for i in $(seq 600); do curl -sf -o /dev/null --max-time 0.5 http://127.0.0.1:18081/ping && break; sleep 0.05; done
 }

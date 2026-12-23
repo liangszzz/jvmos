@@ -2,7 +2,7 @@
 # Many connections open at the same time, a virtual thread blocked on each (Many.java). N=list of connection counts.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0
-(cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/mn-mvn.log 2>&1) || { echo "  FAIL build"; exit 1; }
+(cd tests/appcompat && $MVN -q -B package -DskipTests > /tmp/mn-mvn.log 2>&1) || { echo "  FAIL build"; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { echo "  FAIL image"; exit 1; }
 for n in ${N:-1000 5000 10000}; do
   LOG=/tmp/mn.log; PIDF=/tmp/mn.pid; rm -f $PIDF

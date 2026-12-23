@@ -3,7 +3,7 @@
 # virtio. In the partitioned cases every byte outside the marked partition must come out unchanged.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
-(cd tests/appcompat && /data/tools/maven/bin/mvn -q -B package -DskipTests > /tmp/vt-mvn.log 2>&1) || { bad build; exit 1; }
+(cd tests/appcompat && $MVN -q -B package -DskipTests > /tmp/vt-mvn.log 2>&1) || { bad build; exit 1; }
 IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tests/appcompat/target/appcompat.jar tools/mkroot.sh >/dev/null 2>&1 || { bad image; exit 1; }
 VOLF=$KROOT/out/jv-vol.img; STORE=$KROOT/out/jv-vol-store.img; LOG=/tmp/vt.log; PIDF=/tmp/vt.pid; QPID=
 boot() { # boot <mode>
