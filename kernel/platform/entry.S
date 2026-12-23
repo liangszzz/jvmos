@@ -218,10 +218,13 @@ tlb_ipi_entry:
 	pushq %rax
 	pushq %rcx
 	pushq %rdx
+	movl %gs:32, %ecx               /* percpu->id */
+	btq %rcx, tlb_req_mask(%rip)    /* already answered from the lock's wait loop (tlb_poll): this IPI is late, and a new */
+	jnc 3f                          /* request may arrive at any moment, which a flush done before it must not answer */
 	movq %cr3, %rax
 	movq %rax, %cr3
-	movl %gs:32, %ecx               /* percpu->id */
 	lock btrq %rcx, tlb_req_mask(%rip)
+3:
 	cmpb $0, x2apic(%rip)
 	je 1f
 	movl $0x80B, %ecx               /* x2APIC EOI */

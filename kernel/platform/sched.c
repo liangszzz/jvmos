@@ -118,7 +118,7 @@ void idle_loop(void)
 			sti();
 			for (;;) {
 				u64 now = now_ns(), r = *(volatile u64 *)&c->idle->last_run;
-				if (r != ran) { ran = r; last = now_ns(); continue; } /* another thread ran here meanwhile: not a hole */
+				if (r != ran) break; /* another thread ran here meanwhile (and cleared poll_mask): not a hole, start over */
 				if (now > last + POLL_HOLE_NS) { no_poll_until = now + POLL_BACKOFF_NS; stat_poll_holes++; break; }
 				last = now;
 				struct thread *h = *(struct thread * volatile *)&rq_head;
@@ -129,7 +129,7 @@ void idle_loop(void)
 			}
 			cli();
 			poll_mask &= ~bit;
-			if (rq_head) continue;
+			if (rq_head || c->idle->last_run != ran) continue;
 		}
 		idle_mask |= bit; /* under the lock: wakers see it and send an IPI */
 		bkl_unlock();
@@ -344,6 +344,9 @@ static void context_switch(struct thread *prev, struct thread *next)
 		wrfsbase(next->fsbase);
 	}
 	struct percpu *c = this_cpu();
+	/* An interrupt can take the idle thread off its CPU from the middle of idle_loop. The CPU is not idle from here on:
+	   a shootdown that skipped it would leave this thread with stale translations of frames that are then reused. */
+	if (next != c->idle) { idle_mask &= ~(1UL << c->id); poll_mask &= ~(1UL << c->id); }
 	if (c->tlb_flush_pending) { c->tlb_flush_pending = false; write_cr3(read_cr3()); } /* shootdown missed while idle */
 	prev->on_cpu = -1; next->on_cpu = c->id;
 	c->cur = next;
