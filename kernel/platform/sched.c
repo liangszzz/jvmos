@@ -16,7 +16,7 @@ static struct thread *sleepers; /* sorted by wake_at */
 static struct ktimer *ktimers; /* sorted by deadline */
 static struct thread *zombie;
 extern u64 idle_poll_ns;
-volatile u64 poll_mask, stat_poll_wakes;
+volatile u64 poll_mask, stat_poll_wakes, stat_poll_holes;
 volatile u64 stat_switches;
 size_t xsave_size = 512;
 u8 *fpu_init_state;
@@ -95,22 +95,32 @@ static struct thread *rq_pop(void)
 	return t;
 }
 
+/* A polling CPU that finds a hole in its time was taken off its host CPU: the host has other work for it, perhaps the
+   vCPU that holds the lock. It then halts when idle, without polling first, for a while. */
+#define POLL_HOLE_NS 500000
+#define POLL_BACKOFF_NS 100000000
+
 void idle_loop(void)
 {
 	struct percpu *c = this_cpu(); /* an idle thread never leaves its CPU */
-	u64 bit = 1UL << c->id;
+	u64 bit = 1UL << c->id, no_poll_until = 0;
 	for (;;) {
 		cli();
 		idle_mask &= ~bit;
-		if (*(struct thread * volatile *)&rq_head && (!idle_poll_ns || now_ns() - rq_head->enq_ns >= steal_ns)) { schedule(); continue; }
-		if (idle_poll_ns) {
+		bool poll = idle_poll_ns && now_ns() >= no_poll_until;
+		if (*(struct thread * volatile *)&rq_head && (!poll || now_ns() - rq_head->enq_ns >= steal_ns)) { schedule(); continue; }
+		if (poll) {
 			/* poll with interrupts on before halting: an interrupt that wakes a
 			   thread preempts idle directly (sched_tick) without a HLT exit */
 			u64 until = now_ns() + idle_poll_ns;
 			poll_mask |= bit; /* wakers need not send an IPI: this CPU is looking at the run queue */
+			u64 last = now_ns(), ran = *(volatile u64 *)&c->idle->last_run;
 			sti();
 			for (;;) {
-				u64 now = now_ns();
+				u64 now = now_ns(), r = *(volatile u64 *)&c->idle->last_run;
+				if (r != ran) { ran = r; last = now_ns(); continue; } /* another thread ran here meanwhile: not a hole */
+				if (now > last + POLL_HOLE_NS) { no_poll_until = now + POLL_BACKOFF_NS; stat_poll_holes++; break; }
+				last = now;
 				struct thread *h = *(struct thread * volatile *)&rq_head;
 				if (h && now - h->enq_ns >= steal_ns) break;
 				if (!h && now >= until) break;

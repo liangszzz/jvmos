@@ -557,14 +557,17 @@ long sys_mprotect(u64 addr, u64 len, u64 prot)
 	vma_split(addr); vma_split(e);
 	for (struct vma *v = vmas; v; v = v->next)
 		if (v->start >= addr && v->end <= e) v->prot = prot;
+	bool stale = false; /* a TLB holds only present entries: growing into fresh or PROT_NONE pages needs no flush */
 	for (u64 a = addr; a < e; a += PAGE_SIZE) {
 		u64 *p = pt_walk(a, false);
 		if (!p) { a = ALIGN_DOWN(a, 1UL << 21) + (1UL << 21) - PAGE_SIZE; continue; }
 		if (!(*p & (PTE_P | PTE_KEPT))) continue;
-		u64 fr = *p & PTE_ADDR;
-		*p = fr | (*p & PTE_SHARED) | (prot ? prot_flags(prot) : PTE_KEPT);
+		u64 want = prot ? prot_flags(prot) : PTE_KEPT;
+		if ((*p & (PTE_P | PTE_RW | PTE_KEPT)) == want) continue;
+		if (*p & PTE_P) stale = true;
+		*p = (*p & (PTE_ADDR | PTE_SHARED)) | want;
 	}
-	tlb_shootdown();
+	if (stale) tlb_shootdown();
 	vma_merge();
 	irq_restore(f);
 	return 0;
