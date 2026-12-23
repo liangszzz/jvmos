@@ -14,6 +14,16 @@ volatile u64 tlb_req_mask;    /* CPUs that still have to flush for the current s
 
 /* ticket lock; the boot CPU starts out holding ticket 0 (it boots with IF=0) */
 static volatile u32 bkl_next = 1, bkl_serving = 0;
+/* In a virtual machine the lock is not handed out in order: the next in line may be a vCPU the host is not running,
+   and everybody behind it would wait for the host's scheduler, at every handover. There a CPU takes a ticket only
+   when it is served at once, so whoever is running gets the lock. */
+static bool bkl_unfair;
+static inline bool bkl_try(void)
+{
+	u32 s = __atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE);
+	return __atomic_load_n(&bkl_next, __ATOMIC_RELAXED) == s &&
+		__atomic_compare_exchange_n(&bkl_next, &s, s + 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+}
 volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns;
 
 /* A CPU that waits for the lock has interrupts off and cannot take the shootdown IPI, so it
@@ -55,15 +65,12 @@ void bkl_prof_dump(void)
 void bkl_lock(void)
 {
 	bool contended = false;
-	u32 t = __atomic_fetch_add(&bkl_next, 1, __ATOMIC_ACQUIRE);
-	if (__atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE) != t) {
-		__atomic_fetch_add(&stat_bkl_cont, 1, __ATOMIC_RELAXED);
-		contended = true;
-		while (__atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE) != t) {
-			tlb_poll();
-			cpu_relax();
-			__atomic_fetch_add(&stat_bkl_spins, 1, __ATOMIC_RELAXED);
-		}
+	u32 t = bkl_unfair ? 0 : __atomic_fetch_add(&bkl_next, 1, __ATOMIC_ACQUIRE);
+	while (bkl_unfair ? !bkl_try() : __atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE) != t) {
+		if (!contended) { contended = true; __atomic_fetch_add(&stat_bkl_cont, 1, __ATOMIC_RELAXED); }
+		tlb_poll();
+		cpu_relax();
+		__atomic_fetch_add(&stat_bkl_spins, 1, __ATOMIC_RELAXED);
 	}
 	stat_bkl_acq++; /* we hold the lock now */
 	if (bkl_prof) prof_add((u64)__builtin_return_address(0), contended);
@@ -138,6 +145,9 @@ void ap_main(u32 id)
 void smp_boot(void)
 {
 	if (smp_ncpu > MAX_CPUS) smp_ncpu = MAX_CPUS;
+	u32 a, b, cx, d;
+	cpuid(1, 0, &a, &b, &cx, &d);
+	bkl_unfair = cx >> 31; /* "running under a hypervisor"; only this CPU runs yet, and both ways use the same counters */
 	for (int i = 1; i < smp_ncpu; i++) {
 		struct percpu *c = &percpus[i];
 		extern u32 acpi_apic_ids[];
