@@ -123,9 +123,9 @@ void jv_shutdown(int code)
 			now_ns() / 1000000, stat_syscalls, stat_pf, stat_irqs, stat_switches,
 			vm_resident_pages() * 4 / 1024, pmm_free_pages() * 4 / 1024);
 		if (smp_ncpu > 1) {
-			extern volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns, stat_poll_holes;
-			kprintf("jvmos: smp: giant lock %lu acquisitions, %lu contended, %lu spins; %lu ipis, %lu shootdowns, %lu poll holes\n",
-				stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns, stat_poll_holes);
+			extern volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns, stat_poll_holes, stat_pv_flushes;
+			kprintf("jvmos: smp: giant lock %lu acquisitions, %lu contended, %lu spins; %lu ipis, %lu shootdowns, %lu poll holes, %lu flushes left to the host\n",
+				stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns, stat_poll_holes, stat_pv_flushes);
 		}
 		if (show_stats > 1) syscall_stats();
 		{ extern void e4_stats(void); e4_stats(); }
