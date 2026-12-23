@@ -29,7 +29,7 @@ for cpu in "host,kvm=off,-x2apic,-tsc-deadline" host; do
   if [[ $cpu == *x2apic* ]]; then
     grep -aq "no kvmclock: TSC calibrated" <<<"$t" && grep -aq "xAPIC" <<<"$t" && ok "own TSC calibration and xAPIC mode" || bad "expected the PC clock and xAPIC"
     khz=$(grep -ao "tsc [0-9]* kHz" <<<"$t" | awk '{print $2}'); host=$(sudo -n dmesg 2>/dev/null | grep -o "tsc: Refined TSC clocksource calibration: [0-9.]* MHz\|tsc: Detected [0-9.]* MHz" | tail -1 | grep -o "[0-9.]* MHz" | cut -d' ' -f1)
-    [ -n "$host" ] && python3 -c "import sys; sys.exit(abs($khz/1000/$host-1) > 0.002)" && ok "TSC $khz kHz agrees with the host ($host MHz)" || bad "TSC $khz kHz, host $host MHz"
+    if [ -z "$host" ]; then echo "  skip TSC $khz kHz: the host's kernel log is not readable here"; else python3 -c "import sys; sys.exit(abs($khz/1000/$host-1) > 0.002)" && ok "TSC $khz kHz agrees with the host ($host MHz)" || bad "TSC $khz kHz, host $host MHz"; fi
     wall=$(grep -ao "wall [0-9]* s" <<<"$t" | awk '{print $2}'); d=$(( $(date +%s) - wall )); [ ${d#-} -lt 300 ] && ok "clock is right (CMOS)" || bad "wall clock off by $d s"
   fi
 done
