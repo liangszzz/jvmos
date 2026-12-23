@@ -14,9 +14,9 @@ concurrency: {group: "kernel-ab-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   ab:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
-      REFS: ${{ inputs.refs || 'origin/main HEAD~1 HEAD' }}
+      REFS: ${{ inputs.refs || '48490b5 origin/main HEAD~2 HEAD' }}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
@@ -27,4 +27,5 @@ jobs:
         run: |
           docker run --rm --device /dev/kvm -e SHAS -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
             git config --global --add safe.directory "*" && git clone -q /src /work && cd /work &&
-            git fetch -q origin "+refs/remotes/origin/*:refs/remotes/up/*" && lscpu | grep "Model name" && kernel/tests/ab.sh $SHAS'
+            git fetch -q origin "+refs/remotes/origin/*:refs/remotes/up/*" && lscpu | grep "Model name" && kernel/tests/ab.sh $SHAS; rc=$?
+            echo "UEFI boot, root image in memory:"; RUN=tools/run-uefi.sh SMPS="4 8" RUNS=5 kernel/tests/ab.sh $SHAS && exit $rc'
