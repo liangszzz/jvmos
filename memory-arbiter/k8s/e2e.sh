@@ -14,13 +14,15 @@ JVMOS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd); P=$J
 MEMHIGH=${1:-2000M}; DUR=${2:-120}; VER=${VER:-0.2.1}; RES=$JVMOS/research/bench/results/${RESNAME:-k3b}; mkdir -p $RES; rm -f $RES/*
 SLICE=kubepods-burstable.slice; CG=/sys/fs/cgroup/kubepods.slice/$SLICE
 
-# ---- images (local, no download) ----
-TAG=$VER $JVMOS/research/k8s/build.sh > $RES/build.log 2>&1 || { cat $RES/build.log; exit 1; }
+# ---- jars, then images (local base images; Maven may fetch dependencies the first time) ----
+MVN=${MVN:-$(command -v mvn || echo /data/tools/maven/bin/mvn)}; EX=$P/examples/sbapp-starter
+{ $MVN -q -B -f $P/pom.xml install -DskipTests && $MVN -q -B -f $EX/pom.xml package dependency:copy-dependencies \
+    -DincludeScope=runtime -DoutputDirectory=target/lib; } > $RES/maven.log 2>&1 || { tail -20 $RES/maven.log; exit 1; }
+TAG=$VER bash $JVMOS/research/k8s/build.sh > $RES/build.log 2>&1 || { cat $RES/build.log; exit 1; }
 docker tag jvmos-nodeagent:$VER arbiter-nodeagent:$VER
 IMG=$P/examples/sbapp-starter/target/image; rm -rf $IMG; mkdir -p $IMG/lib
 cp $P/examples/sbapp-starter/target/sbapp-starter.jar $IMG/app.jar
-cp $P/examples/sbapp-starter/target/lib/*.jar $P/arbiter-agent/target/arbiter-agent-$VER.jar \
-   $P/arbiter-spring-boot-starter/target/arbiter-spring-boot-starter-$VER.jar $IMG/lib/
+cp $EX/target/lib/*.jar $IMG/lib/     # the starter and arbiter-agent are among them
 cp $P/examples/sbapp-starter/Dockerfile $IMG/
 docker build -q -t arbiter-example-sbapp:$VER $IMG >/dev/null
 

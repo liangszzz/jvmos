@@ -175,6 +175,7 @@ def main():
         vms.append({"name": name, "pid": int(pid), "port": int(port), "base": None, "until": 0.0,
                     "hist": [], "floor": None})
     out = sys.stdout if a.log == "-" else open(a.log, "w", buffering=1)
+    sys.stdout.reconfigure(line_buffering=True)  # container logs: python -I ignores PYTHONUNBUFFERED
     out.write("t_s,event,vm,total_rss_mib,signal,gc_ms,freed_used_mib,uncommitted_mib,pause_ms\n")
     t0 = time.time()
     hold = 0.0
