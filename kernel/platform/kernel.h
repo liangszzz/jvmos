@@ -178,7 +178,7 @@ long sys_madvise(u64 addr, u64 len, u64 advice);
 long sys_mremap(u64 old, u64 oldlen, u64 newlen, u64 flags, u64 newaddr);
 long sys_brk(u64 addr);
 long sys_mincore(u64 addr, u64 len, u8 *vec);
-int vm_fault(u64 addr, u64 err, bool unlocked); /* 0 handled, -1 -> SIGSEGV; unlocked: the faulting code did not hold the giant lock */
+int vm_fault(u64 addr, u64 err); /* 0 handled, -1 -> SIGSEGV */
 u64 vm_resident_pages(void);
 void vm_prefault(u64 addr, u64 len);
 u64 vm_vsize(void);
