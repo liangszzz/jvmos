@@ -36,12 +36,13 @@ for f in glob.glob(w + '/*.stress') + glob.glob(w + '/*.fs'):
     if kind == 'stress' and (m := re.search(r'(\d+) contended, (\d+) spins; (\d+) ipis, (\d+) shootdowns', t)):
         d.update(zip(('contended', 'spins', 'ipis', 'shootdowns'), map(int, m.groups())))
     if kind == 'stress' and (m := re.search(r'(\d+) flushes left to the host', t)): d['host flushes'] = int(m[1])
+    if kind == 'stress' and (m := re.search(r'(\d+) yields to the lock holder', t)): d['yields'] = int(m[1])
     if m := re.search(r'uptime (\d+) ms', t): d['uptime ' + kind] = int(m[1])
     if m := re.search(r'page faults (\d+),.* resident (\d+) MiB', t): d['faults ' + kind], d['MiB ' + kind] = int(m[1]), int(m[2])
     for k, v in d.items(): data.setdefault((int(smp), k), {}).setdefault(n, []).append(v)
 order = ['compute', 'gc', 'locks', 'files', 'maps', 'threads', 'pingpong', 'timers', 'total', 'uptime stress', 'fs MiB/s', 'uptime fs',
          'faults stress', 'MiB stress', 'faults fs', 'MiB fs',
-         'contended', 'spins', 'ipis', 'shootdowns', 'host flushes']
+         'contended', 'spins', 'ipis', 'shootdowns', 'host flushes', 'yields']
 for smp in sorted({s for s, _ in data}):
     print(f'== {smp} cpu(s): median (min-max)'); print(f'{"":14}' + ''.join(f'{n:>30}' for n in names))
     for k in order:

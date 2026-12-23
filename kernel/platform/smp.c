@@ -18,6 +18,7 @@ static volatile u32 bkl_next = 1, bkl_serving = 0;
    and everybody behind it would wait for the host's scheduler, at every handover. There a CPU takes a ticket only
    when it is served at once, so whoever is running gets the lock. */
 static bool bkl_unfair;
+static volatile int bkl_owner; /* the CPU that took the lock last */
 #define PV_CHECK 256 /* rounds of a wait loop between two looks at what the host is running */
 static inline bool bkl_try(void)
 {
@@ -25,7 +26,7 @@ static inline bool bkl_try(void)
 	return __atomic_load_n(&bkl_next, __ATOMIC_RELAXED) == s &&
 		__atomic_compare_exchange_n(&bkl_next, &s, s + 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
 }
-volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns, stat_pv_flushes;
+volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns, stat_pv_flushes, stat_pv_yields;
 
 /* A CPU that waits for the lock has interrupts off and cannot take the shootdown IPI, so it
    answers shootdown requests from the wait loop. */
@@ -70,13 +71,15 @@ void bkl_lock(void)
 {
 	bool contended = false;
 	u32 t = bkl_unfair ? 0 : __atomic_fetch_add(&bkl_next, 1, __ATOMIC_ACQUIRE);
-	while (bkl_unfair ? !bkl_try() : __atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE) != t) {
+	for (u32 n = 1; bkl_unfair ? !bkl_try() : __atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE) != t; n++) {
 		if (!contended) { contended = true; __atomic_fetch_add(&stat_bkl_cont, 1, __ATOMIC_RELAXED); }
 		tlb_poll();
 		cpu_relax();
 		__atomic_fetch_add(&stat_bkl_spins, 1, __ATOMIC_RELAXED);
+		if (n % PV_CHECK == 0 && pv_yield_to(bkl_owner)) __atomic_fetch_add(&stat_pv_yields, 1, __ATOMIC_RELAXED);
 	}
 	stat_bkl_acq++; /* we hold the lock now */
+	bkl_owner = this_cpu()->id;
 	if (bkl_prof) prof_add((u64)__builtin_return_address(0), contended);
 }
 

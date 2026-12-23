@@ -145,6 +145,7 @@ void percpu_init_bsp(void);
 void smp_boot(void);
 void ipi_send(int cpu, int vec);
 bool pv_tlb_flush(int cpu);
+bool pv_yield_to(int cpu);
 void tlb_shootdown(void); /* all CPUs flush their TLBs; returns once they have */
 
 /* ---------- mm.c ---------- */

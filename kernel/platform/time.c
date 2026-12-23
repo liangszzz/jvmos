@@ -23,14 +23,23 @@ static struct pvsteal {
 } __attribute__((aligned(64))) pvst[MAX_CPUS];
 #define PV_PREEMPTED 1
 #define PV_FLUSH_TLB 2
-static bool have_pv_flush;
-static void pv_steal_init(int cpu) { if (have_pv_flush) wrmsr(0x4b564d03, (u64)&pvst[cpu] | 1); }
+static bool have_pv_flush, have_pv_yield, amd;
+static void pv_steal_init(int cpu) { if (have_pv_flush || have_pv_yield) wrmsr(0x4b564d03, (u64)&pvst[cpu] | 1); }
 /* true: the host is not running this vCPU and will flush its TLB first when it does */
 bool pv_tlb_flush(int cpu)
 {
 	u8 s = pvst[cpu].preempted;
 	return have_pv_flush && (s & PV_PREEMPTED) &&
 		__atomic_compare_exchange_n(&pvst[cpu].preempted, &s, s | PV_FLUSH_TLB, false, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED);
+}
+/* give this CPU's time to a vCPU the host has stopped although it has work (KVM_HC_SCHED_YIELD); false: it is running */
+bool pv_yield_to(int cpu)
+{
+	if (!have_pv_yield || !(pvst[cpu].preempted & PV_PREEMPTED)) return false;
+	long r;
+	if (amd) __asm__ volatile("vmmcall" : "=a"(r) : "a"(11L), "b"((u64)percpus[cpu].apic_id) : "memory");
+	else __asm__ volatile("vmcall" : "=a"(r) : "a"(11L), "b"((u64)percpus[cpu].apic_id) : "memory");
+	return true;
 }
 u64 boot_wall_ns;
 u64 tsc_khz;
@@ -147,6 +156,10 @@ void time_init(void)
 	if (kvm) {
 		cpuid(0x40000001, 0, &a, &b, &c, &d);
 		have_pv_flush = (a & (1 << 5)) && (a & (1 << 9)); /* steal time, PV TLB flush */
+		have_pv_yield = (a & (1 << 5)) && (a & (1 << 13));
+		u32 vb, vc, vd, va;
+		cpuid(0, 0, &va, &vb, &vc, &vd);
+		amd = vc == 0x444d4163 || vc == 0x656e6975; /* "cAMD", "uine" (Hygon) */
 		pv_steal_init(0);
 		if (a & (1 << 3)) {
 			wrmsr(0x4b564d00, (u64)&pvw);
