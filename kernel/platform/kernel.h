@@ -136,7 +136,7 @@ struct percpu {
 extern struct percpu percpus[MAX_CPUS];
 #define cpu0 percpus[0]
 extern int smp_ncpu;
-extern volatile u64 online_mask, idle_mask, tlb_req_mask;
+extern volatile u64 online_mask, idle_mask, poll_mask, tlb_req_mask;
 static inline struct percpu *this_cpu(void) { struct percpu *c; __asm__("movq %%gs:0,%0" : "=r"(c)); return c; }
 static inline struct thread *current_thread(void) { struct thread *t; __asm__("movq %%gs:24,%0" : "=r"(t)); return t; }
 #define current current_thread()

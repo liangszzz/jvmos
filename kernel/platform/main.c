@@ -165,13 +165,13 @@ void kmain(void *start_info)
 	lapic_init();
 	syscall_init();
 	parse_cmdline();
-	{ /* SMP defaults: idle CPUs poll briefly instead of halting, and only take threads that have waited */
-		extern u64 idle_poll_ns; extern int idle_poll_set;
-		if (smp_ncpu > 1 && !idle_poll_set) idle_poll_ns = 2000000;
-	}
 	{
 		extern int acpi_ncpu;
 		if (smp_ncpu <= 0) smp_ncpu = acpi_ncpu > 0 ? MIN(acpi_ncpu, MAX_CPUS) : 1; /* jv.ncpu=0: all */
+	}
+	{ /* SMP defaults: idle CPUs poll briefly instead of halting, and only take threads that have waited */
+		extern u64 idle_poll_ns; extern int idle_poll_set;
+		if (smp_ncpu > 1 && !idle_poll_set) idle_poll_ns = 2000000;
 	}
 	smp_boot();
 	kprintf("jvmos: platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);

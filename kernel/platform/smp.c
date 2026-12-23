@@ -97,10 +97,11 @@ void tlb_shootdown(void)
 	write_cr3(read_cr3());
 	if (online_mask == 1) return;
 	stat_shootdowns++;
-	u64 targets = 0;
+	/* a CPU in its idle thread, halted or polling, touches no user memory: context_switch flushes before it does */
+	u64 targets = 0, idle = idle_mask | poll_mask;
 	for (int i = 0; i < smp_ncpu; i++) {
 		if (i == (int)me->id || !(online_mask & (1UL << i))) continue;
-		if (idle_mask & (1UL << i)) percpus[i].tlb_flush_pending = true; /* flushed when it runs a thread */
+		if (idle & (1UL << i)) percpus[i].tlb_flush_pending = true; /* flushed when it runs a thread */
 		else targets |= 1UL << i;
 	}
 	if (!targets) return;
