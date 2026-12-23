@@ -203,6 +203,7 @@ struct thread {
 	char comm[16];
 	u64 fsbase;
 	u8 *fpu; /* xsave area, 64-aligned */
+	u64 fa_next; u32 fa_win; /* fault-around: where the next fault of a sequential walk would be, pages mapped last time */
 	struct thread *next_run; /* run queue */
 	struct thread *next_wait; /* wait queue */
 	struct waitq *waiting_on;

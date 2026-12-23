@@ -650,6 +650,7 @@ long sys_mincore(u64 addr, u64 len, u8 *vec)
 }
 
 volatile u64 stat_pf;
+#define FA_MAX 16u
 int vm_fault(u64 addr, u64 err)
 {
 	stat_pf++;
@@ -669,6 +670,19 @@ int vm_fault(u64 addr, u64 err)
 	if (v->file) return file_fault(v, va);
 	*p = pmm_alloc_zero() | prot_flags(v->prot);
 	resident++;
+	/* A thread that touches fresh pages one after the other (an allocation buffer, a new array) gets more of them with
+	   each fault, 2, 4 ... FA_MAX: faults are most of the traffic on the giant lock. Any other pattern gets one. */
+	struct thread *t = current;
+	t->fa_win = va == t->fa_next ? MIN(MAX(t->fa_win, 1u) * 2, FA_MAX) : 1;
+	u64 a = va + PAGE_SIZE, e = MIN(v->end, va + t->fa_win * PAGE_SIZE);
+	if (pmm_free_pages() < pmm_total_pages() / 16) e = a; /* memory is short: only what is asked for */
+	for (; a < e; a += PAGE_SIZE) {
+		p = pt_walk(a, true);
+		if (*p & (PTE_P | PTE_KEPT)) break;
+		*p = pmm_alloc_zero() | prot_flags(v->prot);
+		resident++;
+	}
+	t->fa_next = a;
 	return 0;
 }
 
