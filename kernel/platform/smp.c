@@ -24,7 +24,7 @@ static inline bool bkl_try(void)
 	return __atomic_load_n(&bkl_next, __ATOMIC_RELAXED) == s &&
 		__atomic_compare_exchange_n(&bkl_next, &s, s + 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
 }
-volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns;
+volatile u64 stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns, stat_pv_flushes;
 
 /* A CPU that waits for the lock has interrupts off and cannot take the shootdown IPI, so it
    answers shootdown requests from the wait loop. */
@@ -102,6 +102,7 @@ void tlb_shootdown(void)
 	for (int i = 0; i < smp_ncpu; i++) {
 		if (i == (int)me->id || !(online_mask & (1UL << i))) continue;
 		if (idle & (1UL << i)) percpus[i].tlb_flush_pending = true; /* flushed when it runs a thread */
+		else if (pv_tlb_flush(i)) stat_pv_flushes++; /* waiting for a vCPU that is not running takes a host time slice */
 		else targets |= 1UL << i;
 	}
 	if (!targets) return;

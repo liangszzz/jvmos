@@ -14,6 +14,24 @@ struct pvwall { volatile u32 version, sec, nsec; } __attribute__((aligned(16)));
 
 static struct pvclock pvcs[MAX_CPUS]; /* one per vCPU: the host updates the page registered by each */
 static struct pvwall pvw;
+/* KVM's steal time record, one per vCPU: the host marks a vCPU it is not running, and flushes its TLB before running it
+   again when asked to in the same byte (KVM_FEATURE_PV_TLB_FLUSH). */
+static struct pvsteal {
+	volatile u64 steal;
+	volatile u32 version, flags;
+	volatile u8 preempted, pad[47];
+} __attribute__((aligned(64))) pvst[MAX_CPUS];
+#define PV_PREEMPTED 1
+#define PV_FLUSH_TLB 2
+static bool have_pv_flush;
+static void pv_steal_init(int cpu) { if (have_pv_flush) wrmsr(0x4b564d03, (u64)&pvst[cpu] | 1); }
+/* true: the host is not running this vCPU and will flush its TLB first when it does */
+bool pv_tlb_flush(int cpu)
+{
+	u8 s = pvst[cpu].preempted;
+	return have_pv_flush && (s & PV_PREEMPTED) &&
+		__atomic_compare_exchange_n(&pvst[cpu].preempted, &s, s | PV_FLUSH_TLB, false, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED);
+}
 u64 boot_wall_ns;
 u64 tsc_khz;
 static bool use_deadline;
@@ -128,6 +146,8 @@ void time_init(void)
 	bool kvm = b == 0x4b4d564b; /* "KVMKVMKVM" */
 	if (kvm) {
 		cpuid(0x40000001, 0, &a, &b, &c, &d);
+		have_pv_flush = (a & (1 << 5)) && (a & (1 << 9)); /* steal time, PV TLB flush */
+		pv_steal_init(0);
 		if (a & (1 << 3)) {
 			wrmsr(0x4b564d00, (u64)&pvw);
 			wrmsr(0x4b564d01, (u64)&pvcs[0] | 1);
@@ -154,6 +174,7 @@ void time_init(void)
 
 void time_init_ap(void)
 {
+	pv_steal_init(this_cpu()->id);
 	if (!have_kvmclock) return; /* one TSC for all CPUs: synchronised at reset on anything with an invariant TSC */
 	struct pvclock *p = &pvcs[this_cpu()->id];
 	wrmsr(0x4b564d01, (u64)p | 1);

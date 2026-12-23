@@ -143,6 +143,7 @@ static inline struct thread *current_thread(void) { struct thread *t; __asm__("m
 void percpu_init_bsp(void);
 void smp_boot(void);
 void ipi_send(int cpu, int vec);
+bool pv_tlb_flush(int cpu);
 void tlb_shootdown(void); /* all CPUs flush their TLBs; returns once they have */
 
 /* ---------- mm.c ---------- */
