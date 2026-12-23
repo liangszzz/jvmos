@@ -1,0 +1,30 @@
+# Compare versions of the platform layer under KVM on one runner (kernel/tests/ab.sh). On a working branch: a push that
+# changes the platform layer or this comparison measures the branch against the versions in REFS. By hand: any revisions.
+name: kernel-ab
+on:
+  push:
+    branches: ['claude/**']
+    paths: [kernel/platform/**, kernel/tests/ab.sh, .github/workflows/kernel-ab.yml]
+  workflow_dispatch:
+    inputs:
+      refs: {description: 'revisions, the reference first', default: 'origin/main HEAD'}
+permissions:
+  contents: read
+concurrency: {group: "kernel-ab-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  ab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      REFS: ${{ inputs.refs || '9df511a 0cc49c6 HEAD' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Resolve the revisions
+        run: echo "SHAS=$(for r in $REFS; do git rev-parse --verify "$r^{commit}"; done | awk '!s[$0]++' | tr '\n' ' ')" >> "$GITHUB_ENV"
+      - run: sudo chmod 666 /dev/kvm && docker build -q -t jvmos-kernel-ci kernel/ci
+      - name: Compare
+        run: |
+          docker run --rm --device /dev/kvm -e SHAS -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+            git config --global --add safe.directory "*" && git clone -q /src /work && cd /work &&
+            git fetch -q origin "+refs/remotes/origin/*:refs/remotes/up/*" && lscpu | grep "Model name" && kernel/tests/ab.sh $SHAS'
