@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix: {shard: [1, 2, 3, 4]}
     env:
-      REFS: 5fa7791 bb088ed c7bd245 7971140 7971140+jv.idlepoll=0
+      REFS: 5fa7791 7971140 HEAD
       BOOTS: 4
       SEC: 20
     steps:
@@ -24,4 +24,4 @@ jobs:
       - run: |
           docker run --device /dev/kvm -e REFS -e BOOTS -e SEC -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
             git config --global --add safe.directory "*" && git clone -q /src /work && cd /work && lscpu | grep "Model name"
-            set -e; make -C kernel/platform > /dev/null; kernel/java/build.sh > /dev/null; kernel/tests/fair-probe.sh $REFS'
+            set -e; make -C kernel/platform > /dev/null; kernel/java/build.sh > /dev/null; kernel/tests/fair-probe.sh $REFS; for i in 1 2 3; do kernel/tests/cpu-test.sh; done'

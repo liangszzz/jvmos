@@ -252,9 +252,22 @@ static bool jvm_internal(const char *c)
 static inline bool grp_member(struct thread *t) { return t->in_grp && app_grp.period && !jvm_internal(t->comm); }
 /* A new period starts as soon as the old one is over: whoever looks first rolls it, so that threads woken at the
    boundary see a fresh budget. Reservations of the old period are void (gen). */
+#define GRP_LOAN (app_grp.quota / 4)  /* so much of the next period's budget may be spent in advance, by light threads only */
+#define GRP_LIGHT (app_grp.quota / 8) /* a thread that ran less than this lately is a light one */
 static inline void grp_roll(u64 now)
 {
-	if (now >= app_grp.end) { app_grp.end = now + app_grp.period; app_grp.used = 0; app_grp.gen++; }
+	if (now < app_grp.end) return;
+	/* what was used beyond the quota (GRP_LOAN) comes out of the next period, unless a whole period went by unused */
+	u64 over = app_grp.used > app_grp.quota && now - app_grp.end < app_grp.period ? app_grp.used - app_grp.quota : 0;
+	app_grp.end = now + app_grp.period; app_grp.used = MIN(over, GRP_LOAN); app_grp.gen++;
+}
+/* What a thread ran lately: it halves with every period. (Counted per period, a CPU hog that got nothing in the last one
+   would pass for a thread that wants little.) */
+static u64 grp_recent(struct thread *t)
+{
+	u64 n = app_grp.gen - t->grp_pgen;
+	if (n) { t->grp_pused = n < 64 ? t->grp_pused >> n : 0; t->grp_pgen = app_grp.gen; }
+	return t->grp_pused;
 }
 static u64 next_deadline(u64 now);
 #define GRP_MIN 50000ULL /* ns: below this a reservation is not worth a timer interrupt */
@@ -270,8 +283,7 @@ static void grp_charge(struct thread *t, u64 now) /* what t ran since its mark *
 	if (d > app_grp.period) d = app_grp.period; /* a stale mark (the group was configured while it ran) */
 	t->cap_mark = now;
 	app_grp.total_ns += d;
-	if (t->grp_pgen != app_grp.gen) { t->grp_pgen = app_grp.gen; t->grp_pused = 0; }
-	t->grp_pused += d;
+	t->grp_pused = grp_recent(t) + d;
 	if (t->grp_gen != app_grp.gen) { t->grp_resv = 0; t->grp_gen = app_grp.gen; app_grp.used += d; return; } /* reserved in a past period */
 	if (d <= t->grp_resv) t->grp_resv -= d; else { app_grp.used += d - t->grp_resv; t->grp_resv = 0; }
 }
@@ -282,8 +294,15 @@ static u64 grp_reserve(struct thread *t, u64 now)
 	if (t->grp_gen != app_grp.gen) { t->grp_resv = 0; t->grp_gen = app_grp.gen; }
 	if (t->grp_resv >= GRP_MIN) return t->grp_resv;
 	u64 rem = app_grp.quota > app_grp.used ? app_grp.quota - app_grp.used : 0;
-	if (rem < GRP_MIN) return t->grp_resv;
 	u64 s = MIN(grp_unit(), rem);
+	if (rem < GRP_MIN) {
+		/* The budget is gone, often within the first moments of the period: CPU hogs take it in a few large pieces. A thread
+		   that wants little (a request passes through several of them) does not have to win that race: it gets an advance. */
+		u64 light = GRP_LIGHT, recent = grp_recent(t), lim = app_grp.quota + GRP_LOAN;
+		if (recent >= light || app_grp.used >= lim) return t->grp_resv;
+		s = MIN(light - recent, lim - app_grp.used);
+		if (s < GRP_MIN) return t->grp_resv;
+	}
 	app_grp.used += s; t->grp_resv += s;
 	return t->grp_resv;
 }
@@ -554,8 +573,8 @@ void sched_tick(void)
 		if (!grp_reserve(t, now)) {
 			/* Out of budget until the period ends. Fairness: all throttled threads wake at the boundary and the first ones
 			   reserve the whole budget, so a thread that wants a little (a request handler) would always be last behind
-			   CPU hogs. The less a thread ran in this period, the earlier it wakes (max-min fairness, 1/16 ns per ns used). */
-			u64 used = t->grp_pgen == app_grp.gen ? t->grp_pused : 0, delay = used >> 4;
+			   CPU hogs. The less a thread ran lately, the earlier it wakes (max-min fairness, 1/16 ns per ns used). */
+			u64 delay = grp_recent(t) >> 4;
 			if (delay > 500000) delay = 500000;
 			app_grp.throttles++; grp_release(t);
 			block_on_timeout(NULL, app_grp.end + delay);
