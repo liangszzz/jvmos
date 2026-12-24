@@ -58,7 +58,7 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jv.app=", 7)) { extern bool app_nvme; app_nvme = !strncmp(tok + 7, "nvme", 4); }
 		else if (!strncmp(tok, "jv.virtio_irq_base=", 19)) { extern int virtio_irq_base; virtio_irq_base = strtol(tok + 19, NULL, 10); }
 		else if (!strncmp(tok, "jv.steal=", 9)) { extern u64 steal_ns; steal_ns = strtol(tok + 9, NULL, 10) * 1000; }
-		else if (!strncmp(tok, "jv.idlepoll=", 12)) { extern u64 idle_poll_ns; extern int idle_poll_set; idle_poll_ns = strtol(tok + 12, NULL, 10) * 1000; idle_poll_set = 1; }
+		else if (!strncmp(tok, "jv.idlepoll=", 12)) { extern u64 idle_poll_ns; idle_poll_ns = strtol(tok + 12, NULL, 10) * 1000; }
 		else if (!strncmp(tok, "jv.sigtrace=", 12)) { extern int sig_trace; sig_trace = strtol(tok + 12, NULL, 10); }
 		else if (!strncmp(tok, "jv.slice=", 9)) { extern u64 timeslice_ns; timeslice_ns = strtol(tok + 9, NULL, 10) * 1000; }
 		else if (!strncmp(tok, "jv.javadev=", 11)) { extern u64 java_dev_base; java_dev_base = !strncmp(tok + 11, "net", 3) ? 1 : (u64)strtol(tok + 11, NULL, 16); }
@@ -168,10 +168,6 @@ void kmain(void *start_info)
 	{
 		extern int acpi_ncpu;
 		if (smp_ncpu <= 0) smp_ncpu = acpi_ncpu > 0 ? MIN(acpi_ncpu, MAX_CPUS) : 1; /* jv.ncpu=0: all */
-	}
-	{ /* SMP defaults: idle CPUs poll briefly instead of halting, and only take threads that have waited */
-		extern u64 idle_poll_ns; extern int idle_poll_set;
-		if (smp_ncpu > 1 && !idle_poll_set) idle_poll_ns = 2000000;
 	}
 	smp_boot();
 	kprintf("jvmos: platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);

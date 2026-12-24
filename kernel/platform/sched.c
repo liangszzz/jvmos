@@ -137,8 +137,9 @@ void idle_loop(void)
 	}
 }
 static void idle_fn(void *a) { (void)a; idle_loop(); }
+/* jv.idlepoll= (us): how long an idle CPU polls before it halts. Not by default: the host CPU it burns is often the one that
+   the host needs to move this guest's packets (Spring Boot, 2 vCPUs: a third of the throughput with 2 ms). */
 u64 idle_poll_ns;
-int idle_poll_set;
 
 void sched_init(void)
 {
