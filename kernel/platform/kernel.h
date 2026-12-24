@@ -133,6 +133,8 @@ struct percpu {
 	u64 programmed; /* deadline of the timer programmed on this CPU */
 	bool need_resched;
 	volatile bool tlb_flush_pending; /* set while idle: flush before running a thread */
+	bool timer_due; /* "programmed" is not in the hardware yet: bkl_unlock writes it */
+	u64 kick_due; /* CPUs that bkl_unlock sends VEC_RESCHED to */
 };
 extern struct percpu percpus[MAX_CPUS];
 #define cpu0 percpus[0]
@@ -144,6 +146,7 @@ static inline struct thread *current_thread(void) { struct thread *t; __asm__("m
 void percpu_init_bsp(void);
 void smp_boot(void);
 void ipi_send(int cpu, int vec);
+void ipi_resched(int cpu); /* sent when the lock is dropped */
 bool pv_tlb_flush(int cpu);
 void tlb_shootdown(void); /* all CPUs flush their TLBs; returns once they have */
 
@@ -279,7 +282,8 @@ void ktimer_cancel(struct ktimer *t);
 void time_init(void);
 u64 now_ns(void); /* monotonic since boot */
 u64 wall_ns(void); /* realtime */
-void timer_program(u64 deadline_ns);
+void timer_program(u64 deadline_ns); /* takes effect when the lock is dropped */
+void timer_write(void);
 void lapic_eoi(void);
 void lapic_init(void);
 void time_init_ap(void); /* kvmclock page of this CPU */

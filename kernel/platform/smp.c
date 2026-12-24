@@ -88,6 +88,15 @@ void bkl_unlock(void)
 {
 	if (bkl_prof && held_since) { stat_bkl_held += rdtsc() - held_since; held_since = 0; }
 	__atomic_fetch_add(&bkl_serving, 1, __ATOMIC_RELEASE);
+	/* What makes a virtual machine exit to the host takes longer than most of what the lock protects: it is noted under
+	   the lock and done here. Interrupts are still off, so nothing on this CPU comes in between. */
+	struct percpu *c = this_cpu();
+	if (c->timer_due) timer_write();
+	while (c->kick_due) {
+		int i = __builtin_ctzl(c->kick_due);
+		c->kick_due &= c->kick_due - 1;
+		ipi_send(i, VEC_RESCHED);
+	}
 }
 
 void percpu_init_bsp(void)
@@ -99,9 +108,11 @@ void percpu_init_bsp(void)
 
 void ipi_send(int cpu, int vec)
 {
-	stat_ipis++;
+	__atomic_fetch_add(&stat_ipis, 1, __ATOMIC_RELAXED);
 	lapic_ipi(percpus[cpu].apic_id, 0x4000 | vec);
 }
+
+void ipi_resched(int cpu) { this_cpu()->kick_due |= 1UL << cpu; }
 
 void tlb_shootdown(void)
 {

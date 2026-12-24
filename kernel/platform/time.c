@@ -211,6 +211,13 @@ void timer_program(u64 deadline)
 	struct percpu *c = this_cpu();
 	if (c->programmed > now && c->programmed <= deadline) return; /* an earlier one is pending */
 	c->programmed = deadline;
+	c->timer_due = true;
+}
+void timer_write(void)
+{
+	struct percpu *c = this_cpu();
+	u64 now = now_ns(), deadline = c->programmed;
+	c->timer_due = false;
 	u64 delta = deadline > now ? deadline - now : 1000;
 	if (delta > 1000000000UL) delta = 1000000000UL;
 	if (use_deadline) {
@@ -227,5 +234,6 @@ void timer_program(u64 deadline)
 void timer_irq(void)
 {
 	this_cpu()->programmed = ~0UL;
+	this_cpu()->timer_due = false;
 	timers_check(now_ns());
 }

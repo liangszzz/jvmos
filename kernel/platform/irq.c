@@ -98,6 +98,7 @@ extern void sched_tick(void);
 void interrupt_dispatch(struct regs *r)
 {
 	u64 v = r->vec;
+	if (v == VEC_TIMER || v == VEC_RESCHED) lapic_eoi(); /* an exit to the host: not under the lock */
 	if (r->rflags & 0x200) bkl_lock(); /* the interrupted context ran unlocked; ret_to_frame unlocks */
 	if (v == 14) {
 		u64 addr = read_cr2();
@@ -137,12 +138,11 @@ void interrupt_dispatch(struct regs *r)
 	}
 	stat_irqs++;
 	if (v == VEC_TIMER) {
-		lapic_eoi();
 		timer_irq();
 	} else if (v == VEC_SPURIOUS) {
 		return;
 	} else if (v == VEC_RESCHED) {
-		lapic_eoi(); /* the point is the sched_tick below */
+		/* the point is the sched_tick below */
 	} else {
 		if (irq_handlers[v]) irq_handlers[v](v);
 		lapic_eoi();
@@ -317,7 +317,7 @@ long sys_tgkill(int tgid, int tid, int sig)
 	if (!(t->sigpending & (1UL << (sig - 1)))) { t->sig_code[sig] = -6 /* SI_TKILL */; t->sig_addr[sig] = 0; }
 	t->sigpending |= 1UL << (sig - 1);
 	/* running on another CPU: an IPI makes it deliver the signal when the interrupt returns */
-	if (t->on_cpu >= 0 && t->on_cpu != (int)this_cpu()->id) ipi_send(t->on_cpu, VEC_RESCHED);
+	if (t->on_cpu >= 0 && t->on_cpu != (int)this_cpu()->id) ipi_resched(t->on_cpu);
 	if (t->state == T_BLOCKED && !(t->sigmask & (1UL << (sig - 1))) && t->futex_addr) wake(t, 2);
 	else if (t->state == T_BLOCKED && !(t->sigmask & (1UL << (sig - 1))) && t->wake_at && !t->waiting_on) wake(t, 2);
 	return 0;

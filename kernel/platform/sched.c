@@ -426,7 +426,7 @@ void sched_kick_cpu(struct thread *t)
 	else if (others) {
 		int j = __builtin_ctzl(others);
 		idle_mask &= ~(1UL << j); /* one IPI per idle period */
-		ipi_send(j, VEC_RESCHED);
+		ipi_resched(j);
 		kicked_other = true;
 	} else if (me->cur == me->idle) me->need_resched = true;
 	else timer_program(now_ns() + TIMESLICE_NS);
