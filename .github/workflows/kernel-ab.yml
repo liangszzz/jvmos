@@ -14,9 +14,9 @@ concurrency: {group: "kernel-ab-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   ab:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
-      REFS: ${{ inputs.refs || 'origin/main HEAD' }}
+      REFS: ${{ inputs.refs || 'origin/main 1520ae8 HEAD~1 HEAD' }}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}

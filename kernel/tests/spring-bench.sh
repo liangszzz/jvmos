@@ -3,7 +3,7 @@
 # NIC (tap, vhost where the host has it) and load (wrk, closed loop), the systems in turn. Then where jvmos spends the time:
 # CPU busy, waiting for the giant lock, lock held (jv.stats=3, a boot of its own because the accounting is not free).
 #   tests/spring-bench.sh           needs root (tap), wrk, ip, busybox and cpio
-# env: SMPS="1 2 4"  ROUNDS=3  SEC=5 (per load)  WARM=15  SYSTEMS="jvmos linux linux-nomit"  PROF=1  PROBE=0 (seconds of tests/slow-probe.py on every jvmos variant)
+# env: SMPS="1 2 4"  ROUNDS=3  SEC=5 (per load)  WARM=15  SYSTEMS="jvmos linux linux-nomit"  PROF=1  PROFSYS=jvmos  PROBE=0 (seconds of tests/slow-probe.py on every jvmos variant)
 #      LINUX=vmlinuz of a kernel with virtio-mmio, virtio-blk, virtio-net and ext4 built in (any Ubuntu generic one)
 # jvmos-pollN: an idle CPU polls for N us before it halts (jv.idlepoll=N).
 # linux-nomit is the same guest with mitigations=off: jvmos runs the JVM in ring 0 and has none.
@@ -77,7 +77,7 @@ for smp in ${SMPS:-1 2 4}; do
   done; done
   if [ "${PROF:-1}" = 1 ] && [ $smp -gt 1 ] && [[ $SYSTEMS == *jvmos* ]]; then # one CPU never waits for the lock
     L=$W/prof.$smp.log
-    if boot jvmos $smp $L 3; then
+    if boot ${PROFSYS:-jvmos} $smp $L 3; then
       warm $smp
       for l in "${LOADS[@]}"; do set -- $l
         sleep 5; n=$(wc -l < $L); load $smp $2 "$3" 16 > $W/prof.$smp.$1-$2.wrk # 16 s hold two whole 5 s windows
