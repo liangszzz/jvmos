@@ -26,7 +26,7 @@ tools/mkroot.sh         # -> out/root.ext4（jlink 出的 JRE、glibc、测试�
 tools/run.sh -cp /app Hello
 tests/run-all.sh        # 全量回归；TESTS="fs uefi" 只跑指定项
 tests/ab.sh main .       # 同一台机器上交替跑多个版本，比较各阶段耗时（工作分支改平台层时 CI 自动跑）
-tests/spring-bench.sh      # Spring Boot 的吞吐和延迟：jvmos 对 Linux 客户机，外加巨锁的等待/持有占比（要 root 和 LINUX=vmlinuz）
+tests/spring-bench.sh   # Spring Boot 的吞吐和延迟：jvmos 对 Linux 客户机，外加巨锁的等待/持有占比（要 root 和 LINUX=vmlinuz）
 ```
 
 部署应用不用重做根盘：
@@ -45,6 +45,7 @@ APP=app.img tools/run.sh ...
 - 只支持 virtio-net 网卡；磁盘是 virtio-blk 或 NVMe。真实服务器的网卡没有驱动。
 - 单进程：不能 `fork` / `exec`，应用启动子进程会失败。
 - 应用和内核同在 ring 0，没有硬件隔离；隔离靠 Java 模块系统和禁用原生访问（`tests/escape-test.sh`），资源只能限制，堆不能硬分区。
-- SMP 用一把巨锁。裸机上按票号公平交接；虚拟机里（CPUID 的 hypervisor 位）允许插队，否则 vCPU 多于宿主 CPU 时，每次交接都可能等一个没在运行的 vCPU。
+- SMP 用一把巨锁。裸机上按票号公平交接；虚拟机里（CPUID 的 hypervisor 位）允许插队，否则 vCPU 多于宿主 CPU 时，每次交接都可能等一个没在运行的 vCPU。会退出到宿主的操作（唤醒 IPI、写定时器）在持锁时只登记，放锁后才做。
+- 多 CPU 时，空闲 CPU 先轮询 50 µs 再休眠（`jv.idlepoll=` 微秒，0 为不轮询）。更长的轮询会占住宿主收发包要用的 CPU。
 
 与 memory-arbiter 的关系：它的 JVM 内代理可以不加修改地跑在这里（`tests/arbiter-test.sh`），回收的内存经 virtio-balloon 还给宿主。
