@@ -16,7 +16,7 @@ one() { local n=$1 k ref b=0 end=$((SECONDS + ${SEC:-600})); shift; while [ $SEC
     QEMU_EXTRA="-monitor unix:$T/mon,server,nowait" tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED \
     --illegal-native-access=deny -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
     -Djvmos.main=Persist -Djvmos.args=churn -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $T/log 2>&1 < /dev/null &
-  local q=$! r=hang; for j in $(seq 300); do grep -aq '^FAILURES: 0' $T/log && { r=ok; break; }; kill -0 $q 2>/dev/null || { r=died; break; }; sleep 0.1; done
+  local q=$! r=hang; for j in $(seq 300); do grep -aq '^FAILURES: 0' $T/log && { r=ok; grep -aq '/data is persistent' $T/log || r=NOT-PERSISTENT; break; }; kill -0 $q 2>/dev/null || { r=died; break; }; sleep 0.1; done
   echo "$ref $r" >> $W/results
   if [ $r != ok ]; then { echo "##### $ref $r (slot $n boot $b)"; tail -c 3000 $T/log | cut -c1-220
     for s in 1 2 3; do python3 -I - $T/mon $W/k$k/platform/jvmos.elf <<'P'

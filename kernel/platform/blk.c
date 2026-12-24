@@ -92,6 +92,10 @@ static int vblk_init(struct vblk *d, u64 base, int gsi)
 	u64 avail_off = 16UL * QN, used_off = ALIGN_UP(avail_off + 6 + 2UL * QN, 4096), total = used_off + ALIGN_UP(6 + 8UL * QN, 4096);
 	u64 ring = pmm_alloc_contig(total / PAGE_SIZE);
 	memset((void *)ring, 0, total);
+	/* The struct may have served another disk (probing for /data or the application): the device counts from zero again.
+	   With the old indices it runs stale ring entries, and a request passes for done before it is. */
+	d->avail_idx = d->last_used = 0;
+	memset(d->reqs, 0, sizeof d->reqs);
 	d->desc = (struct vdesc *)ring;
 	d->avail = (volatile u16 *)(ring + avail_off);
 	d->used = (volatile u16 *)(ring + used_off);
@@ -182,7 +186,12 @@ static long raw_io(bool nvme, int unit, bool write, u64 sector, const u64 *pages
 /* what a disk or partition says it is, by its first page */
 static bool is_data(const u8 *p) { return !memcmp(p, "JVDATA01", 8); }
 static bool is_app(const u8 *p) { return !memcmp(p, "jvmos.conf\0", 11) && !memcmp(p + 257, "ustar", 5); }
-static bool marked(bool nvme, int unit, u64 sector, u64 pg, bool (*is)(const u8 *)) { return !raw_io(nvme, unit, false, sector, &pg, 1) && is((u8 *)pg); }
+static bool marked(bool nvme, int unit, u64 sector, u64 pg, bool (*is)(const u8 *))
+{
+	if (!raw_io(nvme, unit, false, sector, &pg, 1)) return is((u8 *)pg);
+	kprintf("jvmos: cannot read sector %lu of a disk while looking for /data and the application: it is left alone\n", sector); /* never silently: /data would be in memory */
+	return false;
+}
 
 /* the byte at offset off of the disk, through the one-page cache pg (which holds the page at *have) */
 static u8 *disk_at(bool nvme, int unit, u64 off, u64 pg, u64 *have)

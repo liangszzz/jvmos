@@ -24,7 +24,8 @@ mkdisk 256M; boot write
 wait_for "^acked 300" || { bad "did not get to appending"; show; tail -5 $LOG; }
 kill -9 $(cat $PIDF); wait $QPID 2>/dev/null
 show
-ACKED=$(tr -d '\r' < $LOG | grep -a "^acked" | tail -1 | awk '{print $2}')
+# whole lines only: the shell's message about the killed QEMU lands in the middle of the last one
+ACKED=$(tr -d '\r' < $LOG | grep -aE "^acked [0-9]+$" | tail -1 | awk '{print $2}')
 echo "== second boot"
 boot verify; wait_for "^FAILURES"; show
 grep -aq "^FAILURES: 0" $LOG && ok "everything is back" || bad "contents after restart"
@@ -59,7 +60,7 @@ boot hooked; wait_for "^FAILURES"; grep -aq "^FAILURES: 0" $LOG && ok "written b
 echo "== both disks: the Java store and /data"
 STORE=$KROOT/out/jv-store.img; rm -f $STORE; truncate -s 64M $STORE; mkdisk 64M
 boot churn; wait_for "^FAILURES"
-grep -aq "^FAILURES: 0" $LOG && ok "written with both disks" || { bad "first boot with two disks"; tail -c 3000 $LOG | cut -c1-300; }
+grep -aq "^FAILURES: 0" $LOG && grep -aq "/data is persistent" $LOG && ok "written with both disks" || { bad "first boot with two disks"; tail -c 3000 $LOG | cut -c1-300; }
 stop -9; boot churned; wait_for "^FAILURES"
 grep -aq "^FAILURES: 0" $LOG && grep -aq "/data is persistent" $LOG && grep -a "store:" $LOG | grep -vaq "no data disk" && ok "store and /data side by side" || { bad "two disks"; show; grep -a "store:" $LOG; }
 stop; rm -f $STORE
