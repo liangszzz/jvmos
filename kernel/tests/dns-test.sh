@@ -70,6 +70,23 @@ PY
 ) > /tmp/dn.in 2>&1 &
 r=$(curl -s --max-time 15 "http://127.0.0.1:$P/udp/listen?port=9999&waitMs=8000"); sleep 1
 [ "$r" = "got [hello from the host]" ] && grep -q "reply: re:hello from the host" /tmp/dn.in && ok "inbound datagram on a bound port, and the answer back to its sender" || bad "inbound: $r / $(cat /tmp/dn.in)"
+r=$(python3 - $P <<'PY'
+import socket, sys, threading, urllib.request
+n, lost, odd = 200, 0, 0 # the application closes the channel right after send(): the datagram has to go out all the same
+for i in range(n):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); out = []
+    def listen():
+        try: out.append(urllib.request.urlopen(f"http://127.0.0.1:{sys.argv[1]}/udp/listen?port=9999&waitMs=5000", timeout=15).read())
+        except OSError as e: out.append(e)
+    t = threading.Thread(target=listen); t.start()
+    while t.is_alive(): s.sendto(b"n%d" % i, ("127.0.0.1", 19999)); t.join(0.02) # until it is bound and has one
+    if out != [b"got [n%d]\n" % i]: odd += 1; continue
+    s.settimeout(1)
+    try: s.recv(100)
+    except TimeoutError: lost += 1
+print(f"{lost} of {n} lost, {odd} odd")
+PY
+); [ "$r" = "0 of 200 lost, 0 odd" ] && ok "a datagram sent right before close() goes out ($r)" || bad "send, then close: $r"
 r=$(curl -s --max-time 15 "http://127.0.0.1:$P/udp/listen?port=9999&waitMs=500"); [ "$r" = "TIMEOUT" ] && ok "bound port is free again after the channel closed" || bad "rebind: $r"
 python3 - <<'PY'
 import socket

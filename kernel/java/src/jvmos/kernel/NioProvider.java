@@ -814,7 +814,7 @@ public final class NioProvider extends SelectorProvider {
             boolean loop = mloop;
             Kernel.post(() -> {
                 inflight.decrementAndGet();
-                if (!isOpen()) return;
+                // also when the channel is closed by now: send() has accepted the datagram, and the port is given back after this
                 if (NetStack.multicast(dst)) net().udpMulticast(lp, dst, port, d, ttl, loop);
                 else net().udpSend(lp, dst, port, d, 0, d.length);
             });
