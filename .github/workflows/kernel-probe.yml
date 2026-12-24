@@ -1,0 +1,24 @@
+# Temporary: find the boot that hangs with two disks.
+name: kernel-probe
+on:
+  push:
+    branches: ['claude/**']
+    paths: [.github/workflows/kernel-probe.yml]
+permissions:
+  contents: read
+jobs:
+  hang:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: {par: [1, 2, 3, 4]}
+    env: {PAR: "${{ matrix.par }}", SEC: 540}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: sudo chmod 666 /dev/kvm && docker build -q -t jvmos-kernel-ci kernel/ci
+      - run: |
+          docker run --device /dev/kvm -e PAR -e SEC -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+            git config --global --add safe.directory "*" && git clone -q /src /work && cd /work/kernel && lscpu | grep "Model name"
+            (make -C platform; java/build.sh; . tests/env.sh; sb_image) > /dev/null 2>&1; tests/hang-hunt.sh 5fa7791 HEAD'
