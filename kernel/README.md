@@ -38,7 +38,7 @@ APP=app.img tools/run.sh ...
 
 ## 发布
 
-在 `main` 的提交上推送标签 `kernel-vX.Y.Z`，CI（`.github/workflows/kernel-release.yml`）构建 U 盘镜像，以 U 盘方式启动并通过自检后，公开发布到 GitHub Releases。带后缀的版本（`kernel-v0.1.0-rc1`）标为预发布。`vX.Y.Z` 是 memory-arbiter 的版本号，不触发内核发布。
+在 `main` 的提交上推送标签 `kernel-vX.Y.Z`，CI（`.github/workflows/kernel-release.yml`）构建 U 盘镜像，以 U 盘方式启动并通过自检后，公开发布到 GitHub Releases。带后缀的版本（`kernel-v0.1.0-rc1`）标为预发布。也可以不推标签：在 GitHub 的 Actions → kernel-release → Run workflow 里选 `main` 并填版本号，标签由 CI 建；版本号留空只构建和自检，不发布。`vX.Y.Z` 是 memory-arbiter 的版本号，不触发内核发布。
 
 ```bash
 git tag kernel-v0.1.0 main && git push origin kernel-v0.1.0
