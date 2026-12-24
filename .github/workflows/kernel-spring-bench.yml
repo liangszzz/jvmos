@@ -1,0 +1,29 @@
+# Throughput and latency of the Spring Boot sample on jvmos and on a Linux guest under KVM (kernel/tests/spring-bench.sh).
+# On a working branch: a push that changes the measurement. By hand: any branch.
+name: kernel-spring-bench
+on:
+  push:
+    branches: ['claude/**']
+    paths: [kernel/tests/spring-bench.sh, .github/workflows/kernel-spring-bench.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: {group: "kernel-spring-bench-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo modprobe vhost_net || true; ls -l /dev/kvm /dev/net/tun /dev/vhost-net || true
+      - run: docker build -q -t jvmos-kernel-ci kernel/ci
+      - name: Measure
+        run: |
+          docker run --rm --privileged -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+            set -e; apt-get update -qq; apt-get install -y -qq --no-install-recommends wrk iproute2 busybox-static cpio > /dev/null
+            K=$(apt-cache depends linux-image-virtual | sed -n "s/.*Depends: \(linux-image-[0-9].*\)/\1/p" | head -1)
+            mkdir -p /tmp/linux; cd /tmp/linux; apt-get download -qq "$K"; dpkg-deb -x linux-image-*.deb .; ls boot
+            export LINUX=$(ls /tmp/linux/boot/vmlinuz-*)
+            git config --global --add safe.directory "*"; git clone -q /src /work; cd /work
+            make -C kernel/platform > /dev/null; kernel/java/build.sh > /dev/null
+            kernel/tests/spring-bench.sh'
