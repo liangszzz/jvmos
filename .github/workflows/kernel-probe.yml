@@ -1,0 +1,24 @@
+# Temporary: find the slow request of the CPU quota test.
+name: kernel-probe
+on:
+  push:
+    branches: ['claude/**']
+    paths: [kernel/tests/fair-probe.sh, .github/workflows/kernel-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      REFS: 5fa7791 bb088ed c7bd245 7971140 7971140+jv.idlepoll=0
+      BOOTS: 12
+      SEC: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: sudo chmod 666 /dev/kvm && docker build -q -t jvmos-kernel-ci kernel/ci
+      - run: |
+          docker run --name p --device /dev/kvm -e REFS -e BOOTS -e SEC -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+            git config --global --add safe.directory "*" && git clone -q /src /work && cd /work && lscpu | grep "Model name"
+            make -C kernel/platform > /dev/null; kernel/java/build.sh > /dev/null; kernel/tests/fair-probe.sh $REFS'
