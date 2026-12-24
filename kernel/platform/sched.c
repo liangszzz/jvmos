@@ -308,6 +308,14 @@ u64 sched_process_ns(void)
 	irq_restore(f);
 	return n;
 }
+/* what the idle threads ran, all CPUs together */
+u64 sched_idle_ns(void)
+{
+	u64 f = irq_save(), n = 0;
+	for (int i = 0; i < smp_ncpu; i++) n += cpu_so_far(percpus[i].idle);
+	irq_restore(f);
+	return n;
+}
 u64 sched_thread_ns(int tid)
 {
 	u64 f = irq_save(), n = 0;

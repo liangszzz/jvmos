@@ -41,6 +41,9 @@ static inline void tlb_poll(void)
 
 /* lock profile (jv.stats>=3): who takes the lock, by return address */
 volatile int bkl_prof;
+/* TSC ticks all CPUs together waited for the lock, and ticks it was held (jv.stats>=3) */
+volatile u64 stat_bkl_wait, stat_bkl_held;
+static u64 held_since;
 static struct { u64 addr, n, cont; } prof[256];
 static void prof_add(u64 a, bool cont)
 {
@@ -65,6 +68,7 @@ void bkl_prof_dump(void)
 void bkl_lock(void)
 {
 	bool contended = false;
+	u64 t0 = bkl_prof ? rdtsc() : 0;
 	u32 t = bkl_unfair ? 0 : __atomic_fetch_add(&bkl_next, 1, __ATOMIC_ACQUIRE);
 	while (bkl_unfair ? !bkl_try() : __atomic_load_n(&bkl_serving, __ATOMIC_ACQUIRE) != t) {
 		if (!contended) { contended = true; __atomic_fetch_add(&stat_bkl_cont, 1, __ATOMIC_RELAXED); }
@@ -73,10 +77,18 @@ void bkl_lock(void)
 		__atomic_fetch_add(&stat_bkl_spins, 1, __ATOMIC_RELAXED);
 	}
 	stat_bkl_acq++; /* we hold the lock now */
-	if (bkl_prof) prof_add((u64)__builtin_return_address(0), contended);
+	if (bkl_prof) {
+		held_since = rdtsc();
+		if (contended && t0) stat_bkl_wait += held_since - t0;
+		prof_add((u64)__builtin_return_address(0), contended);
+	}
 }
 
-void bkl_unlock(void) { __atomic_fetch_add(&bkl_serving, 1, __ATOMIC_RELEASE); }
+void bkl_unlock(void)
+{
+	if (bkl_prof && held_since) { stat_bkl_held += rdtsc() - held_since; held_since = 0; }
+	__atomic_fetch_add(&bkl_serving, 1, __ATOMIC_RELEASE);
+}
 
 void percpu_init_bsp(void)
 {

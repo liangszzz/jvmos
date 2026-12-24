@@ -226,6 +226,16 @@ void kmain(void *start_info)
 				kprintf("jvmos-smp: lock %lu contended %lu spins %lu ipis %lu shootdowns %lu (per 5 s)\n",
 					d[0] - sl[0], d[1] - sl[1], d[2] - sl[2], d[3] - sl[3], d[4] - sl[4]);
 				memcpy(sl, d, sizeof sl);
+				{ /* shares in 1/10 percent: busy and waiting of all CPU time, held of the wall time */
+					extern volatile u64 stat_bkl_wait, stat_bkl_held;
+					extern u64 tsc_khz, sched_idle_ns(void);
+					static u64 pl[4];
+					u64 n[4] = { now_ns(), sched_idle_ns(), stat_bkl_wait, stat_bkl_held };
+					u64 wall = (n[0] - pl[0]) / 1000, all = wall * smp_ncpu; /* us */
+					if (pl[0] && all) kprintf("jvmos-lock: cpus %d busy %lu waiting %lu held %lu permille\n", smp_ncpu,
+						1000 - MIN(1000UL, (n[1] - pl[1]) / all), (n[2] - pl[2]) * 1000000 / tsc_khz / all, (n[3] - pl[3]) * 1000000 / tsc_khz / wall);
+					memcpy(pl, n, sizeof pl);
+				}
 				{ extern void bkl_prof_dump(void); bkl_prof_dump(); }
 			}
 		}
