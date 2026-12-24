@@ -6,6 +6,9 @@ on:
     branches: ['claude/**']
     paths: [kernel/tests/spring-bench.sh, .github/workflows/kernel-spring-bench.yml]
   workflow_dispatch:
+    inputs:
+      systems: {description: 'jvmos jvmos-nopoll linux linux-nomit', default: 'jvmos linux linux-nomit'}
+      smps: {description: 'numbers of vCPUs', default: '1 2 4'}
 permissions:
   contents: read
 concurrency: {group: "kernel-spring-bench-${{ github.ref }}", cancel-in-progress: true}
@@ -13,13 +16,16 @@ jobs:
   bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      SYSTEMS: ${{ inputs.systems || 'jvmos jvmos-nopoll linux' }}
+      SMPS: ${{ inputs.smps || '2 4' }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo modprobe vhost_net || true; ls -l /dev/kvm /dev/net/tun /dev/vhost-net || true
       - run: docker build -q -t jvmos-kernel-ci kernel/ci
       - name: Measure
         run: |
-          docker run --rm --privileged -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+          docker run --rm --privileged -e SYSTEMS -e SMPS -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
             set -e; apt-get update -qq; apt-get install -y -qq --no-install-recommends wrk iproute2 busybox-static cpio > /dev/null
             K=$(apt-cache depends linux-image-virtual | sed -n "s/.*Depends: \(linux-image-[0-9].*\)/\1/p" | head -1)
             mkdir -p /tmp/linux; cd /tmp/linux; apt-get download -qq "$K"; dpkg-deb -x linux-image-*.deb .; ls boot

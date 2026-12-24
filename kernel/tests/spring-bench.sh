@@ -5,6 +5,7 @@
 #   tests/spring-bench.sh           needs root (tap), wrk, ip, busybox and cpio
 # env: SMPS="1 2 4"  ROUNDS=3  SEC=5 (per load)  WARM=15  SYSTEMS="jvmos linux linux-nomit"  PROF=1
 #      LINUX=vmlinuz of a kernel with virtio-mmio, virtio-blk, virtio-net and ext4 built in (any Ubuntu generic one)
+# jvmos-nopoll: an idle CPU halts at once instead of polling first (jv.idlepoll=0).
 # linux-nomit is the same guest with mitigations=off: jvmos runs the JVM in ring 0 and has none.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 sb_image || exit 1
@@ -40,8 +41,9 @@ fi
 place() { if [ "$(nproc)" -ge 4 ] && [ $1 -le 2 ]; then echo "taskset -c $2"; fi; }
 boot() { # boot <system> <cpus> <log> [stats]
   local mac=52:54:00:12:34:56 pin; pin=$(place $2 0,1)
-  if [ $1 = jvmos ]; then
-    env JAVADEV=1 DISK=$IMG SMP=$2 MEM=1G STATS=${4:-0} PIDFILE=$PIDF NET=$TAP VHOST=$VH MAC=$mac $pin tools/run.sh --module-path /jvmos/mods \
+  if [[ $1 = jvmos* ]]; then
+    local x=; [ $1 = jvmos-nopoll ] && x=jv.idlepoll=0
+    env EXTRA=$x JAVADEV=1 DISK=$IMG SMP=$2 MEM=1G STATS=${4:-0} PIDFILE=$PIDF NET=$TAP VHOST=$VH MAC=$mac $pin tools/run.sh --module-path /jvmos/mods \
       --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny -cp /app/sbmin.jar \
       -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=$GUEST \
       -Djvmos.main=org.springframework.boot.loader.launch.JarLauncher -Xshare:auto -m jvmos.kernel/jvmos.kernel.Kernel > $3 2>&1 < /dev/null &
@@ -73,7 +75,7 @@ for smp in ${SMPS:-1 2 4}; do
     else bad=1; fi
     stop
   done; done
-  if [ "${PROF:-1}" = 1 ] && [[ $SYSTEMS == *jvmos* ]]; then
+  if [ "${PROF:-1}" = 1 ] && [ $smp -gt 1 ] && [[ $SYSTEMS == *jvmos* ]]; then # one CPU never waits for the lock
     L=$W/prof.$smp.log
     if boot jvmos $smp $L 3; then
       warm $smp
