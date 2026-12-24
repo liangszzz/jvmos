@@ -42,7 +42,7 @@ f = 0
 f += chk(none[1] < none[0] * 1.8, "no quota: 4 spins in parallel on 4 CPUs take about as long as one (%d vs %d ms)" % (none[1], none[0]))
 f += chk(3.5 < c25[0] / none[0] < 8.0, "cpu:25: one spin takes 4x longer or a bit more, never less (%.1fx; interrupt time is charged too)" % (c25[0] / none[0]))
 f += chk(3.2 < c100[1] / none[0] < 5.0, "cpu:100: four spins together get one CPU: slowest takes ~4x a single uncapped spin (%.1fx)" % (c100[1] / none[0]))
-f += chk(c25[2] < 1000 and c100[2] < 1000, "fairness: a request is not starved by CPU hogs of the same application (/hello max %.0f ms with cpu:25, %.0f ms with cpu:100, 4 spinners running)" % (c25[2], c100[2]))
+f += chk(c25[2] < 300 and c100[2] < 300, "fairness: a request is not starved by CPU hogs of the same application (/hello max %.0f ms with cpu:25, %.0f ms with cpu:100, 4 spinners running)" % (c25[2], c100[2]))
 l25 = float(open("/tmp/cpu.loop.c25").read()); l100 = float(open("/tmp/cpu.loop.c100").read()); ln = float(open("/tmp/cpu.loop.none").read())
 f += chk(l25 < 50 and l100 < 50, "the kernel packet loop stays responsive while the application is throttled (time to run a command: max %.1f ms with cpu:25, %.1f ms with cpu:100, %.1f ms with no quota)" % (l25, l100, ln))
 open("/tmp/cpu.fails", "w").write(str(f))
