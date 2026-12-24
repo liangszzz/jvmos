@@ -10,7 +10,7 @@
 | --- | --- |
 | `platform/` | 平台层 `jvmos.elf`：启动、内存、线程与中断、`x86_64` syscall、virtio-blk / NVMe、只读 ext4 根盘、`/tmp`、`/data` |
 | `java/` | Java 内核（模块 `jvmos.kernel`）：virtio-net 驱动、TCP/IP、`NioProvider`、DNS、配额、持久存储；应用只看得到 `jvmos.api` |
-| `tools/` | 启动和打包脚本：`run.sh`（QEMU microvm）、`run-uefi.sh`、`mkroot.sh`（根盘）、`mkapp.sh`（应用盘）、`mkusb.sh`（U 盘镜像） |
+| `tools/` | 启动和打包脚本：`run.sh`（QEMU microvm）、`run-uefi.sh`、`mkroot.sh`（根盘）、`mkapp.sh`（应用盘）、`mkusb.sh`（U 盘镜像）、`release.sh`（发布包） |
 | `tests/` | 回归测试和测试用应用 |
 | `docs/history.md` | 开发记录与历次实测（用的是旧名字 jkern） |
 
@@ -34,6 +34,14 @@ tests/spring-bench.sh   # Spring Boot 的吞吐和延迟：jvmos 对 Linux 客�
 ```bash
 tools/mkapp.sh -o app.img -c application.properties app.jar -- -Xmx512m
 APP=app.img tools/run.sh ...
+```
+
+## 发布
+
+在 `main` 的提交上推送标签 `kernel-vX.Y.Z`，CI（`.github/workflows/kernel-release.yml`）构建 U 盘镜像，以 U 盘方式启动并通过自检后，公开发布到 GitHub Releases。带后缀的版本（`kernel-v0.1.0-rc1`）标为预发布。`vX.Y.Z` 是 memory-arbiter 的版本号，不触发内核发布。
+
+```bash
+git tag kernel-v0.1.0 main && git push origin kernel-v0.1.0
 ```
 
 ## 启动参数

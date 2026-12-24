@@ -1,0 +1,52 @@
+# A pushed tag kernel-vX.Y.Z publishes the bootable USB stick image as a GitHub release. (Tags vX.Y.Z are the versions of
+# the memory-arbiter.) On a working branch and by hand: the same build and boot test, but only a workflow artifact.
+name: kernel-release
+on:
+  push:
+    tags: ['kernel-v*']
+    branches: ['claude/**']
+    paths: [kernel/tools/release.sh, kernel/tools/mkusb.sh, .github/workflows/kernel-release.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Version
+        env: {REF: "${{ github.ref }}"}
+        run: |
+          case $REF in
+            refs/tags/kernel-v*) echo "VERSION=${REF#refs/tags/kernel-v}" >> "$GITHUB_ENV"
+              git merge-base --is-ancestor HEAD origin/main || { echo "::error::the tagged commit is not on main"; exit 1; } ;;
+            *) echo "VERSION=0.0.0-test" >> "$GITHUB_ENV" ;;
+          esac
+      - run: sudo chmod 666 /dev/kvm && docker build -q -t jvmos-kernel-ci kernel/ci
+      - name: Build, boot, pack
+        run: |
+          docker run --name rel --device /dev/kvm -e VERSION -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+            git config --global --add safe.directory "*" && git clone -q /src /work && /work/kernel/tools/release.sh "$VERSION"'
+          docker cp rel:/work/kernel/out/release release
+      - uses: actions/upload-artifact@v4
+        with: {name: release, path: release, if-no-files-found: error, compression-level: 0, retention-days: 7}
+  publish:
+    if: startsWith(github.ref, 'refs/tags/kernel-v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: release, path: release}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release && sha256sum -c SHA256SUMS
+          pre=; case $TAG in *-v*-*) pre=--prerelease ;; esac
+          gh release create "$TAG" --verify-tag $pre --title "jvmos kernel ${TAG#kernel-v}" --notes-file notes.md *.img.xz SHA256SUMS
