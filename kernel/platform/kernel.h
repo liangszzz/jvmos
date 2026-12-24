@@ -134,12 +134,13 @@ struct percpu {
 	bool need_resched;
 	volatile bool tlb_flush_pending; /* set while idle: flush before running a thread */
 	bool timer_due; /* "programmed" is not in the hardware yet: bkl_unlock writes it */
+	u64 kicked_ns; /* when it was last woken for the run queue */
 	u64 kick_due; /* CPUs that bkl_unlock sends VEC_RESCHED to */
 };
 extern struct percpu percpus[MAX_CPUS];
 #define cpu0 percpus[0]
 extern int smp_ncpu;
-extern volatile u64 online_mask, idle_mask, poll_mask, tlb_req_mask;
+extern volatile u64 online_mask, idle_mask, poll_mask, waking_mask, tlb_req_mask;
 static inline struct percpu *this_cpu(void) { struct percpu *c; __asm__("movq %%gs:0,%0" : "=r"(c)); return c; }
 static inline struct thread *current_thread(void) { struct thread *t; __asm__("movq %%gs:24,%0" : "=r"(t)); return t; }
 #define current current_thread()

@@ -16,12 +16,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
-      REFS: ${{ inputs.refs || 'origin/main 1520ae8 HEAD~1 HEAD' }}
+      REFS: ${{ inputs.refs || 'origin/main HEAD~1 HEAD HEAD+jv.idlepoll=0' }}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
       - name: Resolve the revisions
-        run: echo "SHAS=$(for r in $REFS; do git rev-parse --verify "$r^{commit}"; done | awk '!s[$0]++' | tr '\n' ' ')" >> "$GITHUB_ENV"
+        run: echo "SHAS=$(for r in $REFS; do c=$(git rev-parse --verify "${r%%+*}^{commit}"); case $r in *+*) c="$c+${r#*+}" ;; esac; echo "$c"; done | awk '!s[$0]++' | tr '\n' ' ')" >> "$GITHUB_ENV"
       - run: sudo chmod 666 /dev/kvm && docker build -q -t jvmos-kernel-ci kernel/ci
       - name: Compare
         run: |

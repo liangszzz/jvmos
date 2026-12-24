@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # Compare platform layers on one machine: Stress (and the file tree walk of FsTest) with each version in turn, so that a
 # slow moment of the host hits all of them. Prints the median of every phase in ms and the runs that did not pass.
-#   tests/ab.sh REF [REF...]        a git revision, or "." for the working tree; the first one is the reference
+#   tests/ab.sh REF [REF...]        a git revision, or "." for the working tree; the first one is the reference.
+#                                   REF+jv.x=1: with this kernel argument
 # env: SMPS="1 2 4 8"  RUNS=7  RUN=tools/run.sh (or tools/run-uefi.sh)
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 [ $# -gt 0 ] || { sed -n 2,5p "$0"; exit 2; }
 RUN=${RUN:-tools/run.sh}; W=$KROOT/out/ab; rm -rf "$W"; mkdir -p "$W"
-names=()
-for ref in "$@"; do
+names=(); declare -A built
+for arg in "$@"; do
+  ref=${arg%%+*} extra=; [ "$ref" = "$arg" ] || extra=${arg#*+}
   if [ "$ref" = . ]; then n=tree; mkdir -p "$W/$n"; cp -r platform "$W/$n/"
   else n=$(git rev-parse --short "$ref") || exit 1; mkdir -p "$W/$n"; git -C .. archive "$ref" kernel/platform | tar -x --strip-components=1 -C "$W/$n"; fi
+  if [ -n "$extra" ]; then m=$n+$(tr -c "a-z0-9\n" _ <<<"${extra#jv.}"); rm -rf "$W/$m"; cp -r "$W/$n" "$W/$m"; [ -n "${built[$n]:-}" ] || rm -rf "$W/$n"; n=$m; fi
+  echo "$extra" > "$W/$n/extra"; built[$n]=1
   mkdir -p "$W/$n/out"; make -C "$W/$n/platform" clean all > "$W/$n/make.log" 2>&1 || { echo "$n does not build, see $W/$n/make.log"; exit 1; }
   names+=("$n")
 done
 IMG=$W/root.ext4 tools/mkroot.sh > "$W/mkroot.log" 2>&1 || { echo "no root image, see $W/mkroot.log"; exit 1; }
 boot() { # boot <name> <cpus> <log> <class>
-  KROOT=$W/$1 DISK=$W/root.ext4 IMG=$W/root.ext4 SMP=$2 MEM=2G STATS=1 timeout 120 $RUN -cp /app $4 2>&1 < /dev/null | tr -d '\r' > "$3"
+  EXTRA=$(cat "$W/$1/extra") KROOT=$W/$1 DISK=$W/root.ext4 IMG=$W/root.ext4 SMP=$2 MEM=2G STATS=1 timeout 120 $RUN -cp /app $4 2>&1 < /dev/null | tr -d '\r' > "$3"
 }
 for smp in ${SMPS:-1 2 4 8}; do for r in $(seq ${RUNS:-7}); do for n in "${names[@]}"; do
   boot $n $smp "$W/$n.$smp.$r.stress" Stress

@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      SYSTEMS: ${{ inputs.systems || 'jvmos-poll0 jvmos-poll50 linux linux-nomit' }}
+      SYSTEMS: ${{ inputs.systems || 'jvmos jvmos-poll0 linux' }}
       SMPS: ${{ inputs.smps || '2 4' }}
       PROBE: 0
-      PROFSYS: jvmos-poll0
+      PROFSYS: jvmos
     steps:
       - uses: actions/checkout@v4
       - run: sudo modprobe vhost_net || true; ls -l /dev/kvm /dev/net/tun /dev/vhost-net || true

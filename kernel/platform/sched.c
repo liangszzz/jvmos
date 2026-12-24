@@ -16,6 +16,8 @@ static struct thread *sleepers; /* sorted by wake_at */
 static struct ktimer *ktimers; /* sorted by deadline */
 static struct thread *zombie;
 extern u64 idle_poll_ns;
+/* CPUs woken from their halt that have not looked at the run queue yet. They are still in their idle thread. */
+volatile u64 waking_mask;
 volatile u64 poll_mask, stat_poll_wakes, stat_poll_holes;
 volatile u64 stat_switches;
 size_t xsave_size = 512;
@@ -106,7 +108,7 @@ void idle_loop(void)
 	u64 bit = 1UL << c->id, no_poll_until = 0;
 	for (;;) {
 		cli();
-		idle_mask &= ~bit;
+		idle_mask &= ~bit; waking_mask &= ~bit;
 		bool poll = idle_poll_ns && now_ns() >= no_poll_until;
 		if (*(struct thread * volatile *)&rq_head && (!poll || now_ns() - rq_head->enq_ns >= steal_ns)) { schedule(); continue; }
 		if (poll) {
@@ -356,7 +358,7 @@ static void context_switch(struct thread *prev, struct thread *next)
 	struct percpu *c = this_cpu();
 	/* An interrupt can take the idle thread off its CPU from the middle of idle_loop. The CPU is not idle from here on:
 	   a shootdown that skipped it would leave this thread with stale translations of frames that are then reused. */
-	if (next != c->idle) { idle_mask &= ~(1UL << c->id); poll_mask &= ~(1UL << c->id); }
+	if (next != c->idle) { u64 b = ~(1UL << c->id); idle_mask &= b; poll_mask &= b; waking_mask &= b; }
 	if (c->tlb_flush_pending) { c->tlb_flush_pending = false; write_cr3(read_cr3()); } /* shootdown missed while idle */
 	prev->on_cpu = -1; next->on_cpu = c->id;
 	c->cur = next;
@@ -414,6 +416,9 @@ void wake(struct thread *t, int reason)
 /* A thread has been put on the run queue: get a CPU to look at it. Prefer an idle CPU (IPI),
    else this CPU's own timeslice timer will rotate it in. Called with the lock held. */
 static bool kicked_other;
+/* A woken CPU often finds the queue empty again, because the waker blocked and took the thread itself. For so long after its
+   wake-up it counts for the next thread as well; one that takes longer is waiting for the host. */
+#define WAKING_NS 100000
 static int pop64(u64 v) { int n = 0; while (v) { v &= v - 1; n++; } return n; }
 void sched_kick_cpu(struct thread *t)
 {
@@ -423,14 +428,18 @@ void sched_kick_cpu(struct thread *t)
 	u64 others = idle_mask & ~(1UL << me->id) & online_mask;
 	int queued = 0;
 	for (struct thread *q = rq_head; q && queued < 8; q = q->next_run) queued++;
-	if (pop64(poll_mask & ~(1UL << me->id)) >= queued) { stat_poll_wakes++; kicked_other = true; } /* polling CPUs take it */
+	u64 coming = 0, now = now_ns();
+	for (u64 m = waking_mask & ~(1UL << me->id); m; m &= m - 1)
+		if (now - percpus[__builtin_ctzl(m)].kicked_ns < WAKING_NS) coming |= m & -m;
+	if (pop64((poll_mask | coming) & ~(1UL << me->id)) >= queued) { stat_poll_wakes++; kicked_other = true; } /* a CPU that polls or is on its way takes it */
 	else if (others) {
 		int j = __builtin_ctzl(others);
 		idle_mask &= ~(1UL << j); /* one IPI per idle period */
+		waking_mask |= 1UL << j; percpus[j].kicked_ns = now;
 		ipi_resched(j);
 		kicked_other = true;
 	} else if (me->cur == me->idle) me->need_resched = true;
-	else timer_program(now_ns() + TIMESLICE_NS);
+	else timer_program(now + TIMESLICE_NS);
 }
 
 static void sleeper_add(struct thread *t, u64 deadline)
