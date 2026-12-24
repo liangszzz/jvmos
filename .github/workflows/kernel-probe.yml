@@ -12,13 +12,15 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: {par: [1, 2, 3, 4]}
-    env: {PAR: "${{ matrix.par }}", SEC: 540}
+      matrix: {variant: [old, old, new, new, new, new]}
+    env: {V: "${{ matrix.variant }}"}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
       - run: sudo chmod 666 /dev/kvm && docker build -q -t jvmos-kernel-ci kernel/ci
       - run: |
-          docker run --device /dev/kvm -e PAR -e SEC -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+          docker run --device /dev/kvm -e V -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
             git config --global --add safe.directory "*" && git clone -q /src /work && cd /work/kernel && lscpu | grep "Model name"
-            (make -C platform; java/build.sh; . tests/env.sh; sb_image) > /dev/null 2>&1; tests/hang-hunt.sh 5fa7791 HEAD'
+            (make -C platform; java/build.sh; . tests/env.sh; sb_image) > /dev/null 2>&1
+            [ $V = old ] && git show c77401f:kernel/tests/persist-test.sh > tests/persist-test.sh
+            sed -i "s/seq 900/seq 250/" tests/persist-test.sh; n=0; bad=0; while [ $SECONDS -lt 600 ]; do n=$((n+1)); tests/persist-test.sh > /tmp/o 2>&1; grep -q "^FAILURES: 0" /tmp/o || { bad=$((bad+1)); echo "#### run $n"; grep -A40 "FAIL" /tmp/o | cut -c1-250; }; done; echo "PERSIST $V runs=$n bad=$bad"'

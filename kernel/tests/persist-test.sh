@@ -8,7 +8,7 @@ IMG=$KROOT/out/root-ac.ext4 SIZE=1200M JRE=$KROOT/out/jre-sb APP_JARS=$KROOT/tes
 VOLIMG=1; DATA=$KROOT/out/jv-persist.img; LOG=/tmp/pe.log; PIDF=/tmp/pe.pid
 mkdisk() { rm -f $DATA; truncate -s $1 $DATA; [ "${2:-}" = blank ] || printf JVDATA01 | dd of=$DATA conv=notrunc status=none; }
 boot() { # boot <mode> [stdin]
-  rm -f $PIDF
+  rm -f $PIDF; : > $LOG # emptied here: wait_for may look before the background job has opened it, and must not see the last boot
   env JAVADEV=1 DISK=$KROOT/out/root-ac.ext4 VOL=$DATA DATA=${STORE:-} SMP=2 MEM=2G PIDFILE=$PIDF NETDEV=user,id=n0 NET=user $PIN \
     tools/run.sh --module-path /jvmos/mods --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel,ALL-UNNAMED --illegal-native-access=deny \
     -cp /app/appcompat.jar -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=10.0.2.15 \
@@ -58,7 +58,9 @@ boot hooked; wait_for "^FAILURES"; grep -aq "^FAILURES: 0" $LOG && ok "written b
 
 echo "== both disks: the Java store and /data"
 STORE=$KROOT/out/jv-store.img; rm -f $STORE; truncate -s 64M $STORE; mkdisk 64M
-boot churn; wait_for "^FAILURES"; stop -9; boot churned; wait_for "^FAILURES"
+boot churn; wait_for "^FAILURES"
+grep -aq "^FAILURES: 0" $LOG && ok "written with both disks" || { bad "first boot with two disks"; tail -c 3000 $LOG | cut -c1-300; }
+stop -9; boot churned; wait_for "^FAILURES"
 grep -aq "^FAILURES: 0" $LOG && grep -aq "/data is persistent" $LOG && grep -a "store:" $LOG | grep -vaq "no data disk" && ok "store and /data side by side" || { bad "two disks"; show; grep -a "store:" $LOG; }
 stop; rm -f $STORE
 rm -f $DATA
