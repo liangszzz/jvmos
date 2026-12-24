@@ -3,9 +3,9 @@
 # NIC (tap, vhost where the host has it) and load (wrk, closed loop), the systems in turn. Then where jvmos spends the time:
 # CPU busy, waiting for the giant lock, lock held (jv.stats=3, a boot of its own because the accounting is not free).
 #   tests/spring-bench.sh           needs root (tap), wrk, ip, busybox and cpio
-# env: SMPS="1 2 4"  ROUNDS=3  SEC=5 (per load)  WARM=15  SYSTEMS="jvmos linux linux-nomit"  PROF=1
+# env: SMPS="1 2 4"  ROUNDS=3  SEC=5 (per load)  WARM=15  SYSTEMS="jvmos linux linux-nomit"  PROF=1  PROBE=0 (seconds of tests/slow-probe.py on every jvmos variant)
 #      LINUX=vmlinuz of a kernel with virtio-mmio, virtio-blk, virtio-net and ext4 built in (any Ubuntu generic one)
-# jvmos-nopoll: an idle CPU halts at once instead of polling first (jv.idlepoll=0).
+# jvmos-pollN: an idle CPU polls for N us before it halts (jv.idlepoll=N).
 # linux-nomit is the same guest with mitigations=off: jvmos runs the JVM in ring 0 and has none.
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 sb_image || exit 1
@@ -42,7 +42,7 @@ place() { if [ "$(nproc)" -ge 4 ] && [ $1 -le 2 ]; then echo "taskset -c $2"; fi
 boot() { # boot <system> <cpus> <log> [stats]
   local mac=52:54:00:12:34:56 pin; pin=$(place $2 0,1)
   if [[ $1 = jvmos* ]]; then
-    local x=; [ $1 = jvmos-nopoll ] && x=jv.idlepoll=0
+    local x=; [[ $1 = jvmos-poll* ]] && x=jv.idlepoll=${1#jvmos-poll}
     env EXTRA=$x JAVADEV=1 DISK=$IMG SMP=$2 MEM=1G STATS=${4:-0} PIDFILE=$PIDF NET=$TAP VHOST=$VH MAC=$mac $pin tools/run.sh --module-path /jvmos/mods \
       --add-modules $JV_MODS $JV_JVMFLAGS --enable-native-access=jvmos.kernel --illegal-native-access=deny -cp /app/sbmin.jar \
       -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider -Djvmos.apps=/none -Djvmos.ip=$GUEST \
@@ -87,6 +87,12 @@ for smp in ${SMPS:-1 2 4}; do
     stop
   fi
 done
+[ "${PROBE:-0}" = 0 ] || for smp in ${SMPS:-1 2 4}; do for s in $SYSTEMS; do
+  [[ $s = jvmos* ]] || continue
+  echo "== one request at a time, $s, $smp cpu(s)"
+  if boot $s $smp $W/probe.$s.$smp.log; then warm $smp; $(place $smp 2,3) python3 tests/slow-probe.py $GUEST 8080 $PROBE $TAP; else bad=1; fi
+  stop
+done; done
 python3 -I - "$W" $SYSTEMS <<'P' || bad=1
 import glob, re, statistics, sys
 w, systems = sys.argv[1], sys.argv[2:]
