@@ -9,16 +9,19 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {shard: [1, 2, 3, 4]}
     env:
       REFS: 5fa7791 bb088ed c7bd245 7971140 7971140+jv.idlepoll=0
-      BOOTS: 12
+      BOOTS: 4
       SEC: 20
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
       - run: sudo chmod 666 /dev/kvm && docker build -q -t jvmos-kernel-ci kernel/ci
       - run: |
-          docker run --name p --device /dev/kvm -e REFS -e BOOTS -e SEC -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+          docker run --device /dev/kvm -e REFS -e BOOTS -e SEC -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
             git config --global --add safe.directory "*" && git clone -q /src /work && cd /work && lscpu | grep "Model name"
-            make -C kernel/platform > /dev/null; kernel/java/build.sh > /dev/null; kernel/tests/fair-probe.sh $REFS'
+            set -e; make -C kernel/platform > /dev/null; kernel/java/build.sh > /dev/null; kernel/tests/fair-probe.sh $REFS'
