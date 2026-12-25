@@ -1,4 +1,5 @@
-# Throughput and latency of the Spring Boot sample on jvmos and on a Linux guest under KVM (kernel/tests/spring-bench.sh).
+# Throughput, latency, start time and memory of the Spring Boot sample on jvmos, in a Docker container and on a Linux guest under
+# KVM (kernel/tests/spring-bench.sh), one runner for each number of CPUs and one for start and memory: compare within a runner.
 # On a working branch: a push that changes the measurement. By hand: any branch.
 name: kernel-spring-bench
 on:
@@ -7,8 +8,8 @@ on:
     paths: [kernel/tests/spring-bench.sh, .github/workflows/kernel-spring-bench.yml]
   workflow_dispatch:
     inputs:
-      systems: {description: 'jvmos jvmos-pollN linux linux-nomit', default: 'jvmos linux linux-nomit'}
-      smps: {description: 'numbers of vCPUs', default: '1 2 4'}
+      systems: {description: 'jvmos jvmos-pollN container linux linux-nomit', default: 'jvmos container linux'}
+      prof: {description: '1: also where jvmos spends the time', default: '0'}
 permissions:
   contents: read
 concurrency: {group: "kernel-spring-bench-${{ github.ref }}", cancel-in-progress: true}
@@ -16,9 +17,22 @@ jobs:
   bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: 1 CPU, smps: 1, rounds: 3, starts: 0, density: 0}
+          - {part: 2 CPUs, smps: 2, rounds: 3, starts: 0, density: 0}
+          - {part: 4 CPUs, smps: 4, rounds: 3, starts: 0, density: 0}
+          - {part: start and memory, smps: 2, rounds: 0, starts: 10, density: 6}
+    name: ${{ matrix.part }}
     env:
-      SYSTEMS: ${{ inputs.systems || 'jvmos linux linux-nomit' }}
-      SMPS: ${{ inputs.smps || '1 2 4' }}
+      SYSTEMS: ${{ inputs.systems || 'jvmos container linux' }}
+      PROF: ${{ matrix.rounds != 0 && inputs.prof || '0' }}
+      SMPS: ${{ matrix.smps }}
+      ROUNDS: ${{ matrix.rounds }}
+      STARTS: ${{ matrix.starts }}
+      DENSITY: ${{ matrix.density }}
       PROBE: 0
       PROFSYS: jvmos
     steps:
@@ -27,7 +41,8 @@ jobs:
       - run: docker build -q -t jvmos-kernel-ci kernel/ci
       - name: Measure
         run: |
-          docker run --rm --privileged -e SYSTEMS -e SMPS -e PROBE -e PROFSYS -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
+          docker run --rm --privileged -e SYSTEMS -e SMPS -e ROUNDS -e STARTS -e DENSITY -e PROF -e PROBE -e PROFSYS \
+            -v /var/run/docker.sock:/var/run/docker.sock -v /usr/bin/docker:/usr/bin/docker:ro -v "$PWD":/src:ro jvmos-kernel-ci bash -c '
             set -e; apt-get update -qq; apt-get install -y -qq --no-install-recommends wrk iproute2 busybox-static cpio > /dev/null
             K=$(apt-cache depends linux-image-virtual | sed -n "s/.*Depends: \(linux-image-[0-9].*\)/\1/p" | head -1)
             mkdir -p /tmp/linux; cd /tmp/linux; apt-get download -qq "$K"; dpkg-deb -x linux-image-*.deb .; ls boot

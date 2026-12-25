@@ -27,7 +27,7 @@ tools/mkroot.sh         # -> out/root.ext4（jlink 出的 JRE、glibc、测试�
 tools/run.sh -cp /app Hello
 tests/run-all.sh        # 全量回归；TESTS="fs uefi" 只跑指定项
 tests/ab.sh main .       # 同一台机器上交替跑多个版本，比较各阶段耗时（工作分支改平台层时 CI 自动跑）
-tests/spring-bench.sh   # Spring Boot 的吞吐和延迟：jvmos 对 Linux 客户机，外加巨锁的等待/持有占比（要 root 和 LINUX=vmlinuz）
+tests/spring-bench.sh   # Spring Boot 的吞吐、延迟、启动时间和内存：jvmos 对 Docker 容器和 Linux 客户机（要 root、Docker 和 LINUX=vmlinuz；CI 里由 kernel-spring-bench 跑）
 tests/fair-probe.sh main .  # CPU 配额下小请求要等多久：应用自己的 4 个线程占满配额时的延迟分布，慢请求附抓包时间
 ```
 
