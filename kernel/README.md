@@ -13,6 +13,7 @@
 | `tools/` | 启动和打包脚本：`run.sh`（QEMU microvm）、`run-uefi.sh`、`mkroot.sh`（根盘）、`mkapp.sh`（应用盘）、`mkusb.sh`（U 盘镜像）、`release.sh`（发布包） |
 | `tests/` | 回归测试和测试用应用 |
 | `docs/history.md` | 开发记录与历次实测（用的是旧名字 jkern） |
+| `docs/todo.md` | 待做清单：想法、要查的问题，以及决定不做的事 |
 
 ## 构建与运行
 
