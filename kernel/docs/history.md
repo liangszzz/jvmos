@@ -376,6 +376,24 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 - 形态 C 仍用 LKL 提供 ext4 根文件系统（JVM 自身的文件）。只有网络路径是 Java。
 - 文件 mmap 按需读入但仍是每进程私有副本（不与 LKL 页缓存共享页面）。没有 vDSO（时钟走 syscall）。`flock` 返回 ENOSYS（hsperfdata 警告）。
 
+### 软件模拟（TCG）下 JVM 启动偶发出错：不是 jvmos 的问题
+
+现象：第一次 GC 之后，`Bad operand type when invoking <init>` 之类不可能的异常，或 SIGSEGV。崩溃报告里，内存中的编译代码已是 GC 更新过的对象地址，执行用的却是旧地址。KVM 下 7672 次启动没有出现过。
+
+让每次 GC 都搬动对象（`-Xmn3m -XX:SurvivorRatio=1 -XX:MaxTenuringThreshold=15 -XX:TargetSurvivorRatio=100`）后，同一条 JVM 命令的对比：
+
+| 环境 | 出错 / 启动次数 |
+| --- | --- |
+| jvmos，TCG 多线程 | 3 / 23 |
+| jvmos，TCG 单线程 | 2 / 70 |
+| Linux 6.8 客机，TCG 多线程 | 1 / 21 |
+| Linux 6.8 客机，TCG 单线程 | 3 / 146 |
+| 真实 CPU 上的 Linux（无虚拟机） | 0 / 1180（GC 5900 次） |
+
+Linux 上的 4 次和 jvmos 上的 4 次崩在同一条指令（`DefNewGeneration::copy_to_survivor_space+0x4e`），另一次是上面的异常。
+
+多线程模式的一个原因已单独复现：`tests/tcg-smc.c`，不需要 JVM 和 jvmos，QEMU 8.2.2 和 10.2.1 在 Linux 客机里都会继续执行改动前的指令。单线程模式下这个程序不出错，那里的具体原因没有查到。
+
 ## 与设计文档的对照
 
 | 设计文档中的问题 | 原型给出的答案 |

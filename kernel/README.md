@@ -55,6 +55,7 @@ git tag kernel-v0.1.0 main && git push origin kernel-v0.1.0
 - 单进程：不能 `fork` / `exec`，应用启动子进程会失败。
 - 应用和内核同在 ring 0，没有硬件隔离；隔离靠 Java 模块系统和禁用原生访问（`tests/escape-test.sh`），资源只能限制，堆不能硬分区。
 - SMP 用一把巨锁。裸机上按票号公平交接；虚拟机里（CPUID 的 hypervisor 位）允许插队，否则 vCPU 多于宿主 CPU 时，每次交接都可能等一个没在运行的 vCPU。会退出到宿主的操作（唤醒 IPI、写定时器）在持锁时只登记，放锁后才做。
+- 要用 KVM。在 QEMU 的软件模拟（TCG）下，JVM 启动偶尔会出错或崩溃；同一个 JVM 在 Linux 客机里也会，不是本内核的问题（`tests/tcg-smc.c`，依据见 `docs/history.md`「已知问题」）。
 - 多 CPU 时，空闲 CPU 先轮询 50 µs 再休眠（`jv.idlepoll=` 微秒，0 为不轮询）。更长的轮询会占住宿主收发包要用的 CPU。
 
 与 memory-arbiter 的关系：它的 JVM 内代理可以不加修改地跑在这里（`tests/arbiter-test.sh`），回收的内存经 virtio-balloon 还给宿主。
