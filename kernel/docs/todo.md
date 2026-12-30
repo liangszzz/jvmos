@@ -61,7 +61,7 @@
 - [ ] **U1 兼容性检查工具**：扫描一个 jar，提前列出可能跑不了的地方（启动子进程、依赖原生库等）。成本低，还能看出现实中有多少应用能直接跑。
 - [ ] **U2 构建插件**：在 Maven 或 Gradle 里加一段配置，生成可启动的镜像。
 - [ ] **U3 支持 Firecracker**：比 QEMU 轻，自带快照功能，和 A1 配合。
-- [ ] **U4 支持 ARM64**：在 QEMU 软件模拟里已能跑 JVM 和 HTTP 应用（`arm64.md`）。剩下：真实 ARM 机器和 KVM 上的测试，UEFI + ACPI 启动，virtio-scsi，PCI 中断。
+- [ ] **U4 支持 ARM64**：在 QEMU 软件模拟里已能跑 JVM 和 HTTP 应用（`arm64.md`）。UEFI + ACPI 启动、virtio-scsi、PCI 中断也已在模拟的云主机里测过，可以做成导入 Oracle 的磁盘镜像（`arm64-oracle.md`）。剩下：真实 ARM 机器和 KVM 上的测试。
 
 ### 安全
 
