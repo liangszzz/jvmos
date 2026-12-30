@@ -8,12 +8,14 @@ set -uo pipefail
 KROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd); cd "$KROOT"
 SYSTEMS=${SYSTEMS:-java jvmos jvmos-tap}; ROUNDS=${ROUNDS:-3}; SEC=${SEC:-5}; WARM=${WARM:-15}; STARTS=${STARTS:-5}; CPUS=${CPUS:-2}; MEM=${MEM:-1g}
 W=$(mktemp -d); N=jvbench-$$; trap 'docker rm -f $N >/dev/null 2>&1; rm -rf $W' EXIT
-[ -n "${KEEP_IMAGE:-}" ] || docker build -q -t jvbench-spring -f - tests/sbmin >/dev/null <<'D' || { echo "no image"; exit 1; }
+[ -n "${KEEP_IMAGE:-}" ] || docker build -q -t jvbench-spring -f - .. >/dev/null <<'D' || { echo "no image"; exit 1; }
 FROM maven:3-eclipse-temurin-25 AS b
-COPY . /src
-RUN cd /src && mvn -q -B package -DskipTests
+COPY env.sh /src/
+COPY kernel/java /src/kernel/java
+COPY kernel/tests/sbmin /src/kernel/tests/sbmin
+RUN /src/kernel/java/build.sh >/dev/null && cd /src/kernel/tests/sbmin && mvn -q -B package -DskipTests
 FROM eclipse-temurin:25-jre
-COPY --from=b /src/target/sbmin.jar /app/app.jar
+COPY --from=b /src/kernel/tests/sbmin/target/sbmin.jar /app/app.jar
 CMD ["java", "-jar", "/app/app.jar"]
 D
 echo "$(sed -n 's/^model name.*: //p' /proc/cpuinfo | head -1), $(nproc) CPUs; Docker $(docker version -f '{{.Server.Version}}'), kernel $(uname -r); --cpus $CPUS -m $MEM; vhost-net: $([ -e /dev/vhost-net ] && echo yes || echo no)"
