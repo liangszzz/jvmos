@@ -134,12 +134,12 @@ void kmain(void *start_info)
 	enable_cpu_features();
 	pmm_init(start_info);
 	fbcon_init();
-	xsave_area_init(); /* allocates the FPU init template: needs the pmm */
-	idt_init();
+	fpu_init(); /* allocates the FPU init template: needs the pmm */
+	traps_init();
 	arch_firmware(start_info, cmdline);
 	time_init();
 	sched_init();
-	lapic_init();
+	intc_init();
 	syscall_init();
 	parse_cmdline();
 	{

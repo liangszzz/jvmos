@@ -1,6 +1,7 @@
 /* physical frames, kernel heap, and the (single) user address space */
 #include "kernel.h"
 #include "fs.h"
+#include "startinfo.h"
 
 extern char kernel_end[];
 u64 kernel_end_pa;
@@ -11,14 +12,6 @@ static u64 frame_bitmap[MAX_FRAMES / 64]; /* 1 = used */
 static u64 nr_total, nr_free;
 u64 ram_end; /* physical address above all usable memory */
 static u64 scan_hint;
-
-struct hvm_start_info {
-	u32 magic, version, flags, nr_modules;
-	u64 modlist_paddr, cmdline_paddr, rsdp_paddr, memmap_paddr;
-	u32 memmap_entries, reserved;
-};
-struct hvm_memmap_entry { u64 addr, size; u32 type, reserved; };
-struct hvm_modlist_entry { u64 paddr, size, cmdline_paddr, reserved; };
 
 static inline void bm_set(u64 f) { frame_bitmap[f / 64] |= 1UL << (f % 64); }
 static inline void bm_clr(u64 f) { frame_bitmap[f / 64] &= ~(1UL << (f % 64)); }

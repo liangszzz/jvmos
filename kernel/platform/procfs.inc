@@ -29,7 +29,7 @@ static void gen_cpuinfo(struct pbuf *b)
 		ps(b, "\ncore id\t\t: "); pu(b, i);
 		ps(b, "\ncpu cores\t: "); pu(b, smp_ncpu);
 #ifdef __aarch64__
-		arch_cpuinfo(b, i);
+		{ char t[512]; arch_cpuinfo(t, sizeof t); ps(b, t); }
 #else
 		ps(b, "\nflags\t\t: fpu tsc msr pae cx8 sep cmov clflush mmx fxsr sse sse2 ht syscall nx lm pni ssse3 cx16 sse4_1 sse4_2 popcnt aes avx\n\n");
 #endif

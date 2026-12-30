@@ -62,6 +62,7 @@ void machine_restart(void);
 u64 arch_random(void);
 u64 arch_hwcap(void);
 const char *arch_cpu_model(void);
+void arch_cpuinfo(char *buf, size_t n); /* arm64: more lines for /proc/cpuinfo */
 void *arch_start_info(void *info);
 void arch_firmware(void *start_info, const char *cmdline); /* tables and tree the firmware left: CPUs, PCI, IOMMUs */
 int arch_cpu_count(void);
@@ -137,8 +138,6 @@ void iommu_add(u64 pa, bool amd);
 void crash_lock(void);
 u64 mmio_map(u64 pa, u64 size);
 u64 mmio_map_wc(u64 pa, u64 size);
-void lapic_ipi(u32 apic, u32 cmd);
-u32 lapic_id(void);
 void fbcon_init(void);
 void fbcon_write(const char *s, size_t n);
 u64 pmm_alloc(void); /* one zeroed? no: raw page, physical == virtual */
@@ -248,13 +247,13 @@ long futex_wake(u64 uaddr, int n, u32 bitset);
 struct thread *find_thread(int tid);
 extern struct thread *all_threads;
 extern int nr_threads;
-void xsave_area_init(void);
+void fpu_init(void);
 void fpu_save(u8 *a);
 void fpu_restore(u8 *a);
 void arch_kthread_stack(struct thread *t, void (*fn)(void *), void *arg); /* what switch_to finds on a new thread's stack */
 void arch_uthread_stack(struct thread *t, struct regs *frame);
 void arch_switch_stacks(struct thread *next); /* exception stacks of the thread that runs next */
-extern size_t xsave_size;
+extern size_t fpu_size;
 extern u8 *fpu_init_state;
 void ctx_stats(u64 *switches);
 void dump_threads(void);
@@ -270,19 +269,17 @@ u64 now_ns(void); /* monotonic since boot */
 u64 wall_ns(void); /* realtime */
 void timer_program(u64 deadline_ns); /* takes effect when the lock is dropped */
 void timer_write(void);
-void lapic_eoi(void);
-void lapic_init(void);
+void intc_init(void);
 void time_init_ap(void); /* kvmclock page of this CPU */
 extern u64 boot_wall_ns;
 extern u64 tsc_khz;
 
 /* ---------- irq.c ---------- */
-void idt_init(void);
+void traps_init(void);
 void tss_install(int cpu); /* TSS descriptor of a CPU in the GDT */
 void cpu_traps_init(int cpu); /* AP: load IDT and TSS */
 void enable_cpu_features(void);
-void ioapic_route(int gsi, int vector, bool level);
-void ioapic_mask(int gsi, bool masked);
+void irq_route(int gsi, int vector, bool level);
 void irq_register(int vector, void (*fn)(int vec));
 void deliver_pending_signals(struct regs *r);
 long sys_rt_sigaction(int sig, const void *act, void *oact, size_t sz);

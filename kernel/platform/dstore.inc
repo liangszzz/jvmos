@@ -66,13 +66,13 @@ static void db_get(struct dbuf *b, u64 at, void *dst, u64 n)
 	}
 }
 
-/* CRC-32C, the instruction of SSE 4.2 */
+/* CRC-32C, with the CPU's instruction (crc32c_u64, crc32c_u8: arch.h) */
 static u32 crc_add(u32 c, const u8 *p, u64 n)
 {
 	u64 r = c;
-	for (; n >= 8; p += 8, n -= 8) __asm__("crc32q %1, %0" : "+r"(r) : "m"(*(const u64 *)p));
+	for (; n >= 8; p += 8, n -= 8) r = crc32c_u64(r, *(const u64 *)p);
 	c = r;
-	for (; n; p++, n--) __asm__("crc32b %1, %0" : "+r"(c) : "m"(*p));
+	for (; n; p++, n--) c = crc32c_u8(c, *p);
 	return c;
 }
 static u32 db_crc(struct dbuf *b)

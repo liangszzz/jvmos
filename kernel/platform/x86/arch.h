@@ -46,6 +46,9 @@ struct regs {
 #define ELF_MACHINE 62
 #define SYS_CLOCK_GETTIME 228
 #define VIRTIO_MMIO_PROBE 0xfeb00000UL /* where QEMU microvm has the transports */
+#define MINSIGSTKSZ (fpu_size + 1024)
+static inline u64 crc32c_u64(u64 c, u64 v) { __asm__("crc32q %1, %0" : "+r"(c) : "rm"(v)); return c; } /* SSE 4.2 */
+static inline u32 crc32c_u8(u32 c, u8 v) { __asm__("crc32b %1, %0" : "+r"(c) : "qm"(v)); return c; }
 /* registers of a frame by role */
 #define REG_PC(r) ((r)->rip)
 #define REG_SP(r) ((r)->rsp)
@@ -67,6 +70,10 @@ static inline void set_current(struct thread *t) { (void)t; } /* read from percp
 #define VEC_TLB 0xf2     /* TLB shootdown (handled in entry.S without the giant lock) */
 #define VEC_SPURIOUS 0xff
 bool pv_tlb_flush(int cpu);
+void ioapic_mask(int gsi, bool masked);
+void lapic_ipi(u32 apic, u32 cmd);
+u32 lapic_id(void);
+void lapic_eoi(void);
 
 /* page tables */
 #define PTE_P 1UL

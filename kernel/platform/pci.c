@@ -10,7 +10,7 @@ u64 pci_ecam = 0xe0000000UL;                        /* physical; ACPI MCFG repla
 static u64 ecam_va;
 int pci_buses = 1;
 extern u32 mb2_boot; /* booted by GRUB: firmware has set the machine up */
-static u64 mmio_next = 0xc0000000UL, mmio_end = 0xe0000000UL;
+u64 pci_mmio_next = 0xc0000000UL, pci_mmio_end = 0xe0000000UL; /* room for BARs that no firmware has assigned */
 static struct pcidev devs[64];
 static int nr_devs, scanned;
 
@@ -36,9 +36,9 @@ static void assign_bars(struct pcidev *d)
 		u64 cur = ((u64)oldhi << 32) | (old & ~0xfu);
 		if (!cur && d->bus) { i += is64; continue; } /* behind a bridge only the firmware can have made room */
 		if (!cur) {
-			mmio_next = ALIGN_UP(mmio_next, size);
-			if (mmio_next + size > mmio_end) panic("PCI memory window exhausted");
-			cur = mmio_next; mmio_next += size;
+			pci_mmio_next = ALIGN_UP(pci_mmio_next, size);
+			if (pci_mmio_next + size > pci_mmio_end) panic("PCI memory window exhausted");
+			cur = pci_mmio_next; pci_mmio_next += size;
 		}
 		pci_write(d, off, (u32)cur | (old & 0xf));
 		if (is64) pci_write(d, off + 4, (u32)(cur >> 32));

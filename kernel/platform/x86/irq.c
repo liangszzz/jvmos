@@ -15,7 +15,7 @@ volatile u64 stat_irqs;
 
 void tss_set_ist(u64 ist1, u64 ist2) { struct tss *t = &tss[this_cpu()->id]; t->ist[0] = ist1; t->ist[1] = ist2; }
 
-void idt_init(void)
+void traps_init(void)
 {
 	for (int i = 0; i < 256; i++) {
 		u64 a = isr_table[i];
@@ -60,7 +60,7 @@ void irq_register(int vector, void (*fn)(int)) { irq_handlers[vector] = fn; }
 
 #define IOAPIC ((volatile u32 *)0xfec00000UL)
 static void ioapic_write(u32 reg, u32 v) { IOAPIC[0] = reg; IOAPIC[4] = v; }
-void ioapic_route(int gsi, int vector, bool level)
+void irq_route(int gsi, int vector, bool level)
 {
 	ioapic_write(0x10 + 2 * gsi + 1, 0); /* dest apic 0 */
 	ioapic_write(0x10 + 2 * gsi, vector | (level ? (1 << 15) : 0));
@@ -176,7 +176,7 @@ void signal_frame(struct regs *r, int sig, struct ksigaction *a)
 	    !(r->rsp >= t->altstack_sp && r->rsp < t->altstack_sp + t->altstack_size))
 		sp = t->altstack_sp + t->altstack_size;
 	u64 top = sp;
-	sp -= xsave_size;
+	sp -= fpu_size;
 	sp = ALIGN_DOWN(sp, 64);
 	u64 fpstate = sp;
 	sp -= sizeof(struct rt_sigframe);

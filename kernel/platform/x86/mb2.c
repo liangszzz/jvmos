@@ -2,14 +2,8 @@
  * Everything is copied into the kernel image here, before the physical memory manager hands out the memory GRUB used.
  * A first module (module2 in grub.cfg) is the root file system image, kept in memory and used as the root disk. */
 #include "kernel.h"
+#include "startinfo.h"
 
-struct hvm_start_info {
-	u32 magic, version, flags, nr_modules;
-	u64 modlist_paddr, cmdline_paddr, rsdp_paddr, memmap_paddr;
-	u32 memmap_entries, reserved;
-};
-struct hvm_memmap_entry { u64 addr, size; u32 type, reserved; };
-struct hvm_modlist_entry { u64 paddr, size, cmdline_paddr, reserved; };
 struct tag { u32 type, size; };
 
 u32 mb2_boot; /* set by the multiboot2 entry in entry.S */

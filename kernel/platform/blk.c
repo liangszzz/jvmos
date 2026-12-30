@@ -107,7 +107,7 @@ static int vblk_init(struct vblk *d, u64 base, int gsi)
 	d->vec = IRQ_VEC_BASE + gsi;
 	d->up = true;
 	irq_register(d->vec, blk_irq);
-	ioapic_route(gsi, d->vec, false);
+	irq_route(gsi, d->vec, false);
 	wr(d, R_STATUS, 1 | 2 | 4);
 	kprintf("jvmos: virtio-blk %lx (gsi %d): %lu MiB\n", base, gsi, d->sectors / 2048);
 	return 0;

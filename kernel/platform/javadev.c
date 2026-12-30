@@ -34,7 +34,7 @@ void jdev_add(u64 base, int gsi)
 	jdevs[nr_jdevs].base = base; jdevs[nr_jdevs].gsi = gsi; jdevs[nr_jdevs].vec = IRQ_VEC_BASE + gsi;
 	nr_jdevs++;
 	irq_register(IRQ_VEC_BASE + gsi, jdev_irq);
-	ioapic_route(gsi, IRQ_VEC_BASE + gsi, false); /* edge: no IOAPIC access per interrupt */
+	irq_route(gsi, IRQ_VEC_BASE + gsi, false); /* edge: no IOAPIC access per interrupt */
 	kprintf("jvmos: virtio-mmio %lx (gsi %d) reserved for Java\n", base, gsi);
 }
 

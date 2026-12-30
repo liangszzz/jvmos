@@ -76,7 +76,7 @@ void exec_start(int argc, char **argv, int envc, char **envp)
 	u64 aux[][2] = {
 		{ 3, phdr }, { 4, 56 }, { 5, eh.phnum }, { 6, PAGE_SIZE }, { 7, 0 }, { 8, 0 }, { 9, eh.entry },
 		{ 11, 0 }, { 12, 0 }, { 13, 0 }, { 14, 0 }, { 15, plat }, { 16, arch_hwcap() }, { 17, 100 }, { 23, 0 },
-		{ 25, rnd }, { 26, 0 }, { 31, execfn }, { 51, xsave_size + 1024 }, { 0, 0 },
+		{ 25, rnd }, { 26, 0 }, { 31, execfn }, { 51, MINSIGSTKSZ }, { 0, 0 },
 	};
 	size_t words = 1 + argc + 1 + envc + 1 + ARRAY_SIZE(aux) * 2;
 	sp -= words * 8;

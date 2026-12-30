@@ -181,7 +181,7 @@ void time_init_ap(void)
 	while (p->version & 1) cpu_relax();
 }
 
-void lapic_init(void)
+void intc_init(void)
 {
 	u64 base = rdmsr(0x1B);
 	wrmsr(0x1B, base | (1 << 11) | (x2apic ? 1 << 10 : 0)); /* enable (+ x2APIC) */

@@ -69,7 +69,7 @@ void ap_main(u32 id)
 	cpu_traps_init(id);
 	syscall_init();
 	time_init_ap();
-	lapic_init();
+	intc_init();
 	c->apic_id = lapic_id(); /* IPIs go to the real APIC id */
 	c->cur = c->idle;
 	c->kstack_top = c->idle->kstack_top;

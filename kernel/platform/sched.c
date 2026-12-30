@@ -33,7 +33,7 @@ static struct thread *thread_alloc(const char *name)
 	t->istack_top = base + KSTACK_SIZE + ISTACK_SIZE;
 	t->pfstack_top = base + KSTACK_SIZE + ISTACK_SIZE + PFSTACK_SIZE;
 	t->fpu = (u8 *)pmm_alloc();
-	memcpy(t->fpu, fpu_init_state, xsave_size);
+	memcpy(t->fpu, fpu_init_state, fpu_size);
 	t->name = name;
 	strcpy(t->comm, name ? name : "?");
 	t->state = T_BLOCKED;

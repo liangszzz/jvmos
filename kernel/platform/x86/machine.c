@@ -73,7 +73,7 @@ void syscall_init(void)
 }
 
 /* ---- FPU state ---- */
-size_t xsave_size = 512;
+size_t fpu_size = 512;
 u8 *fpu_init_state;
 static u64 xcr0;
 static inline void xsave(u8 *a) { __asm__ volatile("xsave64 (%0)" ::"r"(a), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)) : "memory"); }
@@ -89,7 +89,7 @@ void xsave_cpu_init(void)
 	__asm__ volatile("fninit; ldmxcsr %0" ::"m"(mxcsr));
 }
 
-void xsave_area_init(void)
+void fpu_init(void)
 {
 	u32 a, b, c, d;
 	cpuid(0xd, 0, &a, &b, &c, &d);
@@ -97,8 +97,8 @@ void xsave_area_init(void)
 	xcr0 |= 3;
 	__asm__ volatile("xsetbv" ::"c"(0), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)));
 	cpuid(0xd, 0, &a, &b, &c, &d);
-	xsave_size = b;
-	if (xsave_size > PAGE_SIZE) panic("xsave area too big: %lu", xsave_size);
+	fpu_size = b;
+	if (fpu_size > PAGE_SIZE) panic("xsave area too big: %lu", fpu_size);
 	fpu_init_state = (u8 *)pmm_alloc_zero();
 	u32 mxcsr = 0x1f80;
 	__asm__ volatile("fninit; ldmxcsr %0" ::"m"(mxcsr));
