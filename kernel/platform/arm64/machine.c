@@ -37,10 +37,11 @@ void arch_firmware(void *start_info, const char *cmdline)
 u32 mb2_boot; /* pci.c: 1 = firmware has assigned the BARs */
 int arch_cpu_count(void) { return machine.ncpu ? machine.ncpu : 1; }
 
-/* "virtio_mmio.device=<size>@<base>:<interrupt>" for every transport that has a device */
+/* "virtio_mmio.device=<size>@<base>:<interrupt>" for every transport that has a device. From the last to the first: QEMU gives
+   the first -device the highest address, and the first disk is the root. */
 void arch_devices(char *list, size_t size)
 {
-	for (int i = 0; i < machine.nvmmio; i++) {
+	for (int i = machine.nvmmio - 1; i >= 0; i--) {
 		u64 r = machine.vmmio[i].base;
 		if (*(volatile u32 *)r != 0x74726976 || !*(volatile u32 *)(r + 8)) continue;
 		size_t l = strlen(list);

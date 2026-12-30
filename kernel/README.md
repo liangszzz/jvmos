@@ -8,10 +8,11 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| `platform/` | 平台层 `jvmos.elf`：启动、内存、线程与中断、`x86_64` syscall、virtio-blk / NVMe、只读 ext4 根盘、`/tmp`、`/data` |
+| `platform/` | 平台层 `jvmos.elf`（和处理器有关的在 `x86/`、`arm64/`）：启动、内存、线程与中断、Linux syscall、virtio-blk / NVMe、只读 ext4 根盘、`/tmp`、`/data` |
 | `java/` | Java 内核（模块 `jvmos.kernel`）：virtio-net 驱动、TCP/IP、`NioProvider`、DNS、配额、持久存储；应用只看得到 `jvmos.api` |
 | `tools/` | 启动和打包脚本：`run.sh`（QEMU microvm）、`run-uefi.sh`、`mkroot.sh`（根盘）、`mkapp.sh`（应用盘）、`mkusb.sh`（U 盘镜像）、`release.sh`（发布包） |
 | `tests/` | 回归测试和测试用应用 |
+| `docs/arm64.md` | ARM64 版：构建、运行、缺什么 |
 | `docs/history.md` | 开发记录与历次实测（用的是旧名字 jkern） |
 | `docs/todo.md` | 待做清单：想法、要查的问题，以及决定不做的事 |
 
