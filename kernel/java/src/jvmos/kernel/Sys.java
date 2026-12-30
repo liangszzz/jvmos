@@ -89,7 +89,8 @@ final class Sys {
     /** Wake the packet loop if it sleeps in {@link #irqWait}. */
     static void kick(int dev) { syscall(1006, dev, 0, 0); }
 
-    static int gettid() { return (int) syscall(186, 0, 0, 0); }
+    private static final long NR_GETTID = System.getProperty("os.arch").equals("aarch64") ? 178 : 186;
+    static int gettid() { return (int) syscall(NR_GETTID, 0, 0, 0); }
 
     /** At most quotaUs of CPU per periodUs for thread tid (kernel scheduler); (0, 0) removes the cap. */
     static void cpuCap(int tid, long quotaUs, long periodUs) { syscall(1004, tid, quotaUs, periodUs); }
