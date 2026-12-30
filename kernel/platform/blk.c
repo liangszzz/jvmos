@@ -57,8 +57,7 @@ static inline void wr(struct vblk *d, int off, u32 v) { *(volatile u32 *)(d->reg
 /* completed requests: used ring entries -> done flags (giant lock held) */
 static void reap(struct vblk *d)
 {
-	__asm__ volatile("" ::: "memory");
-	while (d->last_used != d->used[1]) {
+	while (d->last_used != __atomic_load_n(&d->used[1], __ATOMIC_ACQUIRE)) {
 		u32 id = *(volatile u32 *)&d->used[2 + 4 * (d->last_used & (QN - 1))]; /* ring entry: id (u32), len (u32) */
 		u16 slot = id / DPS;
 		d->last_used++;

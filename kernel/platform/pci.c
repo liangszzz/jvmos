@@ -88,8 +88,8 @@ struct pcidev *pci_find(u32 cls, int skip)
 	return NULL;
 }
 
-/* Route MSI-X entry 0 of d to `vector` on CPU 0. Returns 0, or -1 if the function has no MSI-X. */
-int pci_msix(struct pcidev *d, int vector)
+/* Make MSI-X entry 0 of d write `data` to `addr`. Returns 0, or -1 if the function has no MSI-X. */
+int pci_msix(struct pcidev *d, u64 addr, u32 data)
 {
 	if (!(pci_read(d, 4) & 0x00100000)) return -1;
 	int p = pci_read(d, 0x34) & 0xfc;
@@ -101,7 +101,7 @@ int pci_msix(struct pcidev *d, int vector)
 			volatile u32 *t = (volatile u32 *)(d->bar[tab & 7] + (tab & ~7u));
 			u32 mc = h >> 16;
 			pci_write(d, p, (h & 0xffff) | ((mc | 0xc000) << 16)); /* enabled, function masked */
-			t[0] = 0xfee00000u; t[1] = 0; t[2] = vector; t[3] = 0;
+			t[0] = addr; t[1] = addr >> 32; t[2] = data; t[3] = 0;
 			pci_write(d, p, (h & 0xffff) | (((mc | 0x8000) & ~0x4000u) << 16));
 			pci_write(d, 4, (pci_read(d, 4) & 0xffff) | (1 << 10)); /* INTx off */
 			return 0;

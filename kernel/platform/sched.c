@@ -20,45 +20,9 @@ extern u64 idle_poll_ns;
 volatile u64 waking_mask;
 volatile u64 poll_mask, stat_poll_wakes, stat_poll_holes;
 volatile u64 stat_switches;
-size_t xsave_size = 512;
-u8 *fpu_init_state;
-static u64 xcr0;
 #define idle_thread (this_cpu()->idle)
 
 extern void switch_to(u64 *prev_ksp, u64 next_ksp);
-extern void kthread_trampoline(void);
-extern void uthread_trampoline(void);
-extern void ret_to_frame(void);
-void tss_set_ist(u64 ist1, u64 ist2);
-
-static inline void xsave(u8 *a) { __asm__ volatile("xsave64 (%0)" ::"r"(a), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)) : "memory"); }
-static inline void xrstor(u8 *a) { __asm__ volatile("xrstor64 (%0)" ::"r"(a), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)) : "memory"); }
-void fpu_save(u8 *a) { xsave(a); }
-void fpu_restore(u8 *a) { xrstor(a); }
-u64 fpu_xcr0(void) { return xcr0; }
-
-void xsave_cpu_init(void)
-{
-	__asm__ volatile("xsetbv" ::"c"(0), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)));
-	u32 mxcsr = 0x1f80;
-	__asm__ volatile("fninit; ldmxcsr %0" ::"m"(mxcsr));
-}
-
-void xsave_area_init(void)
-{
-	u32 a, b, c, d;
-	cpuid(0xd, 0, &a, &b, &c, &d);
-	xcr0 = a & 0xe7; /* x87, SSE, AVX, AVX-512 (no MPX) */
-	xcr0 |= 3;
-	__asm__ volatile("xsetbv" ::"c"(0), "a"((u32)xcr0), "d"((u32)(xcr0 >> 32)));
-	cpuid(0xd, 0, &a, &b, &c, &d);
-	xsave_size = b;
-	if (xsave_size > PAGE_SIZE) panic("xsave area too big: %lu", xsave_size);
-	fpu_init_state = (u8 *)pmm_alloc_zero();
-	u32 mxcsr = 0x1f80;
-	__asm__ volatile("fninit; ldmxcsr %0" ::"m"(mxcsr));
-	xsave(fpu_init_state);
-}
 
 static struct thread *thread_alloc(const char *name)
 {
@@ -135,7 +99,7 @@ void idle_loop(void)
 		}
 		idle_mask |= bit; /* under the lock: wakers see it and send an IPI */
 		bkl_unlock();
-		__asm__ volatile("sti; hlt" ::: "memory");
+		cpu_idle();
 	}
 }
 static void idle_fn(void *a) { (void)a; idle_loop(); }
@@ -157,7 +121,8 @@ void sched_init(void)
 	t->on_cpu = 0;
 	cpu0.cur = t;
 	cpu0.kstack_top = t->kstack_top;
-	tss_set_ist(t->istack_top, t->pfstack_top);
+	arch_switch_stacks(t);
+	set_current(t);
 	struct thread *idle = thread_create_kernel("idle", idle_fn, NULL);
 	cpu0.idle = idle;
 	idle->on_cpu = -1;
@@ -182,14 +147,7 @@ struct thread *sched_make_idle(int cpu)
 struct thread *thread_create_kernel(const char *name, void (*fn)(void *), void *arg)
 {
 	struct thread *t = thread_alloc(name);
-	u64 *sp = (u64 *)t->kstack_top;
-	*--sp = 0; /* alignment */
-	*--sp = (u64)kthread_trampoline;
-	*--sp = 0; /* rbp */
-	*--sp = (u64)fn; /* rbx */
-	*--sp = (u64)arg; /* r12 */
-	*--sp = 0; *--sp = 0; *--sp = 0; /* r13 r14 r15 */
-	t->ksp = (u64)sp;
+	arch_kthread_stack(t, fn, arg);
 	t->kfn = fn; t->karg = arg;
 	u64 f = irq_save();
 	t->state = T_RUNNABLE;
@@ -203,12 +161,7 @@ struct thread *thread_create_user(struct regs *frame, u64 fsbase)
 	struct thread *t = thread_alloc("user");
 	t->is_user = true;
 	t->fsbase = fsbase;
-	struct regs *r = (struct regs *)(t->kstack_top - sizeof(struct regs));
-	*r = *frame;
-	u64 *sp = (u64 *)r;
-	*--sp = (u64)uthread_trampoline;
-	*--sp = 0; *--sp = 0; *--sp = 0; *--sp = 0; *--sp = 0; *--sp = 0;
-	t->ksp = (u64)sp;
+	arch_uthread_stack(t, frame);
 	return t; /* caller makes it runnable */
 }
 
@@ -367,22 +320,23 @@ static void context_switch(struct thread *prev, struct thread *next)
 		timer_program(now + (next->cap_quota > next->cap_used ? next->cap_quota - next->cap_used : 1000));
 	}
 	if (prev->is_user && prev->state != T_DEAD) {
-		xsave(prev->fpu);
-		__asm__ volatile("rdfsbase %0" : "=r"(prev->fsbase));
+		fpu_save(prev->fpu);
+		prev->fsbase = get_tls();
 	}
 	if (next->is_user) {
-		xrstor(next->fpu);
-		wrfsbase(next->fsbase);
+		fpu_restore(next->fpu);
+		set_tls(next->fsbase);
 	}
 	struct percpu *c = this_cpu();
 	/* An interrupt can take the idle thread off its CPU from the middle of idle_loop. The CPU is not idle from here on:
 	   a shootdown that skipped it would leave this thread with stale translations of frames that are then reused. */
 	if (next != c->idle) { u64 b = ~(1UL << c->id); idle_mask &= b; poll_mask &= b; waking_mask &= b; }
-	if (c->tlb_flush_pending) { c->tlb_flush_pending = false; write_cr3(read_cr3()); } /* shootdown missed while idle */
+	if (c->tlb_flush_pending) { c->tlb_flush_pending = false; tlb_flush_local(); } /* shootdown missed while idle */
 	prev->on_cpu = -1; next->on_cpu = c->id;
 	c->cur = next;
+	set_current(next);
 	c->kstack_top = next->kstack_top;
-	tss_set_ist(next->istack_top, next->pfstack_top);
+	arch_switch_stacks(next);
 	stat_switches++;
 	switch_to(&prev->ksp, next->ksp);
 	/* back on prev */

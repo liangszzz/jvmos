@@ -12,3 +12,5 @@
 /tests/appcompat/target/
 /tests/serverapps/target/
 /tests/cluster/target/
+/platform/build/
+/platform/jvmos-arm64.img

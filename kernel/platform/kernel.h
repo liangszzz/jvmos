@@ -55,25 +55,32 @@ int snprintf(char *buf, size_t size, const char *fmt, ...);
 int kprintf(const char *fmt, ...);
 void console_write(const char *s, size_t n);
 void serial_init(void);
+void serial_putc(char c);
+int serial_getc(void); /* -1: nothing there */
+__attribute__((noreturn)) void machine_off(int code); /* hand the exit code to the virtual machine monitor, or halt */
+void machine_restart(void);
+u64 arch_random(void);
+u64 arch_hwcap(void);
+const char *arch_cpu_model(void);
+void *arch_start_info(void *info);
+void arch_firmware(void *start_info, const char *cmdline); /* tables and tree the firmware left: CPUs, PCI, IOMMUs */
+int arch_cpu_count(void);
+void arch_devices(char *list, size_t size); /* add devices the command line does not name, as "virtio_mmio.device=" entries */
+u64 arch_map_ram(u64 ram_end);
+bool arch_mmio_ok(u64 pa, u64 size); /* may Java map this as device registers? */
+long arch_msi_alloc(int bdf, int *vec, u64 *addr, u64 *data); /* a message signalled interrupt for the PCI function bdf (bus << 8 | dev << 3 | fn) */
 __attribute__((noreturn)) void panic(const char *fmt, ...);
 __attribute__((noreturn)) void poweroff(int code);
 extern int verbose;
 #define dbg(...) do { if (verbose) kprintf(__VA_ARGS__); } while (0)
 
 /* ---------- cpu ---------- */
-static inline void outb(u16 p, u8 v) { __asm__ volatile("outb %0,%1" ::"a"(v), "Nd"(p)); }
-static inline u8 inb(u16 p) { u8 v; __asm__ volatile("inb %1,%0" : "=a"(v) : "Nd"(p)); return v; }
-static inline void outl(u16 p, u32 v) { __asm__ volatile("outl %0,%1" ::"a"(v), "Nd"(p)); }
-static inline u64 rdmsr(u32 m) { u32 lo, hi; __asm__ volatile("rdmsr" : "=a"(lo), "=d"(hi) : "c"(m)); return ((u64)hi << 32) | lo; }
-static inline void wrmsr(u32 m, u64 v) { __asm__ volatile("wrmsr" ::"c"(m), "a"((u32)v), "d"((u32)(v >> 32))); }
-static inline u64 rdtsc(void) { u32 lo, hi; __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi)); return ((u64)hi << 32) | lo; }
-static inline void cpuid(u32 leaf, u32 sub, u32 *a, u32 *b, u32 *c, u32 *d) {
-	__asm__ volatile("cpuid" : "=a"(*a), "=b"(*b), "=c"(*c), "=d"(*d) : "a"(leaf), "c"(sub));
-}
-static inline u64 read_cr2(void) { u64 v; __asm__ volatile("mov %%cr2,%0" : "=r"(v)); return v; }
-static inline u64 read_cr3(void) { u64 v; __asm__ volatile("mov %%cr3,%0" : "=r"(v)); return v; }
-static inline void write_cr3(u64 v) { __asm__ volatile("mov %0,%%cr3" ::"r"(v) : "memory"); }
-static inline void invlpg(u64 a) { __asm__ volatile("invlpg (%0)" ::"r"(a) : "memory"); }
+/* What depends on the processor: x86/arch.h or arm64/arch.h (the Makefile's ARCH picks the include path). It provides
+ * irqs_on(), local_irq_off(), local_irq_on(), cpu_idle(), cpu_relax(), cycles(), get_tls(), set_tls(), current_thread(),
+ * this_cpu(), the page table bits, struct regs with its accessors (REG_*) and the interrupt numbers. */
+struct thread;
+struct percpu;
+#include "arch.h"
 /* Giant kernel lock (SMP). Invariant: a CPU runs with IF=0 exactly when it holds the lock.
  * cli() = disable + lock, sti() = unlock + enable, so every "interrupts off" region of the old
  * uniprocessor code is now mutually exclusive across CPUs, and a context switch hands the lock
@@ -82,47 +89,22 @@ static inline void invlpg(u64 a) { __asm__ volatile("invlpg (%0)" ::"r"(a) : "me
 extern volatile int bkl_prof;
 void bkl_lock(void);
 void bkl_unlock(void);
-static inline bool irqs_on(void) { u64 f; __asm__ volatile("pushfq; popq %0" : "=r"(f)); return f & 0x200; }
-static inline void sti(void) { if (!irqs_on()) { bkl_unlock(); __asm__ volatile("sti" ::: "memory"); } }
-static inline void cli(void) { if (irqs_on()) { __asm__ volatile("cli" ::: "memory"); bkl_lock(); } }
+static inline void sti(void) { if (!irqs_on()) { bkl_unlock(); local_irq_on(); } }
+static inline void cli(void) { if (irqs_on()) { local_irq_off(); bkl_lock(); } }
+/* returns whether interrupts were on, for irq_restore */
 static inline u64 irq_save(void)
 {
-	u64 f;
-	__asm__ volatile("pushfq; popq %0" : "=r"(f));
-	if (f & 0x200) { __asm__ volatile("cli" ::: "memory"); bkl_lock(); }
-	return f;
+	if (!irqs_on()) return 0;
+	local_irq_off(); bkl_lock();
+	return 1;
 }
-static inline void irq_restore(u64 f)
+static inline void irq_restore(u64 was_on)
 {
-	bool on = irqs_on();
-	if ((f & 0x200) && !on) { bkl_unlock(); __asm__ volatile("sti" ::: "memory"); }
-	else if (!(f & 0x200) && on) { __asm__ volatile("cli" ::: "memory"); bkl_lock(); }
+	if (was_on) sti(); else cli();
 }
-static inline void wrfsbase(u64 v) { __asm__ volatile("wrfsbase %0" ::"r"(v)); }
-static inline void cpu_relax(void) { __asm__ volatile("pause"); }
 
-#define MSR_FS_BASE 0xC0000100
-#define MSR_GS_BASE 0xC0000101
-#define MSR_EFER 0xC0000080
-#define MSR_STAR 0xC0000081
-#define MSR_LSTAR 0xC0000082
-#define MSR_FMASK 0xC0000084
-#define MSR_TSC_DEADLINE 0x6E0
-
-/* ---------- register frame (entry.S) ---------- */
-struct regs {
-	u64 r15, r14, r13, r12, r11, r10, r9, r8;
-	u64 rbp, rdi, rsi, rdx, rcx, rbx, rax;
-	u64 vec, err; /* syscall: vec=256, err=orig rax */
-	u64 rip, cs, rflags, rsp, ss;
-};
-#define VEC_SYSCALL 256
-
-/* ---------- per cpu (GS base) ---------- */
+/* ---------- per cpu ---------- */
 #define MAX_CPUS 32
-#define VEC_RESCHED 0xf1 /* wake an idle CPU / force a look at the run queue */
-#define VEC_TLB 0xf2     /* TLB shootdown (handled in entry.S without the giant lock) */
-struct thread;
 struct percpu {
 	struct percpu *self; /* 0 */
 	u64 scratch; /* 8: user rsp at syscall entry */
@@ -140,15 +122,13 @@ struct percpu {
 extern struct percpu percpus[MAX_CPUS];
 #define cpu0 percpus[0]
 extern int smp_ncpu;
+extern volatile u64 stat_ipis, stat_shootdowns, stat_pv_flushes;
 extern volatile u64 online_mask, idle_mask, poll_mask, waking_mask, tlb_req_mask;
-static inline struct percpu *this_cpu(void) { struct percpu *c; __asm__("movq %%gs:0,%0" : "=r"(c)); return c; }
-static inline struct thread *current_thread(void) { struct thread *t; __asm__("movq %%gs:24,%0" : "=r"(t)); return t; }
 #define current current_thread()
 void percpu_init_bsp(void);
 void smp_boot(void);
 void ipi_send(int cpu, int vec);
 void ipi_resched(int cpu); /* sent when the lock is dropped */
-bool pv_tlb_flush(int cpu);
 void tlb_shootdown(void); /* all CPUs flush their TLBs; returns once they have */
 
 /* ---------- mm.c ---------- */
@@ -269,6 +249,11 @@ struct thread *find_thread(int tid);
 extern struct thread *all_threads;
 extern int nr_threads;
 void xsave_area_init(void);
+void fpu_save(u8 *a);
+void fpu_restore(u8 *a);
+void arch_kthread_stack(struct thread *t, void (*fn)(void *), void *arg); /* what switch_to finds on a new thread's stack */
+void arch_uthread_stack(struct thread *t, struct regs *frame);
+void arch_switch_stacks(struct thread *next); /* exception stacks of the thread that runs next */
 extern size_t xsave_size;
 extern u8 *fpu_init_state;
 void ctx_stats(u64 *switches);
@@ -306,9 +291,12 @@ long sys_sigaltstack(const void *ss, void *oss);
 long sys_rt_sigreturn(struct regs *r);
 long sys_tgkill(int tgid, int tid, int sig);
 void force_signal(struct regs *r, int sig, int code, u64 addr);
-#define IRQ_VEC_BASE 32
-#define VEC_TIMER 0xf0
-#define VEC_SPURIOUS 0xff
+void dump_regs(struct regs *r);
+#define SA_ONSTACK 0x08000000
+#define SS_DISABLE 2
+struct siginfo { s32 signo, errno_, code, pad; u64 addr; u8 rest[128 - 24]; };
+struct ksigaction { u64 handler, flags, restorer, mask; };
+void signal_frame(struct regs *r, int sig, struct ksigaction *a); /* arch: push the frame, continue in the handler */
 
 /* ---------- syscall.c ---------- */
 void syscall_init(void);

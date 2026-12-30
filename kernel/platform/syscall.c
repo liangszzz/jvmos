@@ -1,7 +1,12 @@
-/* Linux x86_64 syscall ABI for the ring-0 process: platform calls are served here, files and sockets by the
- * native file layer (fs.c). */
+/* Linux syscall ABI for the ring-0 process: platform calls are served here, files and sockets by the
+ * native file layer (fs.c). The numbers are those of x86-64; arm64/sysmap.h translates the ones of arm64. */
 #include "kernel.h"
 #include "fs.h"
+#ifdef __aarch64__
+#include "sysmap.h"
+#else
+static inline u64 syscall_nr(u64 nr, long *a) { (void)a; return nr; }
+#endif
 
 #define E(x) (-(long)(x))
 #define ENOENT 2
@@ -19,14 +24,6 @@
 volatile u64 stat_syscalls;
 static u64 nr_counts[512];
 static int trace_syscalls;
-extern void syscall_entry(void);
-
-void syscall_init(void)
-{
-	wrmsr(MSR_STAR, 0x08UL << 32);
-	wrmsr(MSR_LSTAR, (u64)syscall_entry);
-	wrmsr(MSR_FMASK, 0x40700); /* clear IF TF DF AC */
-}
 
 /* any argument that points into a file mapping is faulted in first (2 pages: paths, small
    structs); buffers with explicit lengths are prefaulted by their callers */
@@ -40,7 +37,6 @@ struct timeval { s64 sec, usec; };
 #define CLONE_PARENT_SETTID 0x100000
 #define CLONE_CHILD_CLEARTID 0x200000
 #define CLONE_CHILD_SETTID 0x1000000
-extern void fpu_save(u8 *a);
 
 static long do_clone(struct regs *r, u64 flags, u64 sp, u64 ptid, u64 ctid, u64 tls)
 {
@@ -48,12 +44,10 @@ static long do_clone(struct regs *r, u64 flags, u64 sp, u64 ptid, u64 ctid, u64 
 	   never happens, and frees the child's stack as soon as clone returns */
 	if (!(flags & CLONE_VM) || (flags & 0x4000 /* CLONE_VFORK */)) return E(ENOSYS);
 	struct regs frame = *r;
-	frame.rax = 0;
-	if (sp) frame.rsp = sp;
+	REG_RET(&frame) = 0;
+	if (sp) REG_SP(&frame) = sp;
 	struct thread *cur = current;
-	u64 fs;
-	__asm__ volatile("rdfsbase %0" : "=r"(fs));
-	struct thread *t = thread_create_user(&frame, (flags & CLONE_SETTLS) ? tls : fs);
+	struct thread *t = thread_create_user(&frame, (flags & CLONE_SETTLS) ? tls : get_tls());
 	fpu_save(t->fpu); /* child starts with the parent's live FPU state */
 	t->sigmask = cur->sigmask;
 	t->in_grp = cur->in_grp;
@@ -69,17 +63,6 @@ static long do_clone(struct regs *r, u64 flags, u64 sp, u64 ptid, u64 ctid, u64 
 struct clone_args { u64 flags, pidfd, child_tid, parent_tid, exit_signal, stack, stack_size, tls, set_tid, set_tid_size, cgroup; };
 
 /* ---- misc ---- */
-static u64 rng_state;
-static u64 rnd64(void)
-{
-	u64 v;
-	unsigned char ok;
-	__asm__ volatile("rdrand %0; setc %1" : "=r"(v), "=qm"(ok));
-	if (ok) return v;
-	rng_state ^= rdtsc(); rng_state ^= rng_state << 13; rng_state ^= rng_state >> 7; rng_state ^= rng_state << 17;
-	return rng_state;
-}
-
 struct rlimit { u64 cur, max; };
 static void get_rlimit(int res, struct rlimit *rl)
 {
@@ -124,27 +107,29 @@ volatile u64 sc_hist[512], clk_tid[1024];
    busy JVM). Called with interrupts off and without the lock; true: done, return to the caller as it is. */
 bool syscall_fast(struct regs *r)
 {
-	if (r->rax != 228 || !(r->rflags & 0x200) || trace_syscalls) return false;
-	u32 id = r->rdi;
+	u64 args[] = REG_ARGS(r);
+	if (REG_NR(r) != SYS_CLOCK_GETTIME || !regs_irqs_on(r) || trace_syscalls) return false;
+	u32 id = args[0];
 	if (id > 7 || id == 2 || id == 3) return false; /* CPU time clocks */
 	struct thread *t = current;
 	if (bkl_prof) { sc_hist[228]++; if (t->tid < 1024) clk_tid[t->tid]++; }
 	u64 ns = id == 0 || id == 5 ? wall_ns() : now_ns();
-	struct timespec *ts = (void *)r->rsi;
+	struct timespec *ts = (void *)args[1];
 	/* The store can fault, and a fault with interrupts off would count as one under the lock: allow interrupts, as in
 	   the caller. This thread may move to another CPU here. */
-	__asm__ volatile("sti" ::: "memory");
+	local_irq_on();
 	ts->sec = ns / 1000000000UL; ts->nsec = ns % 1000000000UL;
-	__asm__ volatile("cli" ::: "memory");
+	local_irq_off();
 	if (t->sigpending & ~t->sigmask) return false; /* came in meanwhile, was not delivered into kernel code: the slow way does */
-	r->rax = 0;
+	REG_RET(r) = 0;
 	return true;
 }
 void syscall_dispatch(struct regs *r)
 {
-	if (r->rflags & 0x200) bkl_lock(); /* entered from unlocked code; ret_to_frame unlocks */
-	u64 nr = r->rax;
-	long a0 = r->rdi, a1 = r->rsi, a2 = r->rdx, a3 = r->r10, a4 = r->r8, a5 = r->r9;
+	if (regs_irqs_on(r)) bkl_lock(); /* entered from unlocked code; ret_to_frame unlocks */
+	long a[] = REG_ARGS(r);
+	u64 nr = syscall_nr(REG_NR(r), a);
+	long a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5];
 	long ret;
 	struct thread *t = current;
 	t->uregs = r;
@@ -246,8 +231,8 @@ void syscall_dispatch(struct regs *r)
 	SYS(273) /* set_robust_list */ ret = 0; break;
 	SYS(334) /* rseq */ ret = E(ENOSYS); break;
 	SYS(158) /* arch_prctl */
-		if (a0 == 0x1002) { t->fsbase = a1; wrfsbase(a1); ret = 0; }
-		else if (a0 == 0x1003) { __asm__ volatile("rdfsbase %0" : "=r"(*(u64 *)a1)); ret = 0; }
+		if (a0 == 0x1002) { t->fsbase = a1; set_tls(a1); ret = 0; }
+		else if (a0 == 0x1003) { *(u64 *)a1 = get_tls(); ret = 0; }
 		else ret = E(EINVAL);
 		break;
 	SYS(157) /* prctl */
@@ -270,7 +255,7 @@ void syscall_dispatch(struct regs *r)
 	SYS(309) /* getcpu */ if (a0) *(u32 *)a0 = this_cpu()->id; if (a1) *(u32 *)a1 = 0; ret = 0; break;
 	SYS(318) /* getrandom */ {
 		u8 *p = (void *)a0;
-		for (long i = 0; i < a1; i += 8) { u64 v = rnd64(); memcpy(p + i, &v, MIN(8, a1 - i)); }
+		for (long i = 0; i < a1; i += 8) { u64 v = arch_random(); memcpy(p + i, &v, MIN(8, a1 - i)); }
 		ret = a1;
 		break;
 	}
@@ -278,7 +263,7 @@ void syscall_dispatch(struct regs *r)
 		char *u = (void *)a0;
 		memset(u, 0, 65 * 6);
 		strcpy(u, "Linux"); strcpy(u + 65, "jvmos"); strcpy(u + 130, "6.18.0-jvmos");
-		strcpy(u + 195, "#1 jvmos"); strcpy(u + 260, "x86_64"); strcpy(u + 325, "(none)");
+		strcpy(u + 195, "#1 jvmos"); strcpy(u + 260, ARCH_NAME); strcpy(u + 325, "(none)");
 		ret = 0;
 		break;
 	}
@@ -308,11 +293,11 @@ void syscall_dispatch(struct regs *r)
 	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) SYS(1007) SYS(1008) SYS(1009) SYS(1010) SYS(1011) SYS(1012) SYS(1013) SYS(1014) SYS(1015) SYS(1016) { extern long jv_syscall(u64, long, long, long); ret = jv_syscall(nr, a0, a1, a2); break; }
 	default:
 		ret = E(ENOSYS);
-		if (verbose || trace_syscalls) kprintf("jvmos: unimplemented syscall %lu (tid %d, rip %lx)\n", nr, t->tid, r->rcx);
+		if (verbose || trace_syscalls) kprintf("jvmos: unimplemented syscall %lu (tid %d, pc %lx)\n", (u64)REG_NR(r), t->tid, REG_PC(r));
 	}
 out:
 	if (trace_syscalls) kprintf("[%d] sys %lu(%lx, %lx, %lx) = %ld\n", t->tid, nr, a0, a1, a2, ret);
-	r->rax = ret;
+	REG_RET(r) = ret;
 	if (t->sigpending & ~t->sigmask) deliver_pending_signals(r);
 	t->uregs = NULL;
 }

@@ -35,8 +35,15 @@
 #define O_EXCL 0x80
 #define O_TRUNC 0x200
 #define O_APPEND 0x400
+#ifdef __aarch64__
+#define O_DIRECTORY 0x4000
+#define O_NOFOLLOW 0x8000
+#define O_LARGEFILE 0x20000
+#else
 #define O_DIRECTORY 0x10000
 #define O_NOFOLLOW 0x20000
+#define O_LARGEFILE 0x8000
+#endif
 #define O_CLOEXEC 0x80000
 #define PATHMAX 4096
 #define MAXFD 1024
@@ -71,17 +78,6 @@ static struct vnode dv_null, dv_zero, dv_random, dv_urandom, dv_console;
 static u64 next_tino = 1;
 
 static s64 wall_s(void) { return wall_ns() / 1000000000UL; }
-
-/* ---------------- random ---------------- */
-static u64 rng_state = 0x9e3779b97f4a7c15UL;
-static u64 rnd64(void)
-{
-	u64 v; unsigned char ok;
-	__asm__ volatile("rdrand %0; setc %1" : "=r"(v), "=qm"(ok));
-	if (ok) return v;
-	rng_state ^= rdtsc(); rng_state ^= rng_state << 13; rng_state ^= rng_state >> 7; rng_state ^= rng_state << 17;
-	return rng_state;
-}
 
 /* ---------------- tmpfs ---------------- */
 static struct vnode *tmp_new(u32 mode)
@@ -479,7 +475,7 @@ static long vn_read(struct vnode *v, void *buf, u64 off, u64 len)
 	if (v->fs == FS_TMP) return tmp_read(v, buf, off, len);
 	switch (v->dev) {
 	case DV_ZERO: memset(buf, 0, len); return len;
-	case DV_RANDOM: { u8 *p = buf; for (u64 i = 0; i < len; i += 8) { u64 x = rnd64(); memcpy(p + i, &x, MIN(8, len - i)); } return len; }
+	case DV_RANDOM: { u8 *p = buf; for (u64 i = 0; i < len; i += 8) { u64 x = arch_random(); memcpy(p + i, &x, MIN(8, len - i)); } return len; }
 	case DV_SOCK: return E(ENOSYS);
 	default: return 0;
 	}
@@ -572,10 +568,17 @@ static long do_lseek(long fd, long off, long whence)
 }
 
 /* ---------------- stat ---------------- */
+#ifdef __aarch64__
+struct xstat {
+	u64 dev, ino; u32 mode, nlink, uid, gid; u64 rdev, pad0; s64 size; s32 blksize, pad1; s64 blocks;
+	u64 atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns; u32 unused[2];
+};
+#else
 struct xstat {
 	u64 dev, ino, nlink; u32 mode, uid, gid, pad0; u64 rdev; s64 size, blksize, blocks;
 	u64 atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns; s64 unused[3];
 };
+#endif
 static u64 vn_blocks(struct vnode *v) { return v->fs == FS_E4 ? v->nblocks : (v->size + 511) / 512; }
 static u64 vn_dev(struct vnode *v) { return v->fs == FS_E4 ? 0x801 : v->fs == FS_TMP ? 0x802 : 0x5; }
 static void fill_stat(struct xstat *x, struct vnode *v)
@@ -831,9 +834,9 @@ void fs_boot(const char *devices)
 	}
 	/* With ACPI the machine does not put virtio_mmio.device= on the command line (the firmware tables describe the devices):
 	   probe the transports at their fixed addresses (QEMU microvm: 0xfeb00000 + 0x200 * i, GSI jv.virtio_irq_base + i). */
-	if (!listed)
+	if (!listed && VIRTIO_MMIO_PROBE)
 		for (int i = 0; i < 24; i++) {
-			u64 base = 0xfeb00000UL + 0x200UL * i;
+			u64 base = VIRTIO_MMIO_PROBE + 0x200UL * i;
 			if (*(volatile u32 *)base != 0x74726976) continue;
 			have_blk = virtio_probe(base, virtio_irq_base + i, have_blk, &took);
 		}
@@ -882,7 +885,7 @@ static long do_fcntl(long fd, long cmd, long arg)
 	}
 	case 1: return fdcl[fd] ? 1 : 0;
 	case 2: fdcl[fd] = arg & 1; return 0;
-	case 3: return f->flags | 0x8000 /* O_LARGEFILE */;
+	case 3: return f->flags | O_LARGEFILE;
 	case 4: f->flags = (f->flags & ~(O_APPEND | 0x800)) | (arg & (O_APPEND | 0x800)); return 0;
 	case 5: case 6: case 7: case 36: case 37: case 38: return 0; /* advisory locks: nobody to conflict with */
 	default: return E(EINVAL);

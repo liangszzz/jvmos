@@ -10,21 +10,6 @@ static int show_stats;
 extern void syscall_trace(int on);
 extern void syscall_stats(void);
 
-void enable_cpu_features(void)
-{
-	u64 cr4;
-	__asm__ volatile("mov %%cr4,%0" : "=r"(cr4));
-	cr4 |= (1 << 9) | (1 << 10) | (1 << 18) | (1 << 16) | (1 << 7); /* OSFXSR OSXMMEXCPT OSXSAVE FSGSBASE PGE */
-	__asm__ volatile("mov %0,%%cr4" ::"r"(cr4));
-	u64 cr0;
-	__asm__ volatile("mov %%cr0,%0" : "=r"(cr0));
-	cr0 &= ~((1UL << 2) | (1UL << 3)); /* EM TS */
-	cr0 |= (1UL << 1) | (1UL << 5);    /* MP NE */
-	__asm__ volatile("mov %0,%%cr0" ::"r"(cr0));
-	/* PAT entry 4 (unused by any mapping at boot) = write-combining, on every CPU: for the frame buffer */
-	wrmsr(0x277, (rdmsr(0x277) & ~(0xffUL << 32)) | (1UL << 32));
-}
-
 static void parse_cmdline(void)
 {
 	/* "jv.key=value ... -- /path/prog args ... [virtio_mmio.device=...]" */
@@ -138,7 +123,7 @@ void kmain(void *start_info)
 {
 	percpu_init_bsp();
 	serial_init();
-	{ extern u32 mb2_boot; extern void *mb2_start_info(const u8 *); if (mb2_boot) start_info = mb2_start_info(start_info); }
+	start_info = arch_start_info(start_info); /* whatever the boot loader left, in the PVH format */
 	struct { u32 magic, version, flags, nr_modules; u64 modlist, cmdline; } *si = start_info;
 	if (si->magic != 0x336ec578) panic("bad PVH start info");
 	if (si->cmdline) strcpy(cmdline, (char *)si->cmdline);
@@ -151,27 +136,19 @@ void kmain(void *start_info)
 	fbcon_init();
 	xsave_area_init(); /* allocates the FPU init template: needs the pmm */
 	idt_init();
-	{ /* ACPI, when the boot path gives us its root pointer: CPUs, PCI configuration space, the PM timer */
-		extern void acpi_init(const u8 *);
-		extern u64 acpi_ecam, pci_ecam;
-		acpi_init((const u8 *)((u64 *)start_info)[4]);
-		extern int acpi_ecam_buses, pci_buses;
-		if (acpi_ecam) { pci_ecam = acpi_ecam; pci_buses = acpi_ecam_buses; }
-		extern void iommu_init(bool test, bool keep);
-		iommu_init(strstr(cmdline, "jv.iommu.test=1") != NULL, strstr(cmdline, "jv.iommu=keep") != NULL);
-	}
+	arch_firmware(start_info, cmdline);
 	time_init();
 	sched_init();
 	lapic_init();
 	syscall_init();
 	parse_cmdline();
 	{
-		extern int acpi_ncpu;
-		if (smp_ncpu <= 0) smp_ncpu = acpi_ncpu > 0 ? MIN(acpi_ncpu, MAX_CPUS) : 1; /* jv.ncpu=0: all */
+		if (smp_ncpu <= 0) smp_ncpu = MIN(arch_cpu_count(), MAX_CPUS); /* jv.ncpu=0: all */
 	}
 	{ extern u64 idle_poll_ns; extern int idle_poll_set; if (smp_ncpu > 1 && !idle_poll_set) idle_poll_ns = 50000; }
 	smp_boot();
 	kprintf("jvmos: platform layer, %lu MiB free, cmdline: %s\n", pmm_free_pages() * 4 / 1024, cmdline);
+	arch_devices(devices, sizeof devices);
 	fs_boot(devices);
 	deployment();
 	if (!argc) { kprintf("jvmos: nothing to run\n"); jv_shutdown(0); }
@@ -249,8 +226,8 @@ static void console_watch(void *arg)
 		u64 f = irq_save();
 		sleep_until(now_ns() + 100000000UL);
 		irq_restore(f);
-		while (inb(0x3fd) != 0xff && (inb(0x3fd) & 1)) {
-			if (inb(0x3f8) != 3) continue;
+		for (int c; (c = serial_getc()) >= 0;) {
+			if (c != 3) continue;
 			if (asked) { kprintf("jvmos: stopping now\n"); jv_shutdown(130); }
 			asked = true;
 			kprintf("jvmos: stop requested on the console, sending SIGTERM\n");

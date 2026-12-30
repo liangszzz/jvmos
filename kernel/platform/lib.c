@@ -2,18 +2,6 @@
 
 int verbose;
 
-void *memcpy(void *d, const void *s, size_t n)
-{
-	void *ret = d;
-	__asm__ volatile("rep movsb" : "+D"(d), "+S"(s), "+c"(n)::"memory");
-	return ret;
-}
-void *memset(void *d, int c, size_t n)
-{
-	void *ret = d;
-	__asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory");
-	return ret;
-}
 void *memmove(void *d, const void *s, size_t n)
 {
 	u8 *dd = d; const u8 *ss = s;
@@ -129,23 +117,7 @@ int snprintf(char *buf, size_t size, const char *fmt, ...)
 	return r;
 }
 
-/* ---- serial console (COM1) ---- */
-#define COM1 0x3f8
-void serial_init(void)
-{
-	outb(COM1 + 1, 0);
-	outb(COM1 + 3, 0x80);
-	outb(COM1 + 0, 1); /* 115200 */
-	outb(COM1 + 1, 0);
-	outb(COM1 + 3, 3);
-	outb(COM1 + 2, 0xC7);
-	outb(COM1 + 4, 0x0B);
-}
-static void serial_putc(char c)
-{
-	while (!(inb(COM1 + 5) & 0x20)) cpu_relax();
-	outb(COM1, c);
-}
+/* ---- console ---- */
 void console_write(const char *s, size_t n)
 {
 	u64 f = irq_save();
@@ -171,16 +143,10 @@ void poweroff(int code)
 {
 	if (code && reboot_on_failure) {
 		kprintf("jvmos: failed (%d), restarting the machine in 3 s\n", code);
-		for (u64 end = now_ns() + 3000000000UL; now_ns() < end;) __builtin_ia32_pause();
-		outb(0xcf9, 0x06); /* PC reset control */
-		outb(0x64, 0xfe);  /* keyboard controller */
-		struct { u16 limit; u64 base; } __attribute__((packed)) none = { 0, 0 };
-		__asm__ volatile("cli; lidt %0; int3" :: "m"(none)); /* triple fault: always resets */
+		for (u64 end = now_ns() + 3000000000UL; now_ns() < end;) cpu_relax();
+		machine_restart();
 	}
-	/* isa-debug-exit (iobase 0xf4): qemu exits with (code << 1) | 1 */
-	outb(0xf4, (u8)code);
-	kprintf("jvmos: halted, the machine can be switched off\n"); /* no such device: a PC; the screen stays */
-	for (;;) { cli(); __asm__ volatile("hlt"); }
+	machine_off(code);
 }
 /* only the first CPU to crash reports; the others stop, so that the report stays readable (on the screen of a PC it is all
    there is) */
@@ -190,7 +156,7 @@ void crash_lock(void)
 	int me = this_cpu()->id, free = -1;
 	cli();
 	if (!__atomic_compare_exchange_n(&owner, &free, me, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST) && free != me)
-		for (;;) __asm__ volatile("hlt");
+		for (;;) cpu_halt();
 }
 void panic(const char *fmt, ...)
 {

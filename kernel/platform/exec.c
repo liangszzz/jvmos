@@ -13,7 +13,7 @@ static u64 load_elf(const char *path, struct ehdr *out_eh, u64 *phdr_addr)
 	long r = fs_read_all(path, &img, &len);
 	if (r < 0) panic("exec: cannot read %s: %ld", path, r);
 	struct ehdr *eh = (void *)img;
-	if (memcmp(eh->ident, "\177ELF", 4) || eh->machine != 62) panic("exec: %s is not an x86_64 ELF", path);
+	if (memcmp(eh->ident, "\177ELF", 4) || eh->machine != ELF_MACHINE) panic("exec: %s is not an " ARCH_NAME " ELF", path);
 	struct phdr *ph = (void *)(img + eh->phoff);
 	u64 lo = ~0UL, hi = 0;
 	for (int i = 0; i < eh->phnum; i++) {
@@ -32,6 +32,7 @@ static u64 load_elf(const char *path, struct ehdr *out_eh, u64 *phdr_addr)
 	for (int i = 0; i < eh->phnum; i++) {
 		if (ph[i].type != PT_LOAD) continue;
 		memcpy((void *)(bias + ph[i].vaddr), img + ph[i].offset, ph[i].filesz);
+		icache_sync(bias + ph[i].vaddr, ph[i].filesz);
 	}
 	for (int i = 0; i < eh->phnum; i++) {
 		if (ph[i].type != PT_LOAD) continue;
@@ -66,17 +67,15 @@ void exec_start(int argc, char **argv, int envc, char **envp)
 	u64 aargv[64], aenvp[64];
 	for (int i = 0; i < argc; i++) aargv[i] = push_str(&sp, argv[i]);
 	for (int i = 0; i < envc; i++) aenvp[i] = push_str(&sp, envp[i]);
-	u64 plat = push_str(&sp, "x86_64");
+	u64 plat = push_str(&sp, ARCH_NAME);
 	u64 execfn = aargv[0];
 	sp -= 16;
 	u64 rnd = sp;
-	for (int i = 0; i < 16; i++) ((u8 *)rnd)[i] = rdtsc() >> (i % 8);
+	for (int i = 0; i < 16; i++) ((u8 *)rnd)[i] = arch_random();
 	sp = ALIGN_DOWN(sp, 16);
-	u32 a, b, c, d;
-	cpuid(1, 0, &a, &b, &c, &d);
 	u64 aux[][2] = {
 		{ 3, phdr }, { 4, 56 }, { 5, eh.phnum }, { 6, PAGE_SIZE }, { 7, 0 }, { 8, 0 }, { 9, eh.entry },
-		{ 11, 0 }, { 12, 0 }, { 13, 0 }, { 14, 0 }, { 15, plat }, { 16, d }, { 17, 100 }, { 23, 0 },
+		{ 11, 0 }, { 12, 0 }, { 13, 0 }, { 14, 0 }, { 15, plat }, { 16, arch_hwcap() }, { 17, 100 }, { 23, 0 },
 		{ 25, rnd }, { 26, 0 }, { 31, execfn }, { 51, xsave_size + 1024 }, { 0, 0 },
 	};
 	size_t words = 1 + argc + 1 + envc + 1 + ARRAY_SIZE(aux) * 2;
@@ -92,7 +91,8 @@ void exec_start(int argc, char **argv, int envc, char **envp)
 
 	struct regs fr;
 	memset(&fr, 0, sizeof fr);
-	fr.rip = eh.entry; fr.rsp = sp; fr.cs = 0x08; fr.ss = 0x10; fr.rflags = 0x202;
+	REG_PC(&fr) = eh.entry; REG_SP(&fr) = sp;
+	regs_user(&fr);
 	struct thread *t = thread_create_user(&fr, 0);
 	strcpy(t->comm, "main");
 	t->tid = 1; /* pid == tid of the main thread */

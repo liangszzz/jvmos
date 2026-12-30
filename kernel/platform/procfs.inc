@@ -22,15 +22,17 @@ static void gen_meminfo(struct pbuf *b)
 }
 static void gen_cpuinfo(struct pbuf *b)
 {
-	u32 r[13] = { 0 };
-	for (int i = 0; i < 3; i++) cpuid(0x80000002 + i, 0, &r[4 * i], &r[4 * i + 1], &r[4 * i + 2], &r[4 * i + 3]);
 	for (int i = 0; i < smp_ncpu; i++) {
 		ps(b, "processor\t: "); pu(b, i);
-		ps(b, "\nmodel name\t: "); ps(b, (char *)r);
+		ps(b, "\nmodel name\t: "); ps(b, arch_cpu_model());
 		ps(b, "\nphysical id\t: 0\nsiblings\t: "); pu(b, smp_ncpu);
 		ps(b, "\ncore id\t\t: "); pu(b, i);
 		ps(b, "\ncpu cores\t: "); pu(b, smp_ncpu);
+#ifdef __aarch64__
+		arch_cpuinfo(b, i);
+#else
 		ps(b, "\nflags\t\t: fpu tsc msr pae cx8 sep cmov clflush mmx fxsr sse sse2 ht syscall nx lm pni ssse3 cx16 sse4_1 sse4_2 popcnt aes avx\n\n");
+#endif
 	}
 }
 static void gen_uptime(struct pbuf *b)

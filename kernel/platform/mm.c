@@ -6,13 +6,6 @@ extern char kernel_end[];
 u64 kernel_end_pa;
 
 /* ---------------- physical frames: bitmap below 4 GiB ---------------- */
-#define PTE_P 1UL
-#define PTE_RW 2UL
-#define PTE_PS 0x80UL
-#define PTE_KEPT 0x200UL /* frame kept while not present (PROT_NONE) */
-#define PTE_SHARED 0x400UL /* the frame belongs to a tmpfs file, not to this mapping */
-#define PTE_ADDR 0x000ffffffffff000UL
-
 #define MAX_FRAMES (USER_BASE >> 12) /* all that the identity map can hold */
 static u64 frame_bitmap[MAX_FRAMES / 64]; /* 1 = used */
 static u64 nr_total, nr_free;
@@ -37,24 +30,16 @@ void pmm_init(void *si_)
 	memset(frame_bitmap, 0xff, sizeof frame_bitmap);
 	kernel_end_pa = ALIGN_UP((u64)kernel_end, PAGE_SIZE);
 	struct hvm_memmap_entry *mm = (void *)si->memmap_paddr;
-	/* the boot code maps 4 GiB; map the memory above it with 1 GiB pages, so that here too virtual = physical */
-	u32 ea, eb, ec, ed;
-	cpuid(0x80000001, 0, &ea, &eb, &ec, &ed);
-	bool gbpages = ed & (1 << 26);
 	for (u32 i = 0; i < si->memmap_entries; i++)
 		if (mm[i].type == 1 && mm[i].addr + mm[i].size > ram_end) ram_end = MIN(mm[i].addr + mm[i].size, USER_BASE);
-	if (!gbpages && ram_end > (1UL << 32)) ram_end = 1UL << 32;
-	for (u64 g = 4; g < (ram_end + (1UL << 30) - 1) >> 30; g++) {
-		extern u64 boot_pdpt[];
-		boot_pdpt[g] = (g << 30) | PTE_P | PTE_RW | PTE_PS;
-	}
+	ram_end = arch_map_ram(ram_end);
 	for (u32 i = 0; i < si->memmap_entries; i++) {
 		if (mm[i].type != 1) continue;
 		u64 s = ALIGN_UP(mm[i].addr, PAGE_SIZE), e = ALIGN_DOWN(mm[i].addr + mm[i].size, PAGE_SIZE);
 		if (e > ram_end) e = ram_end;
 		for (u64 a = s; a < e; a += PAGE_SIZE) {
 			if (a < 0x100000 || a < kernel_end_pa) continue;
-			if (a >= 0xF0000000UL && a < (1UL << 32)) continue; /* the uncached window */
+			if (!ram_usable(a)) continue;
 			bm_clr(a >> 12); nr_free++; nr_total++;
 		}
 	}
@@ -216,22 +201,6 @@ void kfree(void *p)
 	irq_restore(f);
 }
 
-/* The low 64 KiB must fault like on Linux (mmap_min_addr): HotSpot relies on reads at
-   null + small offset raising SIGSEGV (implicit null checks). The boot identity map covers
-   them with a 2 MiB page, so split it and leave the first 16 pages not present. Physical
-   memory below 1 MiB is never handed out by the pmm, and start_info has been consumed. */
-#define NULL_GUARD_PAGES 16
-void mm_guard_null(void)
-{
-	u64 *pml4 = (u64 *)(read_cr3() & 0x000ffffffffff000UL);
-	u64 *pdpt = (u64 *)(pml4[0] & 0x000ffffffffff000UL);
-	u64 *pd = (u64 *)(pdpt[0] & 0x000ffffffffff000UL);
-	u64 *pt = (u64 *)pmm_alloc_zero();
-	for (u64 i = NULL_GUARD_PAGES; i < 512; i++) pt[i] = (i * PAGE_SIZE) | 3; /* P | RW */
-	pd[0] = (u64)pt | 3;
-	tlb_shootdown();
-}
-
 /* ---------------- user address space ---------------- */
 
 #define PROT_READ 1
@@ -274,14 +243,14 @@ static void mfile_put(struct mfile *m)
 }
 static u64 *pt_walk(u64 va, bool create)
 {
-	u64 *t = (u64 *)(read_cr3() & PTE_ADDR);
+	u64 *t = pt_root();
 	for (int lvl = 3; lvl > 0; lvl--) {
 		u64 idx = (va >> (12 + 9 * lvl)) & 511;
 		if (!(t[idx] & PTE_P)) {
 			if (!create) return NULL;
-			t[idx] = pmm_alloc_zero() | PTE_P | PTE_RW;
+			pte_set(&t[idx], pmm_alloc_zero() | PTE_TABLE);
 		}
-		if (t[idx] & PTE_PS) panic("pt_walk: huge page at %lx", va);
+		if (pte_block(t[idx])) panic("pt_walk: huge page at %lx", va);
 		t = (u64 *)(t[idx] & PTE_ADDR);
 	}
 	return &t[(va >> 12) & 511];
@@ -290,29 +259,27 @@ static u64 *pt_walk(u64 va, bool create)
 /* Device registers: physical address -> an uncached mapping above the user half (which ends at USER_END), so that they may
    sit anywhere in the physical address space (64-bit PCI BARs) and are never accessed through the cached identity map. */
 #define MMIO_VBASE 0x00007f8000000000UL
-static u64 map_device(u64 pa, u64 size, u64 cache)
+static u64 map_device(u64 pa, u64 size, u64 bits)
 {
 	static u64 next = MMIO_VBASE;
 	u64 f = irq_save();
 	u64 first = ALIGN_DOWN(pa, 1UL << 21), end = ALIGN_UP(pa + size, 1UL << 21), va = next;
 	next += end - first;
 	for (u64 p = first, v = va; p < end; p += 1UL << 21, v += 1UL << 21) {
-		u64 *t = (u64 *)(read_cr3() & PTE_ADDR);
+		u64 *t = pt_root();
 		for (int shift = 39; shift >= 30; shift -= 9) {
 			int i = (v >> shift) & 511;
-			if (!(t[i] & PTE_P)) t[i] = pmm_alloc_zero() | PTE_P | PTE_RW;
+			if (!(t[i] & PTE_P)) pte_set(&t[i], pmm_alloc_zero() | PTE_TABLE);
 			t = (u64 *)(t[i] & PTE_ADDR);
 		}
-		t[(v >> 21) & 511] = p | PTE_P | PTE_RW | PTE_PS | cache;
+		pte_set(&t[(v >> 21) & 511], p | bits);
 	}
 	irq_restore(f);
 	return va + (pa - first);
 }
 
-u64 mmio_map(u64 pa, u64 size) { return map_device(pa, size, 0x18); }      /* PCD | PWT: uncached */
-u64 mmio_map_wc(u64 pa, u64 size) { return map_device(pa, size, 1UL << 12); } /* PAT entry 4: write-combining */
-
-static u64 prot_flags(u32 prot) { return (prot & PROT_WRITE) ? (PTE_P | PTE_RW) : PTE_P; }
+u64 mmio_map(u64 pa, u64 size) { return map_device(pa, size, PTE_BLOCK_UC); }
+u64 mmio_map_wc(u64 pa, u64 size) { return map_device(pa, size, PTE_BLOCK_WC); }
 
 /* free frames and clear PTEs in [s,e) */
 #define FREE_BATCH 256
@@ -323,7 +290,7 @@ static void free_batch(u64 *b, int n)
 }
 static void unmap_range(u64 s, u64 e)
 {
-	u64 *pml4 = (u64 *)(read_cr3() & PTE_ADDR);
+	u64 *pml4 = pt_root();
 	u64 batch[FREE_BATCH]; int nb = 0;
 	u64 va = s;
 	bool shared = false;
@@ -473,7 +440,8 @@ static int file_fault(struct vma *v, u64 va)
 			if (*p & (PTE_P | PTE_KEPT)) continue;
 			u64 fr = fs_file_page(mf->file, (foff + (a - ws)) >> 12);
 			if (!fr) return a > va ? 0 : -1;
-			*p = fr | PTE_SHARED | (v->prot ? prot_flags(v->prot) : PTE_KEPT);
+			if (v->prot & PROT_EXEC) icache_sync(fr, PAGE_SIZE);
+			pte_set(p, fr | PTE_SHARED | (v->prot ? prot_flags(v->prot) : PTE_KEPT));
 		}
 		return 0;
 	}
@@ -495,7 +463,8 @@ static int file_fault(struct vma *v, u64 va)
 			if (have > 0) memcpy((void *)fr, buf + (a - ws), have);
 			memset((void *)fr + MAX(have, 0), 0, PAGE_SIZE - MAX(have, 0));
 		}
-		*p = fr | (x->prot ? prot_flags(x->prot) : PTE_KEPT);
+		icache_sync(fr, PAGE_SIZE); /* it may hold code, now or after an mprotect */
+		pte_set(p, fr | (x->prot ? prot_flags(x->prot) : PTE_KEPT));
 		resident++; stat_file_pages++;
 	}
 	kfree(buf);
@@ -563,9 +532,9 @@ long sys_mprotect(u64 addr, u64 len, u64 prot)
 		if (!p) { a = ALIGN_DOWN(a, 1UL << 21) + (1UL << 21) - PAGE_SIZE; continue; }
 		if (!(*p & (PTE_P | PTE_KEPT))) continue;
 		u64 want = prot ? prot_flags(prot) : PTE_KEPT;
-		if ((*p & (PTE_P | PTE_RW | PTE_KEPT)) == want) continue;
+		if ((*p & PTE_PROT) == want) continue;
 		if (*p & PTE_P) stale = true;
-		*p = (*p & (PTE_ADDR | PTE_SHARED)) | want;
+		pte_set(p, (*p & (PTE_ADDR | PTE_SHARED)) | want);
 	}
 	if (stale) tlb_shootdown();
 	vma_merge();
@@ -607,7 +576,7 @@ long sys_mremap(u64 old, u64 oldlen, u64 newlen, u64 flags, u64 newaddr)
 		u64 *p = pt_walk(old + o, false);
 		if (!p || !(*p & (PTE_P | PTE_KEPT))) continue;
 		u64 *q = pt_walk(at + o, true);
-		*q = *p; *p = 0;
+		pte_set(q, *p); *p = 0;
 	}
 	tlb_shootdown();
 	vma_remove(old, old + oldlen);
@@ -657,18 +626,19 @@ int vm_fault(u64 addr, u64 err)
 	struct vma *v = vma_find(addr);
 	if (!v || !v->prot) return -1;
 	if ((err & 2) && !(v->prot & PROT_WRITE)) return -1;
+	if ((err & 16) && !(v->prot & PROT_EXEC)) return -1;
 	u64 va = ALIGN_DOWN(addr, PAGE_SIZE);
 	u64 *p = pt_walk(va, true);
 	if (*p & PTE_P) {
 		/* stale flags (e.g. after mprotect) */
-		*p = (*p & (PTE_ADDR | PTE_SHARED)) | prot_flags(v->prot);
-		invlpg(va);
+		pte_set(p, (*p & (PTE_ADDR | PTE_SHARED)) | prot_flags(v->prot));
+		tlb_flush_page(va);
 		return 0;
 	}
-	if (*p & PTE_KEPT) { *p = (*p & (PTE_ADDR | PTE_SHARED)) | prot_flags(v->prot); invlpg(va); return 0; }
+	if (*p & PTE_KEPT) { pte_set(p, (*p & (PTE_ADDR | PTE_SHARED)) | prot_flags(v->prot)); tlb_flush_page(va); return 0; }
 	fs_reclaim(); /* /data pages that are on the disk make room */
 	if (v->file) return file_fault(v, va);
-	*p = pmm_alloc_zero() | prot_flags(v->prot);
+	pte_set(p, pmm_alloc_zero() | prot_flags(v->prot));
 	resident++;
 	/* A thread that touches fresh pages one after the other (an allocation buffer, a new array) gets more of them with
 	   each fault, 2, 4 ... FA_MAX: faults are most of the traffic on the giant lock. Any other pattern gets one. */
@@ -679,7 +649,7 @@ int vm_fault(u64 addr, u64 err)
 	for (; a < e; a += PAGE_SIZE) {
 		p = pt_walk(a, true);
 		if (*p & (PTE_P | PTE_KEPT)) break;
-		*p = pmm_alloc_zero() | prot_flags(v->prot);
+		pte_set(p, pmm_alloc_zero() | prot_flags(v->prot));
 		resident++;
 	}
 	t->fa_next = a;

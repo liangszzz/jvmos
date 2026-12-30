@@ -15,7 +15,6 @@
 #define QD 64
 #define NSLOT 32
 #define MAXSEG 16
-#define VEC_NVME 0x70 /* one vector per controller */
 #define NCTRL 4
 
 struct sqe { u32 cdw0, nsid, rsvd[4]; u64 prp1, prp2; u32 cdw10, cdw11, cdw12, cdw13, cdw14, cdw15; };
@@ -24,6 +23,7 @@ struct nreq { volatile int busy, done; u32 status; struct waitq wq; u64 *prp; };
 struct queue { struct sqe *sq; volatile struct cqe *cq; u32 tail, head, phase, size, id; };
 
 struct nvme {
+	int vec;
 	volatile u8 *regs;
 	struct queue admq, ioq;
 	struct nreq reqs[NSLOT];
@@ -53,8 +53,7 @@ static void submit(struct nvme *c, struct queue *q, const struct sqe *e)
 /* the next completion of q, if there is one */
 static bool next_completion(struct nvme *c, struct queue *q, u32 *cid, u32 *status)
 {
-	__asm__ volatile("" ::: "memory");
-	u32 dw3 = q->cq[q->head].dw3;
+	u32 dw3 = __atomic_load_n(&q->cq[q->head].dw3, __ATOMIC_ACQUIRE);
 	if (((dw3 >> 16) & 1) != q->phase) return false;
 	__atomic_thread_fence(__ATOMIC_ACQUIRE);
 	*cid = dw3 & 0xffff; *status = dw3 >> 17;
@@ -70,7 +69,7 @@ static int wait_ready(struct nvme *c, u32 want, u64 timeout_ns)
 	while ((rd32(c, R_CSTS) & 1) != want) {
 		if (rd32(c, R_CSTS) & 2) return -1;
 		if (now_ns() > end) return -1;
-		__builtin_ia32_pause();
+		cpu_relax();
 	}
 	return 0;
 }
@@ -84,7 +83,7 @@ static int admin(struct nvme *c, struct sqe *e)
 	u32 id, st;
 	while (!next_completion(c, &c->admq, &id, &st)) {
 		if (now_ns() > end) return -1;
-		__builtin_ia32_pause();
+		cpu_relax();
 	}
 	return st ? -1 : 0;
 }
@@ -98,8 +97,8 @@ static void reap(struct nvme *c)
 
 static void nvme_irq(int vec)
 {
-	struct nvme *c = &ctrls[vec - VEC_NVME];
-	if (c->up) reap(c);
+	for (u32 i = 0; i < ARRAY_SIZE(ctrls); i++)
+		if (ctrls[i].up && ctrls[i].vec == vec) reap(&ctrls[i]);
 }
 
 static void queue_alloc(struct queue *q, u32 id, u32 size)
@@ -130,8 +129,9 @@ static int ctrl_init(int idx)
 	wr64(c, R_ASQ, (u64)c->admq.sq); wr64(c, R_ACQ, (u64)c->admq.cq);
 	wr32(c, R_CC, 1 | (6 << 16) | (4 << 20));
 	if (wait_ready(c, 1, timeout)) return -4;
-	bool msix = pci_msix(d, VEC_NVME + idx) == 0;
-	if (msix) irq_register(VEC_NVME + idx, nvme_irq);
+	u64 maddr, mdata;
+	bool msix = !arch_msi_alloc(d->bus << 8 | d->dev << 3 | d->fn, &c->vec, &maddr, &mdata) && pci_msix(d, maddr, mdata) == 0; /* one vector per controller */
+	if (msix) irq_register(c->vec, nvme_irq);
 
 	u8 *id = (u8 *)pmm_alloc_zero();
 	if (admin(c, &(struct sqe){ .cdw0 = 0x09, .cdw10 = 0x07 })) return -5;                     /* one I/O queue pair */

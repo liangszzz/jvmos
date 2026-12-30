@@ -81,7 +81,7 @@ void ioapic_mask(int gsi, bool masked)
 	IOAPIC[4] = masked ? (v | (1 << 16)) : (v & ~(1u << 16));
 }
 
-static void dump_regs(struct regs *r)
+void dump_regs(struct regs *r)
 {
 	kprintf("  rip %016lx rsp %016lx rflags %lx vec %lu err %lx cr2 %lx\n", r->rip, r->rsp, r->rflags, r->vec, r->err, read_cr2());
 	kprintf("  rax %016lx rbx %016lx rcx %016lx rdx %016lx\n", r->rax, r->rbx, r->rcx, r->rdx);
@@ -151,17 +151,7 @@ void interrupt_dispatch(struct regs *r)
 	if (user_rip(r->rip)) deliver_pending_signals(r);
 }
 
-/* ---------------- signals ---------------- */
-struct ksigaction { u64 handler, flags, restorer, mask; };
-static struct ksigaction sigacts[65];
-#define SA_SIGINFO 4
-#define SA_ONSTACK 0x08000000
-#define SA_RESETHAND 0x80000000
-#define SA_NODEFER 0x40000000
-#define SS_ONSTACK 1
-#define SS_DISABLE 2
-
-struct siginfo { s32 signo, errno_, code, pad; u64 addr; u8 rest[128 - 24]; };
+/* ---------------- signal frames ---------------- */
 struct sigcontext {
 	u64 r8, r9, r10, r11, r12, r13, r14, r15, rdi, rsi, rbp, rbx, rdx, rax, rcx, rsp, rip, eflags;
 	u16 cs, gs, fs, ss;
@@ -176,30 +166,11 @@ struct ucontext {
 struct rt_sigframe { u64 pretcode; struct ucontext uc; struct siginfo info; };
 
 
-int sig_trace;
-void force_signal(struct regs *r, int sig, int code, u64 addr)
-{
-	(void)r;
-	struct thread *t = current;
-	struct ksigaction *a = &sigacts[sig];
-	if (a->handler <= 1 || (t->sigmask & (1UL << (sig - 1)))) {
-		/* default action for a synchronous fault: the process dies */
-		kprintf("jvmos: fatal signal %d (code %d addr %lx) in thread %d\n", sig, code, addr, t->tid);
-		dump_regs(r);
-		poweroff(128 + sig);
-	}
-	t->sig_code[sig] = code; t->sig_addr[sig] = addr;
-	if (sig_trace) kprintf("sig: tid %d sig %d code %d addr %lx rip %lx\n", t->tid, sig, code, addr, r->rip);
-	t->sigpending |= 1UL << (sig - 1);
-}
+extern int sig_trace;
 
-extern void fpu_save(u8 *a);
-extern void fpu_restore(u8 *a);
-
-static void setup_frame(struct regs *r, int sig)
+void signal_frame(struct regs *r, int sig, struct ksigaction *a)
 {
 	struct thread *t = current;
-	struct ksigaction *a = &sigacts[sig];
 	u64 sp = r->rsp - 128;
 	if ((a->flags & SA_ONSTACK) && t->altstack_size && !(t->altstack_flags & SS_DISABLE) &&
 	    !(r->rsp >= t->altstack_sp && r->rsp < t->altstack_sp + t->altstack_size))
@@ -228,68 +199,9 @@ static void setup_frame(struct regs *r, int sig)
 	m->oldmask = t->sigmask; m->cr2 = t->sig_addr[sig]; m->fpstate = fpstate;
 	f->uc.sigmask = t->sigmask;
 	f->info.signo = sig; f->info.code = t->sig_code[sig]; f->info.addr = t->sig_addr[sig];
-	t->sigmask |= a->mask;
-	if (!(a->flags & SA_NODEFER)) t->sigmask |= 1UL << (sig - 1);
-	u64 handler = a->handler;
-	if (a->flags & SA_RESETHAND) a->handler = 0;
-	r->rip = handler; r->rsp = sp;
+	r->rip = a->handler; r->rsp = sp;
 	r->rdi = sig; r->rsi = (u64)&f->info; r->rdx = (u64)&f->uc; r->rax = 0;
 	r->rflags &= ~(0x400UL | 0x100UL); /* DF, TF */
-	t->sig_code[sig] = 0; t->sig_addr[sig] = 0;
-}
-
-void deliver_pending_signals(struct regs *r)
-{
-	struct thread *t = current;
-	u64 p;
-	while ((p = t->sigpending & ~t->sigmask)) {
-		int sig = __builtin_ctzl(p) + 1;
-		t->sigpending &= ~(1UL << (sig - 1));
-		struct ksigaction *a = &sigacts[sig];
-		if (a->handler == 1) continue; /* SIG_IGN */
-		if (a->handler == 0) {
-			if (sig == 17 || sig == 23 || sig == 28) continue; /* CHLD URG WINCH: ignore */
-			kprintf("jvmos: thread %d killed by signal %d\n", t->tid, sig);
-			poweroff(128 + sig);
-		}
-		setup_frame(r, sig);
-	}
-}
-
-long sys_rt_sigaction(int sig, const void *act, void *oact, size_t sz)
-{
-	(void)sz;
-	if (sig < 1 || sig > 64 || sig == 9 || sig == 19) return act ? -22 : 0;
-	if (oact) memcpy(oact, &sigacts[sig], sizeof(struct ksigaction));
-	if (act) memcpy(&sigacts[sig], act, sizeof(struct ksigaction));
-	return 0;
-}
-
-long sys_rt_sigprocmask(int how, const u64 *set, u64 *oset, size_t sz)
-{
-	(void)sz;
-	struct thread *t = current;
-	if (oset) *oset = t->sigmask;
-	if (set) {
-		u64 s = *set & ~((1UL << 8) | (1UL << 18)); /* KILL, STOP */
-		if (how == 0) t->sigmask |= s;
-		else if (how == 1) t->sigmask &= ~s;
-		else if (how == 2) t->sigmask = s;
-		else return -22;
-	}
-	return 0;
-}
-
-long sys_sigaltstack(const void *ss_, void *oss_)
-{
-	struct thread *t = current;
-	struct { u64 sp; s32 flags, pad; u64 size; } *ss = (void *)ss_, *oss = oss_;
-	if (oss) { oss->sp = t->altstack_sp; oss->size = t->altstack_size; oss->flags = t->altstack_size ? t->altstack_flags : SS_DISABLE; }
-	if (ss) {
-		if (ss->flags & SS_DISABLE) { t->altstack_size = 0; t->altstack_flags = SS_DISABLE; }
-		else { t->altstack_sp = ss->sp; t->altstack_size = ss->size; t->altstack_flags = 0; }
-	}
-	return 0;
 }
 
 long sys_rt_sigreturn(struct regs *r)
@@ -307,18 +219,3 @@ long sys_rt_sigreturn(struct regs *r)
 	return r->rax;
 }
 
-long sys_tgkill(int tgid, int tid, int sig)
-{
-	(void)tgid;
-	struct thread *t = find_thread(tid);
-	if (!t) return -3; /* ESRCH */
-	if (sig == 0) return 0;
-	if (sig < 1 || sig > 64) return -22;
-	if (!(t->sigpending & (1UL << (sig - 1)))) { t->sig_code[sig] = -6 /* SI_TKILL */; t->sig_addr[sig] = 0; }
-	t->sigpending |= 1UL << (sig - 1);
-	/* running on another CPU: an IPI makes it deliver the signal when the interrupt returns */
-	if (t->on_cpu >= 0 && t->on_cpu != (int)this_cpu()->id) ipi_resched(t->on_cpu);
-	if (t->state == T_BLOCKED && !(t->sigmask & (1UL << (sig - 1))) && t->futex_addr) wake(t, 2);
-	else if (t->state == T_BLOCKED && !(t->sigmask & (1UL << (sig - 1))) && t->wake_at && !t->waiting_on) wake(t, 2);
-	return 0;
-}
