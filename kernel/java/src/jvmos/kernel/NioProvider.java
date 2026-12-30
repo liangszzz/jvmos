@@ -139,6 +139,7 @@ public final class NioProvider extends SelectorProvider {
     static int stackIp(InetAddress a) {
         byte[] b = a.getAddress();
         if (a.isLoopbackAddress() || a.isAnyLocalAddress()) return Kernel.localIp;
+        if (b.length == 4 && ((b[0] & 255) << 24 | (b[1] & 255) << 16 | (b[2] & 255) << 8 | b[3] & 255) == Kernel.shownIp) return Kernel.localIp;
         if (b.length == 16) return Ipv6.own(b) ? Kernel.localIp : Ipv6.handle(b, false, null); // 0 (table full): no route
         return ((b[0] & 255) << 24) | ((b[1] & 255) << 16) | ((b[2] & 255) << 8) | (b[3] & 255);
     }
@@ -161,7 +162,7 @@ public final class NioProvider extends SelectorProvider {
 
     /** This machine's end of a connection with {@code peer}. */
     static InetSocketAddress local(int peer, int port) {
-        if (!Ipv6.is(peer)) return addr(Kernel.localIp, port);
+        if (!Ipv6.is(peer)) return addr(Kernel.shownIp, port);
         try { return new InetSocketAddress(InetAddress.getByAddress(Ipv6.source(peer)), port); }
         catch (UnknownHostException e) { throw new IllegalStateException(e); }
     }
@@ -179,6 +180,7 @@ public final class NioProvider extends SelectorProvider {
         private final ArrayDeque<Sock> q = new ArrayDeque<>();
         private ServerSocket adapter;
         private volatile boolean loopbackOnly; // bound to 127.x: connections from outside are refused
+        private volatile boolean published;    // the container's launcher was told of the port
 
         Srv(NioProvider p) { super(p); prov = p; }
 
@@ -196,6 +198,7 @@ public final class NioProvider extends SelectorProvider {
             this.backlog = Math.max(backlog > 0 ? backlog : 128, 1024); // like Linux's somaxconn: a burst of connections must not lose SYNs just because Tomcat asked for 100
             port = p;
             loopbackOnly = local instanceof InetSocketAddress ia && ia.getAddress() != null && ia.getAddress().isLoopbackAddress();
+            if (!loopbackOnly) { Box.listening(true, "tcp", p); published = Admin.binding != Thread.currentThread(); }
             return this;
         }
 
@@ -233,6 +236,7 @@ public final class NioProvider extends SelectorProvider {
         protected void implCloseSelectableChannel() {
             int p = port;
             if (p >= 0) net().acceptors.remove(p, this);
+            if (published) Box.listening(false, "tcp", p);
             Sock[] left;
             synchronized (q) { left = q.toArray(new Sock[0]); q.clear(); }
             for (Sock s : left) Kernel.post(() -> net().abort(s.c));
@@ -242,7 +246,7 @@ public final class NioProvider extends SelectorProvider {
 
         public SocketAddress getLocalAddress() throws IOException {
             if (!isOpen()) throw new ClosedChannelException();
-            return port < 0 ? null : addr(loopbackOnly ? 0x7f000001 : Kernel.localIp, port);
+            return port < 0 ? null : addr(loopbackOnly ? 0x7f000001 : Kernel.shownIp, port);
         }
         public <T> ServerSocketChannel setOption(SocketOption<T> name, T value) { return this; }
         @SuppressWarnings("unchecked")
@@ -273,8 +277,8 @@ public final class NioProvider extends SelectorProvider {
                         public void setSoTimeout(int t) { timeout = t; }
                         public int getSoTimeout() { return timeout; }
                         public int getLocalPort() { return me.port; }
-                        public InetAddress getInetAddress() { return me.port < 0 ? null : addr(Kernel.localIp, me.port).getAddress(); }
-                        public SocketAddress getLocalSocketAddress() { return me.port < 0 ? null : addr(Kernel.localIp, me.port); }
+                        public InetAddress getInetAddress() { return me.port < 0 ? null : addr(Kernel.shownIp, me.port).getAddress(); }
+                        public SocketAddress getLocalSocketAddress() { return me.port < 0 ? null : addr(Kernel.shownIp, me.port); }
                         public boolean isBound() { return me.port >= 0; }
                         public boolean isClosed() { return !me.isOpen(); }
                         public void close() throws IOException { me.close(); }
@@ -480,7 +484,9 @@ public final class NioProvider extends SelectorProvider {
                 throw new ConnectException("Permission denied: " + ips + ":" + ia.getPort() + " is not granted");
             }
             if (MAX_CONNS > 0 && LIVE.get() >= MAX_CONNS) { refusedByQuota++; throw new ConnectException("Connection quota exceeded"); }
-            int dst = stackIp(ia.getAddress()), port = ia.getPort();
+            int port = ia.getPort(), own = stackIp(ia.getAddress());
+            // nobody listens on this port in here: it may be another container of the pod
+            int dst = own == Kernel.localIp && Box.NEIGHBOURS != 0 && !net().acceptors.containsKey(port) && !net().services.containsKey(port) ? Box.NEIGHBOURS : own;
             remote = ia; connecting = true;
             LIVE.incrementAndGet(); counted.set(true);
             Kernel.post(() -> {
@@ -645,6 +651,7 @@ public final class NioProvider extends SelectorProvider {
         private final ArrayDeque<Pkt> q = new ArrayDeque<>();
         private int qBytes;
         private volatile int lport; // 0: not bound
+        private volatile boolean published; // the container's launcher was told of the port
         private volatile InetSocketAddress remote; // set when connected
         // multicast
         private final Set<Integer> joined = ConcurrentHashMap.newKeySet();
@@ -763,6 +770,7 @@ public final class NioProvider extends SelectorProvider {
             int got = onLoop(() -> net().udpBind(w, this, share));
             if (got < 0) throw new BindException(w == 0 ? "No free UDP port" : "Address already in use");
             lport = got;
+            if (w != 0 && !loopbackOnly) { published = true; Box.listening(true, "udp", w); }
             return this;
         }
 
@@ -859,7 +867,7 @@ public final class NioProvider extends SelectorProvider {
         public java.nio.channels.DatagramChannel disconnect() throws IOException { if (!isOpen()) throw new ClosedChannelException(); remote = null; return this; }
         public boolean isConnected() { return remote != null; }
         public SocketAddress getRemoteAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return remote; }
-        public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return lport == 0 ? null : addr(Kernel.localIp, lport); }
+        public SocketAddress getLocalAddress() throws IOException { if (!isOpen()) throw new ClosedChannelException(); return lport == 0 ? null : addr(Kernel.shownIp, lport); }
 
         public int ready(int ops) {
             int r = 0;
@@ -871,6 +879,7 @@ public final class NioProvider extends SelectorProvider {
         protected void implCloseSelectableChannel() {
             int lp = lport;
             lport = 0;
+            if (published) Box.listening(false, "udp", lp);
             UDP_LIVE.decrementAndGet();
             synchronized (memberships) {
                 for (Membership m : memberships) m.valid = false;
@@ -893,7 +902,7 @@ public final class NioProvider extends SelectorProvider {
                     @Override public boolean isBound() { return me.lport != 0; }
                     @Override public boolean isConnected() { return me.remote != null; }
                     @Override public boolean isClosed() { return !me.isOpen(); }
-                    @Override public SocketAddress getLocalSocketAddress() { return me.lport == 0 ? null : addr(Kernel.localIp, me.lport); }
+                    @Override public SocketAddress getLocalSocketAddress() { return me.lport == 0 ? null : addr(Kernel.shownIp, me.lport); }
                     @Override public int getLocalPort() { return me.lport; }
                     @Override public SocketAddress getRemoteSocketAddress() { return me.remote; }
                     @Override public java.nio.channels.DatagramChannel getChannel() { return me; }

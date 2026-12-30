@@ -430,6 +430,7 @@ long sys_mmap(u64 addr, u64 len, u64 prot, u64 flags, s64 fd, u64 off)
 		struct file *nf = NULL;
 		nf = fs_fget(fd);
 		if (!nf) return -9;
+		if ((flags & MAP_SHARED) && (prot & 2) && fs_file_no_shared_writes(nf)) { fs_fput(nf); return -19; /* ENODEV */ }
 		mf = kmalloc(sizeof *mf);
 		mf->file = nf; mf->refs = 1; /* this reference is dropped below */
 		mf->shared = (flags & MAP_SHARED) && fs_file_shared(nf);

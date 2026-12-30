@@ -136,6 +136,7 @@ static void ds_set_dirty(struct vnode *v, u64 pg)
 void fs_reclaim(void)
 {
 	static bool active;
+	if (p9_root() && pmm_free_pages() < 16384) { u64 f = irq_save(); p9_reclaim(4096); irq_restore(f); } /* what was read from the container's files */
 	if (!ds_on || pmm_free_pages() >= ds_low) return;
 	u64 f = irq_save();
 	if (!active) {

@@ -1,0 +1,21 @@
+# jvmos in place of a container's JVM (kernel/container): Docker and Kubernetes (kind) under KVM.
+name: kernel-container
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: [kernel/container/**, kernel/platform/**, kernel/java/**, kernel/tools/mkroot.sh, kernel/tests/container/**, kernel/tests/container-test.sh, .github/workflows/kernel-container.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: {group: "kernel-container-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo chmod 666 /dev/kvm
+      - name: Build the image
+        run: docker build -q -t jvmos-runtime -f kernel/container/Dockerfile . && docker images jvmos-runtime
+      - name: Test
+        run: IMAGE=jvmos-runtime NETS=user kernel/tests/container-test.sh

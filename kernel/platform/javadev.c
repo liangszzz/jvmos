@@ -79,6 +79,13 @@ long jv_syscall(u64 nr, long a0, long a1, long a2)
 	case 1016: /* jv_adjust_clock(ns): step the wall clock */
 		boot_wall_ns += a0;
 		return 0;
+	case 1017: { /* jv_log(text, length): a line for the kernel's console */
+		char b[256];
+		int n = MIN((u64)a1, sizeof b - 1);
+		memcpy(b, (void *)a0, n); b[n] = 0;
+		kprintf("%s\n", b);
+		return 0;
+	}
 	case 1015: {
 		extern bool nvme_owns(int bdf); /* is the NVMe function at a0 the platform layer's (root or /data)? */
 		return nvme_owns(a0);

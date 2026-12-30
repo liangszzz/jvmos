@@ -24,6 +24,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *   jvmos.main    main class of an ordinary Java application to run on the class path, on top of the NIO
  *                 provider (-Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider), e.g. Spring Boot's
  *                 org.springframework.boot.loader.launch.JarLauncher; jvmos.args = its arguments (space separated)
+ *   jvmos.container  the machine stands in for a container: see {@link Box}
+ *   jvmos.mtu     largest IP packet of the network (default 1500)
  */
 public final class Kernel {
     /** Something that answers HTTP GETs on one port. */
@@ -35,11 +37,13 @@ public final class Kernel {
         default void release() { }
     }
 
-    static void log(String s) { System.out.println("[jvmos] " + s); }
+    static void log(String s) { if (Box.ON) Box.console("[jvmos] " + s); else System.out.println("[jvmos] " + s); }
 
     // ---- shared with the NIO provider: other threads hand work to the packet loop through this queue
     static volatile NetStack net;
     static volatile int localIp;
+    /** The address the application is told it has: localIp, or with {@code -Djvmos.ip.shown} the one others reach it at. */
+    static volatile int shownIp;
     private static final java.util.concurrent.ConcurrentLinkedQueue<Runnable> cmds = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private static volatile boolean loopSleeping;
 
@@ -110,6 +114,7 @@ public final class Kernel {
         int ip = lease != null ? lease.ip() : NetStack.parseIp(System.getProperty("jvmos.ip", "10.98.0.2"));
         NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
         Kernel.net = net; Kernel.localIp = ip;
+        shownIp = System.getProperty("jvmos.ip.shown") == null ? ip : NetStack.parseIp(System.getProperty("jvmos.ip.shown"));
         net.gw = NetStack.parseIp(System.getProperty("jvmos.gw", "0.0.0.0")); // next hop for off-link destinations (QEMU user networking: 10.0.2.2)
         net.mask = NetStack.parseIp(System.getProperty("jvmos.mask", "255.255.255.0"));
         if (lease != null) { // what was set by hand wins
@@ -120,7 +125,7 @@ public final class Kernel {
             log("dhcp: " + Dhcp.text(ip) + " mask " + Dhcp.text(net.mask) + " gateway " + Dhcp.text(net.gw) + " dns " + System.getProperty("jvmos.dns", "-")
                     + ", lease " + lease.leaseSec() + " s");
         }
-        Sys.netif(ip, net.mask, nic.mac); // what the platform reports to NetworkInterface
+        Sys.netif(shownIp, net.mask, nic.mac); // what the platform reports to NetworkInterface
         net.v6 = Ipv6.start(net);
         if (net.v6 != null) { net.v6.solicitRouter(); log(net.v6.describe()); }
         if (NioProvider.class.getName().equals(System.getProperty("java.nio.channels.spi.SelectorProvider"))) {
@@ -139,7 +144,7 @@ public final class Kernel {
     static synchronized void startLoop() {
         if (loopStarted) return;
         loopStarted = true;
-        Thread.ofPlatform().name("jvmos-net").start(() -> runLoop(network.nic(), network.net()));
+        Thread.ofPlatform().name("jvmos-net").daemon(Box.ON).start(() -> runLoop(network.nic(), network.net()));
     }
 
     private static void runLoop(VirtioNet nic, NetStack net) {
@@ -198,6 +203,16 @@ public final class Kernel {
             if (nio) Admin.start();
             else if (Integer.getInteger("jvmos.admin.port", 0) > 0) log("admin: needs -Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider");
         };
+        if (Box.ON && mainClass != null) {
+            startLoop();
+            Thread s = Thread.ofPlatform().daemon().name("jvmos-services").start(services); // its threads are daemons too
+            s.join();
+            heapLimit();
+            Sys.groupJoin();
+            try { Box.runMain(mainClass, args); }
+            catch (Throwable t) { Box.<RuntimeException>rethrow(t); } // the java launcher reports it: exit code 1
+            return;
+        }
         if (mainClass == null) Thread.ofPlatform().name("jvmos-services").start(services);
         else {
             String a = System.getProperty("jvmos.args", "").trim();
@@ -256,9 +271,13 @@ public final class Kernel {
                 try { Thread.sleep(50); } catch (InterruptedException e) { }
             }
         });
+        heapLimit();
+        if (!loopStarted) runLoop(nic, net);
+    }
+
+    private static void heapLimit() {
         for (String kv : System.getProperty("jvmos.main.quota", "").split(","))
             if (kv.trim().startsWith("heap:")) Guard.limitPct = Integer.parseInt(kv.trim().substring(5));
-        if (!loopStarted) runLoop(nic, net);
     }
 
     static void loadApp(Path dir, String name, Set<Integer> ports, NetStack net) throws Exception {

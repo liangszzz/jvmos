@@ -176,6 +176,7 @@ static long inotify_add(long fd, const char *path, u32 mask)
 	struct vnode *v;
 	long r = lookup_at(AT_FDCWD, path, WALK_FOLLOW, &v, NULL);
 	if (r < 0) return r;
+	if (v->fs == FS_9P) return E(ENOSYS); /* nobody says when the host changes something: better an error than silence */
 	for (struct watch *w = in->watches; w; w = w->next)
 		if (w->v == v) { w->mask = mask; return w->wd; }
 	struct watch *w = kzalloc(sizeof *w);

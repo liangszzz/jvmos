@@ -3,7 +3,7 @@ CC = gcc
 CFLAGS = -O2 -g -std=gnu11 -ffreestanding -fno-pic -fno-pie -mno-red-zone -mgeneral-regs-only \
 	-fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -fno-omit-frame-pointer \
 	-Wall -Wextra -Wno-unused-parameter -Wno-unused-function
-OBJS = entry.o smp.o main.o lib.o mm.o sched.o time.o irq.o syscall.o exec.o javadev.o acpi.o fbcon.o iommu.o mb2.o blk.o pci.o nvme.o balloon.o ext4.o fs.o
+OBJS = entry.o smp.o main.o lib.o mm.o sched.o time.o irq.o syscall.o exec.o javadev.o acpi.o fbcon.o iommu.o mb2.o blk.o pci.o nvme.o balloon.o ext4.o fs.o p9.o vcon.o
 
 all: jvmos.elf
 
@@ -14,7 +14,7 @@ fontdata.h: mkfont.py $(FONT)
 	python3 mkfont.py $(FONT) > $@
 fbcon.o: fontdata.h
 
-fs.o: procfs.inc events.inc dstore.inc
+fs.o: procfs.inc events.inc dstore.inc deploy.inc
 entry.o: entry.S
 	$(CC) -c $< -o $@
 

@@ -3,8 +3,8 @@
 #define JV_FS_H
 #include "kernel.h"
 
-enum { FS_E4 = 1, FS_TMP, FS_DEV };
-enum { DV_NONE = 0, DV_ROOT, DV_NULL, DV_ZERO, DV_RANDOM, DV_CONSOLE, DV_SOCK, DV_PIPE, DV_INOTIFY };
+enum { FS_E4 = 1, FS_TMP, FS_DEV, FS_9P };
+enum { DV_NONE = 0, DV_ROOT, DV_NULL, DV_ZERO, DV_RANDOM, DV_CONSOLE, DV_SOCK, DV_PIPE, DV_INOTIFY, DV_OUT };
 #define VF_PROC 1 /* generated, read-only */
 
 #define S_IFMT 0170000
@@ -25,6 +25,7 @@ struct vnode {
 	u32 mode, uid, gid, nlink, flags;
 	u64 ino, size, nblocks; /* nblocks in 512-byte units */
 	s64 atime, mtime, ctime;
+	u32 mtime_ns; /* 9p only */
 	u32 rdev;
 	int refs; /* open files + mounts (tmpfs frees at 0 once unlinked) */
 	struct vnode *hnext;
@@ -69,6 +70,34 @@ long e4_readlink(struct vnode *v, char *buf, int max);
 long e4_readdir(struct vnode *dir, u64 *cookie, int (*emit)(void *ctx, u64 ino, int dtype, const char *name, int len), void *ctx);
 void e4_stats(void);
 
+/* p9.c: the file system of the container the machine runs in */
+extern int proc_uid, proc_gid;
+int p9_init(u64 base, int gsi);
+struct vnode *p9_root(void);
+long p9_lookup(struct vnode *dir, const char *name, int len, bool last, struct vnode **out);
+long p9_refresh(struct vnode *v, u64 max_age);
+long p9_open(struct vnode *v, int acc);
+void p9_close(struct vnode *v);
+long p9_read(struct vnode *v, u8 *dst, u64 off, u64 len);
+long p9_write(struct vnode *v, const u8 *src, u64 off, u64 len);
+long p9_setattr(struct vnode *v, u32 mask, u32 mode, u64 size, const s64 *times);
+long p9_fsync(struct vnode *v);
+long p9_statfs(struct vnode *v, u64 *bsize, u64 *blocks, u64 *bfree, u64 *bavail);
+long p9_readlink(struct vnode *v, char *buf, int max);
+long p9_readdir(struct vnode *v, u64 *cookie, int (*emit)(void *ctx, u64 ino, int dtype, const char *name, int len), void *ctx);
+long p9_create(struct vnode *dir, const char *name, u32 flags, u32 mode, struct vnode **out);
+long p9_mkdir(struct vnode *dir, const char *name, u32 mode);
+long p9_symlink(struct vnode *dir, const char *name, const char *target);
+long p9_unlink(struct vnode *dir, const char *name, bool isdir);
+long p9_rename(struct vnode *od, const char *on, struct vnode *nd, const char *nn);
+void p9_reclaim(u64 need);
+
+/* vcon.c: standard output and standard error, each a virtio console of its own */
+int vcon_init(u64 base, int gsi);
+bool vcon_up(int i);
+void vcon_write(int i, const char *s, u64 n);
+void vcon_drain(void);
+
 /* fs.c */
 struct file;
 void fs_boot(const char *devices);
@@ -80,6 +109,7 @@ long fs_file_pread(struct file *f, void *buf, u64 len, u64 off);
 void fs_data_sync(void); /* commit /data to its disk */
 /* shared mappings of tmpfs files (mm.c): the file's own pages are mapped */
 bool fs_file_shared(struct file *f);
+bool fs_file_no_shared_writes(struct file *f); /* a writable shared mapping would lose what is stored in it */
 void fs_file_map(struct file *f, int delta);
 u64 fs_file_page(struct file *f, u64 index);
 

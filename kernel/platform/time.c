@@ -105,6 +105,19 @@ static u64 calibrate_tsc(const char **how)
 		if (p >= want) { *how = "the ACPI PM timer"; return (rdtsc() - t0) * 3579545UL / p / 1000; }
 	}
 	u32 latch = 1193182 / 20;
+	if (inb(0x61) == 0xff) { /* no such port (QEMU microvm): nothing says when channel 2 is done; watch channel 0 count */
+		outb(0x43, 0x34); /* channel 0, lo/hi, mode 2 */
+		outb(0x40, 0); outb(0x40, 0);
+		u64 t = rdtsc(), ticks = 0, n = 0;
+		for (u16 last = 0; ticks < latch;) {
+			outb(0x43, 0); /* latch the count */
+			u16 now = inb(0x40); now |= inb(0x40) << 8;
+			ticks += (u16)(last - now); last = now;
+			if (++n > 100000000UL) panic("no timer to calibrate the TSC with");
+		}
+		*how = "the PIT";
+		return (rdtsc() - t) * 1193182UL / ticks / 1000;
+	}
 	outb(0x61, (inb(0x61) & ~2) | 1); /* gate channel 2, speaker off */
 	outb(0x43, 0xb0);                 /* channel 2, lo/hi, mode 0 */
 	outb(0x42, latch & 0xff); outb(0x42, latch >> 8);

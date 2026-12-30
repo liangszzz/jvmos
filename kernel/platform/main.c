@@ -4,7 +4,10 @@
 
 static char cmdline[2048];
 static char devices[1024];
-static char *argv[64], *envp[96];
+static char *argv[64];
+#define MAXENV 4096
+static char *envp[MAXENV + 1];
+char hostname[65] = "jvmos";
 static int argc, envc;
 static int show_stats;
 extern void syscall_trace(int on);
@@ -62,13 +65,18 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jv.sigtrace=", 12)) { extern int sig_trace; sig_trace = strtol(tok + 12, NULL, 10); }
 		else if (!strncmp(tok, "jv.slice=", 9)) { extern u64 timeslice_ns; timeslice_ns = strtol(tok + 9, NULL, 10) * 1000; }
 		else if (!strncmp(tok, "jv.javadev=", 11)) { extern u64 java_dev_base; java_dev_base = !strncmp(tok + 11, "net", 3) ? 1 : (u64)strtol(tok + 11, NULL, 16); }
-		else if (!strncmp(tok, "jv.env=", 7)) { if (envc < 63) envp[envc++] = tok + 7; }
+		else if (!strncmp(tok, "jv.env=", 7)) { if (envc < MAXENV) envp[envc++] = tok + 7; }
+		else if (!strncmp(tok, "jv.uid=", 7)) { extern int proc_uid; proc_uid = strtol(tok + 7, NULL, 10); }
+		else if (!strncmp(tok, "jv.gid=", 7)) { extern int proc_gid; proc_gid = strtol(tok + 7, NULL, 10); }
+		else if (!strcmp(tok, "jv.tmp=host")) { extern bool tmp_outside; tmp_outside = true; }
 	}
 	argv[argc] = NULL; envp[envc] = NULL;
 }
 
 /* What the application disk says about starting Java: /deploy/jvmos.conf holds options and properties (a java argument file),
- * /deploy/env lines NAME=value for the environment (secrets go there: unlike the command line they are not printed). */
+ * /deploy/env lines NAME=value for the environment (secrets go there: unlike the command line they are not printed).
+ * For a container (container/): the directory is /.jvmos, the variables end in a zero byte each, so that a value may have
+ * lines, and there are the files cwd (where to start) and hostname. */
 static bool has(const u8 *buf, size_t len, const char *what)
 {
 	size_t n = strlen(what);
@@ -93,18 +101,29 @@ static void deployment(void)
 		if (has(buf, len, "-javaagent:") && argc > 1) argv_insert(1 + (argv[1] && strstr(argv[0], "ld-linux") ? 1 : 0), "-javaagent:/jvmos/jvmos-net.jar");
 		kfree(buf);
 	}
-	if (fs_read_all("/deploy/env", &buf, &len) >= 0) {
+	extern struct vnode *p9_root(void);
+	bool box = p9_root() != NULL;
+	if (box && fs_read_all("/.jvmos/hostname", &buf, &len) >= 0) { len = MIN(len, sizeof hostname - 1); memcpy(hostname, buf, len); hostname[len] = 0; kfree(buf); }
+	if (box && fs_read_all("/.jvmos/cwd", &buf, &len) >= 0) {
+		extern long fs_chdir(const char *path);
+		buf[len] = 0;
+		long r = fs_chdir((char *)buf);
+		if (r < 0) kprintf("jvmos: cannot start in %s: error %ld\n", buf, -r);
+		kfree(buf);
+	}
+	if (box) envc = 0; /* the container's own, complete */
+	if (fs_read_all(box ? "/.jvmos/env" : "/deploy/env", &buf, &len) >= 0) {
 		char *text = kmalloc(len + 1); /* stays: envp points into it */
 		memcpy(text, buf, len); text[len] = 0;
 		kfree(buf);
 		for (char *p = text; *p;) {
 			char *line = p;
-			while (*p && *p != '\n') p++;
+			while (*p && (*p != '\n' || box)) p++;
 			char *end = p;
-			if (*p) p++;
-			while (end > line && end[-1] == '\r') end--;
+			if (*p || (box && p < text + len)) p++;
+			while (!box && end > line && end[-1] == '\r') end--;
 			*end = 0;
-			if (*line && *line != '#' && strchr(line, '=') && envc < 95) envp[envc++] = line;
+			if (*line && (*line != '#' || box) && strchr(line, '=') && envc < MAXENV) envp[envc++] = line;
 		}
 		envp[envc] = NULL;
 	}
@@ -116,6 +135,7 @@ void jv_shutdown(int code)
 {
 	sti();
 	{ extern void fs_data_sync(void); fs_data_sync(); }
+	{ extern void vcon_drain(void); vcon_drain(); }
 	cli();
 	if (show_stats) {
 		extern volatile u64 stat_syscalls, stat_pf, stat_irqs, stat_switches;
@@ -250,11 +270,13 @@ static void console_watch(void *arg)
 		sleep_until(now_ns() + 100000000UL);
 		irq_restore(f);
 		while (inb(0x3fd) != 0xff && (inb(0x3fd) & 1)) {
-			if (inb(0x3f8) != 3) continue;
+			u8 key = inb(0x3f8);
+			extern long sys_tgkill(int tgid, int tid, int sig);
+			if (key == 0x1c) sys_tgkill(1, 1, 3); /* Ctrl-\: SIGQUIT, on which the JVM prints what its threads do */
+			if (key != 3) continue;
 			if (asked) { kprintf("jvmos: stopping now\n"); jv_shutdown(130); }
 			asked = true;
 			kprintf("jvmos: stop requested on the console, sending SIGTERM\n");
-			extern long sys_tgkill(int tgid, int tid, int sig);
 			sys_tgkill(1, 1, 15);
 		}
 	}

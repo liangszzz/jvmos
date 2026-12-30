@@ -6,7 +6,8 @@ JAVA_HOME=${JAVA_HOME:-/data/jdk/current}
 OUT=$KROOT/out
 ROOT=$OUT/rootfs
 IMG=${IMG:-$OUT/root.ext4}
-SIZE=${SIZE:-768M}
+SIZE=${SIZE:-768M}   # min: as small as the contents allow
+APPS=${APPS-$KROOT/tests/apps} # sources of applications for /app
 JRE=${JRE:-$OUT/jre}   # jlink output dir (a separate one for a bigger module set)
 APP_JARS=${APP_JARS:-}  # extra jars copied to /app
 MODULES=${MODULES:-java.base,java.instrument,java.logging,java.management,jdk.httpserver,jdk.management}
@@ -40,14 +41,19 @@ echo "root:x:0:" > "$ROOT/etc/group"
 echo jvmos > "$ROOT/etc/hostname"
 
 # applications
-if [ -d "$KROOT/tests/apps" ]; then
+if [ -n "$APPS" ] && [ -d "$APPS" ]; then
   rm -rf "$OUT/app-classes"; mkdir -p "$OUT/app-classes"
-  javac --release 25 -d "$OUT/app-classes" $(find "$KROOT/tests/apps" -name '*.java')
+  javac --release 25 -d "$OUT/app-classes" $(find "$APPS" -name '*.java')
   cp -a "$OUT/app-classes/." "$ROOT/app/"
 fi
 [ -n "$APP_JARS" ] && cp $APP_JARS "$ROOT/app/"
 [ -d "$OUT/java-root" ] && cp -a "$OUT/java-root/." "$ROOT/"
 
 rm -f "$IMG"
-mke2fs -q -t ext4 -L jvroot -d "$ROOT" "$IMG" "$SIZE"
+if [ "$SIZE" = min ]; then
+  mke2fs -q -t ext4 -O ^has_journal -m 0 -L jvroot -d "$ROOT" "$IMG" $(($(du -sm "$ROOT" | cut -f1) * 5 / 4 + 32))M
+  resize2fs -M "$IMG" >/dev/null 2>&1
+else
+  mke2fs -q -t ext4 -L jvroot -d "$ROOT" "$IMG" "$SIZE"
+fi
 du -sh "$ROOT"; ls -lh "$IMG"

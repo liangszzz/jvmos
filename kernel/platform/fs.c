@@ -68,6 +68,7 @@ static void ds_truncate(struct vnode *v, u64 size);
 static long ds_commit(void);
 static bool ds_mapped; /* a file under /data is or was mapped: every commit has to look for stores */
 static struct vnode dv_null, dv_zero, dv_random, dv_urandom, dv_console;
+static struct vnode dv_out[2]; /* standard output and error, when they are not the console */
 static u64 next_tino = 1;
 
 static s64 wall_s(void) { return wall_ns() / 1000000000UL; }
@@ -239,6 +240,7 @@ static void tmp_truncate(struct vnode *v, u64 size)
 	fs_notify_modify(v);
 }
 
+bool fs_file_no_shared_writes(struct file *f) { return f->vn->fs == FS_9P; }
 bool fs_file_shared(struct file *f) { return f->vn->fs == FS_TMP && S_ISREG(f->vn->mode) && !(f->vn->vflags & VF_PROC); }
 void fs_file_map(struct file *f, int delta) { f->vn->nmaps += delta; if (delta > 0) { f->vn->mapped = true; if (f->vn->pid) ds_mapped = true; } }
 u64 fs_file_page(struct file *f, u64 index)
@@ -288,9 +290,21 @@ static void dev_init(void)
 #include "procfs.inc"
 
 /* ---------------- generic vnode operations ---------------- */
+bool tmp_outside; /* jv.tmp=host: /tmp is a volume of the container */
 static struct vnode *mount_at(struct vnode *dir, const char *n, int len)
 {
 	if (dir != vroot) return NULL;
+	if (dir->fs == FS_9P) { /* the container's own root: only what the machine needs lies over it */
+		if (len == 6 && !memcmp(n, ".jvmos", 6)) return deploy_root;
+		if (len == 3 && !memcmp(n, "tmp", 3) && !tmp_outside) return tmp_root;
+		if (len == 3 && !memcmp(n, "dev", 3)) return dev_root;
+		if (len == 4 && !memcmp(n, "proc", 4)) return proc_root;
+		static const struct { const char *name; int len; } own[] = { { "jre", 3 }, { "jvmos", 5 }, { "lib", 3 }, { "lib64", 5 } };
+		struct vnode *v;
+		for (int i = 0; i < 4; i++)
+			if (len == own[i].len && !memcmp(n, own[i].name, len) && e4_lookup(e4_root(), n, len, &v) == 0) return v;
+		return NULL;
+	}
 	if (len == 3 && !memcmp(n, "tmp", 3)) return tmp_root;
 	if (len == 3 && !memcmp(n, "dev", 3)) return dev_root;
 	if (len == 4 && !memcmp(n, "data", 4)) return data_root; /* the applications' directory: cwd and home */
@@ -298,11 +312,12 @@ static struct vnode *mount_at(struct vnode *dir, const char *n, int len)
 	if (len == 4 && !memcmp(n, "proc", 4)) return proc_root;
 	return NULL;
 }
-static long vn_lookup(struct vnode *dir, const char *n, int len, struct vnode **out)
+static long vn_lookup(struct vnode *dir, const char *n, int len, bool last, struct vnode **out)
 {
 	if (!S_ISDIR(dir->mode)) return E(ENOTDIR);
 	struct vnode *m = mount_at(dir, n, len);
 	if (m) { *out = m; return 0; }
+	if (dir->fs == FS_9P) return dir == vroot && len == 3 && !memcmp(n, "sys", 3) ? E(ENOENT) /* describes the host */ : p9_lookup(dir, n, len, last, out);
 	if (dir->fs == FS_E4) return e4_lookup(dir, n, len, out);
 	if (dir->fs == FS_TMP) { struct vnode *v = tmp_lookup(dir, n, len); if (!v) return E(ENOENT); *out = v; return 0; }
 	struct vnode *v = dir->dev == DV_ROOT ? dev_lookup(n, len) : NULL;
@@ -314,6 +329,7 @@ static long vn_readlink(struct vnode *v, char *buf, int max)
 {
 	if (!S_ISLNK(v->mode)) return E(EINVAL);
 	if (v->fs == FS_E4) return e4_readlink(v, buf, max);
+	if (v->fs == FS_9P) return p9_readlink(v, buf, max);
 	int n = MIN((int)strlen(v->target), max);
 	memcpy(buf, v->target, n);
 	return n;
@@ -322,11 +338,13 @@ static long vn_readlink(struct vnode *v, char *buf, int max)
 /* ---------------- path walk ---------------- */
 #define WALK_FOLLOW 1
 #define WALK_PARENT 2 /* the last component may be missing: *out = NULL, *pdir/last describe it */
+#define WALK_RAW 4 /* the container's root without what lies over it */
 struct walk { char bufa[PATHMAX], bufb[PATHMAX], np[PATHMAX]; struct vnode *stk[64]; int plen[64]; };
 
 /* Resolve `path` (relative to `base`, an absolute resolved path). *np receives the resolved path. */
 static long walk_path(const char *base, const char *path, int flags, struct vnode **out, struct vnode **pdir, char *last, char *np_out)
 {
+	bool raw = flags & WALK_RAW;
 	struct walk *w = kmalloc(sizeof *w);
 	long rc = 0;
 	struct vnode *res = NULL;
@@ -358,7 +376,7 @@ static long walk_path(const char *base, const char *path, int flags, struct vnod
 			continue;
 		}
 		struct vnode *cur = w->stk[depth], *child = NULL;
-		long r = vn_lookup(cur, c, len, &child);
+		long r = raw && depth == 0 ? p9_lookup(cur, c, len, lastc, &child) : vn_lookup(cur, c, len, lastc, &child);
 		if (r < 0) {
 			if (r == E(ENOENT) && lastc && (flags & WALK_PARENT)) {
 				if (pdir) *pdir = cur;
@@ -425,6 +443,7 @@ void fs_fput(struct file *f)
 	struct vnode *v = f->vn;
 	v->refs--;
 	tmp_release(v);
+	if (v->fs == FS_9P && v->refs == 0) p9_close(v);
 	if (v->fs == FS_DEV && v->dev == DV_SOCK && v->refs == 0) kfree(v);
 	else if (v->fs == FS_DEV && v->dev == DV_PIPE && v->refs == 0) pipe_release(v);
 	else if (v->fs == FS_DEV && v->dev == DV_INOTIFY && v->refs == 0) inotify_release(v);
@@ -468,7 +487,10 @@ static long lookup_at(long dfd, const char *path, int flags, struct vnode **out,
 	const char *base;
 	long r = base_of(dfd, path, &base);
 	if (r < 0) return r;
-	return walk_path(base, path, flags, out, NULL, NULL, np);
+	r = walk_path(base, path, flags, out, NULL, NULL, np);
+	/* a library that the root image does not have may be one of the container's */
+	if (r == E(ENOENT) && vroot->fs == FS_9P && !strncmp(path, "/lib", 4)) r = walk_path(base, path, flags | WALK_RAW, out, NULL, NULL, np);
+	return r;
 }
 
 /* ---------------- data transfer ---------------- */
@@ -476,6 +498,7 @@ static long vn_read(struct vnode *v, void *buf, u64 off, u64 len)
 {
 	if (S_ISDIR(v->mode)) return E(EISDIR);
 	if (v->fs == FS_E4) return e4_read(v, buf, off, len);
+	if (v->fs == FS_9P) return p9_read(v, buf, off, len);
 	if (v->fs == FS_TMP) return tmp_read(v, buf, off, len);
 	switch (v->dev) {
 	case DV_ZERO: memset(buf, 0, len); return len;
@@ -489,7 +512,9 @@ static long vn_write(struct vnode *v, const void *buf, u64 off, u64 len)
 	if (S_ISDIR(v->mode)) return E(EISDIR);
 	if (v->fs == FS_E4) return E(EROFS);
 	if (v->fs == FS_TMP) return tmp_write(v, buf, off, len);
+	if (v->fs == FS_9P) return p9_write(v, buf, off, len);
 	if (v->dev == DV_CONSOLE) { console_write(buf, len); return len; }
+	if (v->dev == DV_OUT) { vcon_write(v - dv_out, buf, len); return len; }
 	if (v->dev == DV_SOCK) return E(ENOSYS);
 	return len;
 }
@@ -513,7 +538,7 @@ static long do_write(long fd, const void *buf, u64 len, s64 off)
 	if ((f->flags & O_ACCMODE) == 0) return E(EBADF);
 	f->refs++;
 	u64 pos = off >= 0 ? (u64)off : f->pos;
-	if (off < 0 && (f->flags & O_APPEND) && f->vn->fs == FS_TMP) pos = f->vn->size;
+	if (off < 0 && (f->flags & O_APPEND) && (f->vn->fs == FS_TMP || f->vn->fs == FS_9P)) pos = f->vn->size;
 	long r = f->vn->fs == FS_DEV && f->vn->dev == DV_PIPE ? pipe_write(f, buf, len) : vn_write(f->vn, buf, pos, len);
 	if (r > 0 && off < 0 && f->vn->fs != FS_DEV) f->pos = pos + r;
 	fs_fput(f);
@@ -576,14 +601,14 @@ struct xstat {
 	u64 dev, ino, nlink; u32 mode, uid, gid, pad0; u64 rdev; s64 size, blksize, blocks;
 	u64 atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns; s64 unused[3];
 };
-static u64 vn_blocks(struct vnode *v) { return v->fs == FS_E4 ? v->nblocks : (v->size + 511) / 512; }
-static u64 vn_dev(struct vnode *v) { return v->fs == FS_E4 ? 0x801 : v->fs == FS_TMP ? 0x802 : 0x5; }
+static u64 vn_blocks(struct vnode *v) { return v->fs == FS_E4 || v->fs == FS_9P ? v->nblocks : (v->size + 511) / 512; }
+static u64 vn_dev(struct vnode *v) { return v->fs == FS_E4 ? 0x801 : v->fs == FS_TMP ? 0x802 : v->fs == FS_9P ? 0x803 : 0x5; }
 static void fill_stat(struct xstat *x, struct vnode *v)
 {
 	memset(x, 0, sizeof *x);
 	x->dev = vn_dev(v); x->ino = v->ino; x->nlink = v->nlink; x->mode = v->mode; x->uid = v->uid; x->gid = v->gid;
 	x->rdev = v->rdev; x->size = v->size; x->blksize = 4096; x->blocks = vn_blocks(v);
-	x->atime = v->atime; x->mtime = v->mtime; x->ctime = v->ctime;
+	x->atime = v->atime; x->mtime = v->mtime; x->ctime = v->ctime; x->mtime_ns = v->mtime_ns;
 }
 struct statx_ts { s64 sec; u32 nsec; s32 pad; };
 struct xstatx {
@@ -596,7 +621,7 @@ static void fill_statx(struct xstatx *x, struct vnode *v)
 	memset(x, 0, sizeof *x);
 	x->mask = 0x7ff; x->blksize = 4096; x->nlink = v->nlink; x->uid = v->uid; x->gid = v->gid; x->mode = v->mode;
 	x->ino = v->ino; x->size = v->size; x->blocks = vn_blocks(v);
-	x->atime.sec = v->atime; x->mtime.sec = v->mtime; x->ctime.sec = v->ctime; x->btime.sec = v->ctime;
+	x->atime.sec = v->atime; x->mtime.sec = v->mtime; x->ctime.sec = v->ctime; x->btime.sec = v->ctime; x->mtime.nsec = v->mtime_ns;
 	x->rdev_major = (v->rdev >> 8) & 0xfff; x->rdev_minor = v->rdev & 0xff;
 	x->dev_major = 0; x->dev_minor = vn_dev(v);
 }
@@ -642,6 +667,11 @@ static long do_getdents(long fd, u8 *buf, u64 cap)
 		u64 ck = f->pos;
 		r = e4_readdir(v, &ck, emit_dirent, &d);
 		if (r == 0 && d.used == 0 && ck < v->size) r = E(EINVAL); /* buffer too small for one entry */
+		f->pos = ck;
+	} else if (v->fs == FS_9P) {
+		u64 ck = f->pos, was = ck;
+		r = p9_readdir(v, &ck, emit_dirent, &d);
+		if (r == 0 && d.used == 0 && ck != was) r = E(EINVAL);
 		f->pos = ck;
 	} else {
 		u64 idx = 0, want = f->pos;
@@ -696,8 +726,13 @@ static long do_open(long dfd, const char *path, long flags, long mode)
 		if (v) { if (flags & O_EXCL) return E(EEXIST); }
 		else {
 			if (!pd || !last[0]) return E(EINVAL);
-			if (pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(EROFS);
-			v = tmp_create(pd, last, S_IFREG | (mode & ~umask_v & 07777));
+			if (pd->fs == FS_9P) {
+				r = p9_create(pd, last, flags & (O_EXCL | O_TRUNC), mode & ~umask_v & 07777, &v);
+				if (r < 0) return r;
+			} else {
+				if (pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(EROFS);
+				v = tmp_create(pd, last, S_IFREG | (mode & ~umask_v & 07777));
+			}
 			size_t l = strlen(np);
 			if (l + strlen(last) + 2 < PATHMAX) { if (l != 1) np[l++] = '/'; strcpy(np + l, last); }
 		}
@@ -715,7 +750,14 @@ static long do_open(long dfd, const char *path, long flags, long mode)
 	if (S_ISDIR(v->mode) && acc != 0) return E(EISDIR);
 	if (v->fs == FS_E4 && (acc != 0 || (flags & O_TRUNC))) return E(EROFS);
 	if ((flags & O_TRUNC) && v->fs == FS_TMP && S_ISREG(v->mode)) tmp_truncate(v, 0);
-	return fd_install(file_new(v, flags & ~(O_CREAT | O_EXCL | O_TRUNC), np), 0, flags & O_CLOEXEC);
+	struct file *nf = file_new(v, flags & ~(O_CREAT | O_EXCL | O_TRUNC), np);
+	if (v->fs == FS_9P) {
+		p9_refresh(v, 1000000); /* what others wrote before this open is seen */
+		r = p9_open(v, acc);
+		if (!r && (flags & O_TRUNC) && S_ISREG(v->mode) && v->size) r = p9_setattr(v, 8, 0, 0, NULL);
+		if (r < 0) { fs_fput(nf); return r; }
+	}
+	return fd_install(nf, 0, flags & O_CLOEXEC);
 }
 
 static long do_mkdir(long dfd, const char *path, long mode)
@@ -725,6 +767,7 @@ static long do_mkdir(long dfd, const char *path, long mode)
 	if (r < 0) return r;
 	if (ex) return E(EEXIST);
 	if (!pd || !last[0]) return E(EINVAL);
+	if (pd->fs == FS_9P) return p9_mkdir(pd, last, mode & ~umask_v & 07777);
 	if (pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(EROFS);
 	tmp_create(pd, last, S_IFDIR | (mode & ~umask_v & 07777));
 	return 0;
@@ -735,6 +778,7 @@ static long do_unlink(long dfd, const char *path, bool dir)
 	long r = split_parent(dfd, path, &pd, last, &v);
 	if (r < 0) return r;
 	if (!v || !pd) return E(ENOENT);
+	if (pd->fs == FS_9P) return v->fs == FS_9P ? p9_unlink(pd, last, dir) : E(16 /* EBUSY */);
 	if (pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(pd->fs == FS_E4 ? EROFS : EACCES);
 	if (dir && !S_ISDIR(v->mode)) return E(ENOTDIR);
 	if (!dir && S_ISDIR(v->mode)) return E(EISDIR);
@@ -750,6 +794,7 @@ static long do_rename(long odfd, const char *op, long ndfd, const char *np)
 	if (!ov) return E(ENOENT);
 	r = split_parent(ndfd, np, &npd, nl, &nv);
 	if (r < 0) return r;
+	if (opd->fs == FS_9P && npd->fs == FS_9P && ov->fs == FS_9P) return nl[0] ? p9_rename(opd, ol, npd, nl) : E(EINVAL);
 	if (opd->fs != FS_TMP || npd->fs != FS_TMP) return E(opd->fs == FS_E4 || npd->fs == FS_E4 ? EROFS : EXDEV);
 	if ((opd->vflags | npd->vflags | ov->vflags) & VF_PROC) return E(EACCES);
 	if (!nl[0]) return E(EINVAL);
@@ -765,6 +810,7 @@ static long do_symlink(const char *target, long dfd, const char *path)
 	long r = split_parent(dfd, path, &pd, last, &ex);
 	if (r < 0) return r;
 	if (ex) return E(EEXIST);
+	if (pd && pd->fs == FS_9P) return p9_symlink(pd, last, target);
 	if (!pd || pd->fs != FS_TMP || (pd->vflags & VF_PROC)) return E(EROFS);
 	struct vnode *v = tmp_new(S_IFLNK | 0777);
 	v->target = kstrndup(target, strlen(target));
@@ -790,7 +836,10 @@ static long do_sleep(const s64 *ts /* sec, nsec; NULL = until a signal */)
 /* ---------------- boot ---------------- */
 static void fs_setup_stdio(void)
 {
-	for (int i = 0; i < 3; i++) fdt[i] = file_new(&dv_console, i == 0 ? 0 : 1, NULL);
+	for (int i = 0; i < 3; i++) {
+		struct vnode *v = i == 0 && vcon_up(0) ? &dv_null : i && vcon_up(i - 1) ? &dv_out[i - 1] : &dv_console;
+		fdt[i] = file_new(v, i == 0 ? 0 : 1, NULL);
+	}
 }
 
 /* GSI of virtio-mmio transport 0 when the command line does not say (QEMU microvm: 5; with ACPI + PCIe: 16): jv.virtio_irq_base= */
@@ -802,6 +851,8 @@ bool root_nvme; /* jv.root=nvme: the root is on NVMe even if there are virtio di
 static bool virtio_probe(u64 base, int gsi, bool have_blk, bool *took_blk)
 {
 	u32 id = *(volatile u32 *)(base + 8);
+	if (id == 9) { p9_init(base, gsi); return have_blk; }
+	if (id == 3) { vcon_init(base, gsi); return have_blk; }
 	if (id == 5) { extern int balloon_init(u64 base); balloon_init(base); return have_blk; }
 	if (id == 1 && (base == java_dev_base || java_dev_base == 1)) { jdev_add(base, gsi); java_dev_base = base; return have_blk; }
 	if (id == 2 && !have_blk && !root_nvme && blk_init(base, gsi) == 0) { *took_blk = true; return true; }
@@ -845,15 +896,19 @@ void fs_boot(const char *devices)
 	}
 	if (!have_blk) panic("no root disk (virtio-blk or NVMe)");
 	if (e4_mount() < 0) panic("cannot mount the root file system");
-	vroot = e4_root();
+	vroot = p9_root() ? p9_root() : e4_root();
 	dev_init();
+	for (int i = 0; i < 2; i++) {
+		dv_out[i].fs = FS_DEV; dv_out[i].dev = DV_OUT; dv_out[i].mode = S_IFCHR | 0620; dv_out[i].ino = 20 + i;
+		dv_out[i].nlink = 1; dv_out[i].rdev = 0x0501; dv_out[i].refs = 1;
+	}
 	data_root = tmp_new(S_IFDIR | 0755); data_root->refs = 1; data_root->tparent = vroot;
 	deploy_root->tparent = vroot;
 	proc_init();
 	proc_root->tparent = vroot;
 	if (data_nvme || app_nvme) blk_probe_nvme(data_nvme, app_nvme);
 	ds_mount();
-	strcpy(cwd_path, "/data");
+	strcpy(cwd_path, p9_root() ? "/" : "/data");
 	fs_setup_stdio();
 	kprintf("jvmos: native root (ext4 read-only, tmpfs on /tmp and /data) ready in %lu ms\n", (now_ns() - t0) / 1000000);
 }
@@ -864,6 +919,7 @@ long fs_read_all(const char *path, u8 **buf, size_t *len)
 	long r = lookup_at(AT_FDCWD, path, WALK_FOLLOW, &v, NULL);
 	if (r < 0) return r;
 	if (!S_ISREG(v->mode)) return E(EINVAL);
+	if (v->fs == FS_9P && (r = p9_open(v, 0)) < 0) return r;
 	u8 *b = kmalloc(v->size + 1);
 	r = vn_read(v, b, 0, v->size);
 	if (r < 0) { kfree(b); return r; }
@@ -907,9 +963,18 @@ static long do_chdir_path(long dfd, const char *path)
 	strcpy(cwd_path, np);
 	return 0;
 }
+long fs_chdir(const char *path) { return do_chdir_path(AT_FDCWD, path); }
 static long do_statfs(struct vnode *v, u8 *buf)
 {
 	memset(buf, 0, 120);
+	if (v->fs == FS_9P) {
+		u64 bs, n[3];
+		long r = p9_statfs(v, &bs, &n[0], &n[1], &n[2]);
+		if (r < 0) return r;
+		*(u64 *)(buf + 0) = 0x01021997; *(u64 *)(buf + 8) = bs; *(u64 *)(buf + 16) = n[0]; *(u64 *)(buf + 24) = n[1]; *(u64 *)(buf + 32) = n[2];
+		*(u64 *)(buf + 56) = 255; *(u64 *)(buf + 64) = bs;
+		return 0;
+	}
 	u64 type = v->fs == FS_E4 ? 0xEF53 : v->fs == FS_TMP ? 0x01021994 : 0x1373;
 	*(u64 *)(buf + 0) = type; *(u64 *)(buf + 8) = 4096;
 	if (v->fs == FS_TMP) { *(u64 *)(buf + 16) = pmm_total_pages(); *(u64 *)(buf + 24) = pmm_free_pages(); *(u64 *)(buf + 32) = pmm_free_pages(); }
@@ -1022,6 +1087,10 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 		struct vnode *v; long r = lookup_at(dfd, (void *)(nr == 21 ? a0 : a1), WALK_FOLLOW, &v, NULL);
 		if (r < 0) return r;
 		if ((nr == 21 ? a1 : a2) & 2 && v->fs == FS_E4) return E(EROFS);
+		if (v->fs == FS_9P && proc_uid) { /* the host checks as this user when the file is opened */
+			int want = (nr == 21 ? a1 : a2) & 7, bits = (int)v->uid == proc_uid ? v->mode >> 6 : (int)v->gid == proc_gid ? v->mode >> 3 : v->mode;
+			if (want & ~bits) return E(EACCES);
+		}
 		return 0;
 	}
 	case 22: return make_pair((int *)a0, false, 0);
@@ -1057,10 +1126,10 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 	case 73: { GETF(a0); return 0; } /* flock: one process, nothing to exclude (Java file locks use fcntl) */
 	case 26: /* msync */
 	case 162: return ds_commit();
-	case 74: case 75: { GETF(a0); return f->vn->pid ? ds_commit() : 0; } /* fsync, fdatasync */
-	case 76: { struct vnode *v; long r = lookup_at(AT_FDCWD, (void *)a0, WALK_FOLLOW, &v, NULL); if (r < 0) return r; if (v->fs != FS_TMP) return E(EROFS); tmp_truncate(v, a1); return 0; }
-	case 77: { GETF(a0); if (f->vn->fs != FS_TMP) return E(f->vn->fs == FS_E4 ? EROFS : EINVAL); tmp_truncate(f->vn, a1); return 0; }
-	case 285: { GETF(a0); if (f->vn->fs == FS_TMP && !a1 && (u64)(a2 + a3) > f->vn->size) tmp_truncate(f->vn, a2 + a3); return 0; }
+	case 74: case 75: { GETF(a0); return f->vn->fs == FS_9P ? p9_fsync(f->vn) : f->vn->pid ? ds_commit() : 0; } /* fsync, fdatasync */
+	case 76: { struct vnode *v; long r = lookup_at(AT_FDCWD, (void *)a0, WALK_FOLLOW, &v, NULL); if (r < 0) return r; if (v->fs == FS_9P) return p9_setattr(v, 8, 0, a1, NULL); if (v->fs != FS_TMP) return E(EROFS); tmp_truncate(v, a1); return 0; }
+	case 77: { GETF(a0); if (f->vn->fs == FS_9P) return p9_setattr(f->vn, 8, 0, a1, NULL); if (f->vn->fs != FS_TMP) return E(f->vn->fs == FS_E4 ? EROFS : EINVAL); tmp_truncate(f->vn, a1); return 0; }
+	case 285: { GETF(a0); if (f->vn->fs == FS_9P) { if (a1) return E(95 /* EOPNOTSUPP */); return (u64)(a2 + a3) > f->vn->size ? p9_setattr(f->vn, 8, 0, a2 + a3, NULL) : 0; } if (f->vn->fs == FS_TMP && !a1 && (u64)(a2 + a3) > f->vn->size) tmp_truncate(f->vn, a2 + a3); return 0; }
 	case 79: { size_t l = strlen(cwd_path) + 1; if ((size_t)a1 < l) return E(34); memcpy((void *)a0, cwd_path, l); return l; }
 	case 80: return do_chdir_path(AT_FDCWD, (void *)a0);
 	case 81: { GETF(a0); if (!S_ISDIR(f->vn->mode) || !f->path) return E(ENOTDIR); strcpy(cwd_path, f->path); return 0; }
@@ -1085,7 +1154,23 @@ long fs_syscall(u64 nr, long a0, long a1, long a2, long a3, long a4, long a5, bo
 		if (r < 0) return r;
 		return vn_readlink(v, buf, sz);
 	}
-	case 90: case 91: case 92: case 93: case 94: case 260: case 268: case 280: return 0; /* modes, owners, times: accepted, not kept */
+	case 90: case 91: case 268: { /* chmod, fchmod, fchmodat */
+		struct vnode *v;
+		if (nr == 91) { GETF(a0); v = f->vn; }
+		else { long r = lookup_at(nr == 90 ? AT_FDCWD : a0, (void *)(nr == 90 ? a0 : a1), WALK_FOLLOW, &v, NULL); if (r < 0) return r; }
+		return v->fs == FS_9P ? p9_setattr(v, 1, (nr == 268 ? a2 : a1) & 07777, 0, NULL) : 0;
+	}
+	case 280: { /* utimensat */
+		struct vnode *v;
+		if (!a1) { GETF(a0); v = f->vn; }
+		else { long r = lookup_at(a0, (void *)a1, a3 & AT_SYMLINK_NOFOLLOW ? 0 : WALK_FOLLOW, &v, NULL); if (r < 0) return r; }
+		if (v->fs != FS_9P) return 0;
+		const s64 *ts = (void *)a2;
+		u32 mask = 0;
+		for (int i = 0; i < 2; i++) if (!ts || ts[2 * i + 1] != 0x3ffffffe /* UTIME_OMIT */) mask |= (16 << i) | (ts && ts[2 * i + 1] != 0x3fffffff /* UTIME_NOW */ ? 128 << i : 0);
+		return mask ? p9_setattr(v, mask, 0, 0, ts) : 0;
+	}
+	case 92: case 93: case 94: case 260: return 0; /* owners (and in memory also modes and times): accepted, not kept */
 	case 95: { u32 o = umask_v; umask_v = a0 & 0777; return o; }
 	case 137: { struct vnode *v; long r = lookup_at(AT_FDCWD, (void *)a0, WALK_FOLLOW, &v, NULL); return r < 0 ? r : do_statfs(v, (void *)a1); }
 	case 138: { GETF(a0); return do_statfs(f->vn, (void *)a1); }

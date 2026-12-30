@@ -259,7 +259,8 @@ void syscall_dispatch(struct regs *r)
 	SYS(39) /* getpid */ ret = 1; break;
 	SYS(110) /* getppid */ ret = 0; break;
 	SYS(186) /* gettid */ ret = t->tid; break;
-	SYS(102) SYS(104) SYS(107) SYS(108) /* get[e]uid/gid */ ret = 0; break;
+	SYS(102) SYS(107) /* get[e]uid */ { extern int proc_uid; ret = proc_uid; break; }
+	SYS(104) SYS(108) /* get[e]gid */ { extern int proc_gid; ret = proc_gid; break; }
 	SYS(105) SYS(106) SYS(109) SYS(112) SYS(111) SYS(121) ret = 0; break;
 	SYS(115) /* getgroups */ ret = 0; break;
 	SYS(203) /* sched_setaffinity */ ret = 0; break;
@@ -277,7 +278,7 @@ void syscall_dispatch(struct regs *r)
 	SYS(63) /* uname */ {
 		char *u = (void *)a0;
 		memset(u, 0, 65 * 6);
-		strcpy(u, "Linux"); strcpy(u + 65, "jvmos"); strcpy(u + 130, "6.18.0-jvmos");
+		strcpy(u, "Linux"); { extern char hostname[]; strcpy(u + 65, hostname); } strcpy(u + 130, "6.18.0-jvmos");
 		strcpy(u + 195, "#1 jvmos"); strcpy(u + 260, "x86_64"); strcpy(u + 325, "(none)");
 		ret = 0;
 		break;
@@ -305,7 +306,7 @@ void syscall_dispatch(struct regs *r)
 	SYS(324) /* membarrier */ ret = a0 == 0 ? 0 : 0; break;
 	SYS(135) /* personality */ ret = 0; break;
 	SYS(125) SYS(126) /* capget capset */ ret = 0; break;
-	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) SYS(1007) SYS(1008) SYS(1009) SYS(1010) SYS(1011) SYS(1012) SYS(1013) SYS(1014) SYS(1015) SYS(1016) { extern long jv_syscall(u64, long, long, long); ret = jv_syscall(nr, a0, a1, a2); break; }
+	SYS(1000) SYS(1001) SYS(1002) SYS(1003) SYS(1004) SYS(1005) SYS(1006) SYS(1007) SYS(1008) SYS(1009) SYS(1010) SYS(1011) SYS(1012) SYS(1013) SYS(1014) SYS(1015) SYS(1016) SYS(1017) { extern long jv_syscall(u64, long, long, long); ret = jv_syscall(nr, a0, a1, a2); break; }
 	default:
 		ret = E(ENOSYS);
 		if (verbose || trace_syscalls) kprintf("jvmos: unimplemented syscall %lu (tid %d, rip %lx)\n", nr, t->tid, r->rcx);

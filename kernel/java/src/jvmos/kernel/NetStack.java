@@ -30,7 +30,9 @@ final class NetStack {
     /** Where frames go. Returns false if the link cannot take the frame right now (queue full). */
     interface Link { boolean send(byte[] frame, int len); }
 
-    static final int MSS = 1460, RCV_BUF = 256 * 1024, RCV_WSCALE = 4, SND_BUF_MAX = 1 << 20, MAX_HEADER = 8192;
+    /** Largest IP packet the network carries (jvmos.mtu): overlay networks have less than 1500. */
+    static final int MTU = Math.max(576, Math.min(1500, Integer.getInteger("jvmos.mtu", 1500)));
+    static final int MSS = MTU - 40, RCV_BUF = 256 * 1024, RCV_WSCALE = 4, SND_BUF_MAX = 1 << 20, MAX_HEADER = 8192;
     static final int MAX_CONNS = Integer.getInteger("jvmos.tcp.maxConns", 65536), MAX_SYN_RCVD = 256, MAX_OOO_SEGS = 64, INIT_CWND_SEGS = 10;
     static final long MIN_RTO = 200_000_000L, MAX_RTO = 60_000_000_000L, INIT_RTO = 1_000_000_000L;
     static final long TIME_WAIT_NS = 2_000_000_000L, IDLE_NS = 120_000_000_000L;
@@ -777,7 +779,7 @@ final class NetStack {
         default void multicast(int group, int srcIp, int srcPort, byte[] d, int off, int len) { if (member(group)) datagram(srcIp, srcPort, d, off, len); }
     }
 
-    static final int MAX_UDP_PORTS = 512, MAX_UDP_PAYLOAD = 1472, ARP_WAIT_MAX = 8;
+    static final int MAX_UDP_PORTS = 512, MAX_UDP_PAYLOAD = MTU - 28, ARP_WAIT_MAX = 8;
     private final Map<Integer, Datagrams> udpPorts = new HashMap<>();
     private final Map<Integer, java.util.ArrayDeque<byte[]>> arpWait = new HashMap<>(); // next hop -> frames waiting for its MAC
     private int udpNext = 49152 + (int) (System.nanoTime() & 0x3fff);
@@ -884,6 +886,7 @@ final class NetStack {
     /** Send one datagram. 0: sent or queued for ARP; -1: no route; -2: too big. */
     int udpSend(int sport, int dst, int dport, byte[] d, int off, int len) {
         if (len > (Ipv6.is(dst) ? Ipv6.MAX_UDP_PAYLOAD : MAX_UDP_PAYLOAD)) return -2;
+        if (dst == ip && Box.NEIGHBOURS != 0 && !udpPorts.containsKey(dport)) dst = Box.NEIGHBOURS;
         int hop = nextHop(dst);
         if (hop == 0) return -1;
         int ulen = 8 + len, tot = 20 + ulen;

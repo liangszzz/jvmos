@@ -68,6 +68,13 @@ static void gen_self_stat(struct pbuf *b)
 	ps(b, " 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n");
 }
 static void gen_statm(struct pbuf *b) { pu(b, vm_vsize() / PAGE_SIZE); pc(b, ' '); pu(b, vm_resident_pages()); ps(b, " 0 0 0 0 0\n"); }
+/* what Files.getFileStore looks a file's mount up in */
+static void gen_mounts(struct pbuf *b)
+{
+	bool box = p9_root() != NULL;
+	ps(b, box ? "container / 9p rw 0 0\n" : "root / ext4 ro 0 0\ntmpfs /data tmpfs rw 0 0\n");
+	ps(b, "tmpfs /tmp tmpfs rw 0 0\n");
+}
 static void gen_cmdline(struct pbuf *b) { ps(b, "java"); pc(b, 0); }
 
 static struct vnode *proc_root, *proc_fd, *proc_fd_entry;
@@ -116,6 +123,8 @@ static void proc_init(void)
 	proc_add(self, "stat", S_IFREG | 0444, gen_self_stat);
 	proc_add(self, "statm", S_IFREG | 0444, gen_statm);
 	proc_add(self, "cmdline", S_IFREG | 0444, gen_cmdline);
+	proc_add(self, "mounts", S_IFREG | 0444, gen_mounts);
+	proc_add(proc_root, "mounts", S_IFREG | 0444, gen_mounts);
 	proc_fd = proc_add(self, "fd", S_IFDIR | 0500, NULL);
 	proc_fd_entry = proc_add(NULL, "", S_IFREG | 0400, NULL);
 }

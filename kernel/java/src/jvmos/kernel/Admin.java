@@ -24,7 +24,7 @@ import java.util.HexFormat;
  *   -Djvmos.admin.token.sha256=&lt;hex SHA-256 of the token&gt;      (the application can read this; it cannot derive the token)
  *   -Djvmos.admin.heapdump=true                                  optional: a heap dump holds everything in memory
  * </pre>
- * Every request needs "Authorization: Bearer &lt;token&gt;" except GET /health. GET /info, /threads, /histogram, /log, /heapdump;
+ * Every request needs "Authorization: Bearer &lt;token&gt;" except GET /health. GET /info, /metrics (Prometheus), /threads, /histogram, /log, /heapdump;
  * POST /gc, /shutdown (shutdown hooks run). HTTP without TLS: use it on a private network only, with a long random token.
  */
 final class Admin {
@@ -59,8 +59,10 @@ final class Admin {
         try { want = HexFormat.of().parseHex(hex); } catch (IllegalArgumentException e) { want = new byte[0]; }
         if (want.length != 32) { Kernel.log("admin: not started, jvmos.admin.token.sha256 must be the 64 hex digits of the token's SHA-256"); return; }
         boolean heapdump = Boolean.getBoolean("jvmos.admin.heapdump");
-        System.setOut(tee(System.out));
-        System.setErr(tee(System.err));
+        if (!Box.ON) { // a container's output is kept by whoever runs the container
+            System.setOut(tee(System.out));
+            System.setErr(tee(System.err));
+        }
         try {
             binding = Thread.currentThread();
             HttpServer s;
@@ -93,6 +95,7 @@ final class Admin {
         }
         switch (method + " " + path) {
             case "GET /info" -> reply(x, 200, info());
+            case "GET /metrics" -> reply(x, 200, metrics());
             case "GET /log" -> reply(x, 200, recent());
             case "GET /threads" -> {
                 Path f = Path.of("/tmp/jv-threads-" + System.nanoTime());
@@ -120,8 +123,34 @@ final class Admin {
                 Kernel.log("admin: shutdown requested by " + x.getRemoteAddress().getAddress().getHostAddress());
                 Thread.ofPlatform().start(() -> System.exit(0));
             }
-            default -> reply(x, 404, "GET /health /info /threads /histogram /log /heapdump, POST /gc /shutdown\n");
+            default -> reply(x, 404, "GET /health /info /metrics /threads /histogram /log /heapdump, POST /gc /shutdown\n");
         }
+    }
+
+    /** The machine's figures in the text format of Prometheus. */
+    private static String metrics() {
+        var os = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+        var mem = ManagementFactory.getMemoryMXBean();
+        StringBuilder b = new StringBuilder();
+        metric(b, "jvmos_cpus", "gauge", os.getAvailableProcessors());
+        metric(b, "jvmos_cpu_seconds_total", "counter", os.getProcessCpuTime() / 1e9);
+        metric(b, "jvmos_memory_total_bytes", "gauge", os.getTotalMemorySize());
+        metric(b, "jvmos_memory_free_bytes", "gauge", os.getFreeMemorySize());
+        metric(b, "jvmos_heap_used_bytes", "gauge", mem.getHeapMemoryUsage().getUsed());
+        metric(b, "jvmos_heap_max_bytes", "gauge", mem.getHeapMemoryUsage().getMax());
+        metric(b, "jvmos_nonheap_used_bytes", "gauge", mem.getNonHeapMemoryUsage().getUsed());
+        metric(b, "jvmos_platform_threads", "gauge", ManagementFactory.getThreadMXBean().getThreadCount());
+        metric(b, "jvmos_tcp_connections", "gauge", Kernel.net.connections());
+        metric(b, "jvmos_tcp_retransmits_total", "counter", Kernel.net.retransmits);
+        long n = 0, ms = 0;
+        for (var g : ManagementFactory.getGarbageCollectorMXBeans()) { n += Math.max(0, g.getCollectionCount()); ms += Math.max(0, g.getCollectionTime()); }
+        metric(b, "jvmos_gc_collections_total", "counter", n);
+        metric(b, "jvmos_gc_seconds_total", "counter", ms / 1e3);
+        return b.toString();
+    }
+    private static void metric(StringBuilder b, String name, String type, double v) {
+        b.append("# TYPE ").append(name).append(' ').append(type).append('\n').append(name).append(' ')
+                .append(v == Math.rint(v) && Math.abs(v) < 1e15 ? Long.toString((long) v) : Double.toString(v)).append('\n');
     }
 
     private static String info() {

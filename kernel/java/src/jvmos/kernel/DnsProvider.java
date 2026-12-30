@@ -30,8 +30,9 @@ import java.util.stream.Stream;
  *     NXDOMAIN for 5 s; each server gets two tries (1 s, then 2 s); the transaction id and the source port are random and the
  *     reply must come from the server's address and port and repeat the question.</li>
  * <li>Names without a dot ("localhost", the host name) go to the built-in resolver, so existing behaviour does not change.</li>
- * <li>Not supported: AAAA, reverse lookups (InetAddress.getHostName() returns the address), TCP fallback for truncated answers,
- *     search domains.</li>
+ * <li>{@code -Djvmos.dns.search=}, {@code -Djvmos.dns.ndots=}, {@code -Djvmos.hosts=}: search domains and a hosts file ({@link Box});
+ *     in a container names without a dot are asked for too.</li>
+ * <li>Not supported: AAAA, reverse lookups (InetAddress.getHostName() returns the address), TCP fallback for truncated answers.</li>
  * </ul>
  */
 public final class DnsProvider extends InetAddressResolverProvider {
@@ -68,21 +69,30 @@ public final class DnsProvider extends InetAddressResolverProvider {
         InetAddressResolver builtin = configuration.builtinResolver();
         return new InetAddressResolver() {
             public Stream<InetAddress> lookupByName(String host, LookupPolicy policy) throws UnknownHostException {
-                if (host.indexOf('.') < 0 || servers().isEmpty()) return builtin.lookupByName(host, policy);
+                List<byte[]> known = Box.hosts(host);
+                if (known != null && (policy.characteristics() & LookupPolicy.IPV4) != 0) return result(host, new Entry(known, 0, null));
+                if (host.indexOf('.') < 0 && !Box.ON || host.equalsIgnoreCase("localhost") || servers().isEmpty()) return builtin.lookupByName(host, policy);
                 if ((policy.characteristics() & LookupPolicy.IPV4) == 0) throw new UnknownHostException(host + ": no IPv6 on this network");
                 if ("off".equals(System.getProperty("jvmos.main.dns"))) throw new UnknownHostException(host + ": name resolution is not granted to the application");
-                String key = host.toLowerCase(java.util.Locale.ROOT);
-                if (key.endsWith(".")) key = key.substring(0, key.length() - 1);
-                long now = System.nanoTime() / 1_000_000L;
-                Entry e = CACHE.get(key);
-                if (e != null && e.expires > now) { cacheHits++; return result(host, e); }
-                e = resolve(key, host);
-                if (CACHE.size() >= CACHE_MAX) CACHE.clear();
-                CACHE.put(key, e);
+                Entry e = null;
+                for (String key : Box.candidates(host.toLowerCase(java.util.Locale.ROOT))) { // the name itself, unless there are search domains
+                    e = lookup(key, host);
+                    if (e.error == null || e.expires == 0) break; // found, or nobody answers: the next name would wait as long
+                }
                 return result(host, e);
             }
             public String lookupByAddress(byte[] addr) throws UnknownHostException { throw new UnknownHostException("reverse lookups are not supported"); }
         };
+    }
+
+    private static Entry lookup(String key, String host) throws UnknownHostException {
+        long now = System.nanoTime() / 1_000_000L;
+        Entry e = CACHE.get(key);
+        if (e != null && e.expires > now) { cacheHits++; return e; }
+        e = resolve(key, host);
+        if (CACHE.size() >= CACHE_MAX) CACHE.clear();
+        CACHE.put(key, e);
+        return e;
     }
 
     private static Stream<InetAddress> result(String host, Entry e) throws UnknownHostException {

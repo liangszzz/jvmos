@@ -63,7 +63,7 @@ void exec_start(int argc, char **argv, int envc, char **envp)
 	long st = sys_mmap(USER_STACK_TOP - ssize, ssize, 3, 0x32 | 0x20000, -1, 0);
 	if (st < 0) panic("exec: stack");
 	u64 sp = USER_STACK_TOP;
-	u64 aargv[64], aenvp[64];
+	u64 *aargv = kmalloc((argc + 1) * sizeof(u64)), *aenvp = kmalloc((envc + 1) * sizeof(u64));
 	for (int i = 0; i < argc; i++) aargv[i] = push_str(&sp, argv[i]);
 	for (int i = 0; i < envc; i++) aenvp[i] = push_str(&sp, envp[i]);
 	u64 plat = push_str(&sp, "x86_64");
@@ -89,6 +89,8 @@ void exec_start(int argc, char **argv, int envc, char **envp)
 	for (int i = 0; i < envc; i++) *p++ = aenvp[i];
 	*p++ = 0;
 	for (size_t i = 0; i < ARRAY_SIZE(aux); i++) { *p++ = aux[i][0]; *p++ = aux[i][1]; }
+
+	kfree(aargv); kfree(aenvp);
 
 	struct regs fr;
 	memset(&fr, 0, sizeof fr);

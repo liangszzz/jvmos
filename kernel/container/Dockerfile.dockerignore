@@ -1,0 +1,11 @@
+*
+!env.sh
+!kernel/platform
+!kernel/java
+!kernel/tools
+!kernel/container
+kernel/container/k8s
+**/*.o
+**/*.elf
+**/*.full
+**/lib

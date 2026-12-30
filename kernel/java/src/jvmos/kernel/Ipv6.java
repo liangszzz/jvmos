@@ -17,7 +17,7 @@ import java.util.Map;
  * <p>Not implemented: extension headers and fragments (dropped), MLD and IPv6 multicast for applications, privacy addresses.
  */
 final class Ipv6 {
-    static final int MSS = 1440, MAX_UDP_PAYLOAD = 1452;
+    static final int MSS = NetStack.MTU - 60, MAX_UDP_PAYLOAD = NetStack.MTU - 48;
     private static final int MAX_HANDLES = 4096;
 
     // ---------------------------------------------------------------- handles
