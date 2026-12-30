@@ -22,8 +22,8 @@ disks=()
 [ -z "${APP:-}" ] || disks+=(-drive "id=app,file=$APP,format=raw,if=none,snapshot=on" -device virtio-blk-device,drive=app)
 [ -z "${VOL:-}" ] || disks+=(-drive "id=vol,file=$VOL,format=raw,if=none" -device virtio-blk-device,drive=vol)
 exec qemu-system-aarch64 -machine virt,gic-version=3 -accel "$ACCEL" -cpu "$CPU" -smp "${SMP:-1}" -m "${MEM:-1G}" \
-  -nodefaults -no-user-config -nographic -serial stdio "${SEMI[@]}" \
+  -nodefaults -no-user-config -nographic -serial stdio ${SEMI[@]+"${SEMI[@]}"} \
   -kernel "${KERNEL:-$KROOT/platform/jvmos-arm64.img}" \
   -append "$KARGS -- ${PROG:-/lib/ld-linux-aarch64.so.1 /jre/bin/java} $*" \
   -drive id=root,file="${DISK:-$KROOT/out/arm64/root.ext4}",format=raw,if=none,snapshot=on -device virtio-blk-device,drive=root \
-  "${disks[@]}" "${net[@]}" ${QEMU_EXTRA:-}
+  ${disks[@]+"${disks[@]}"} ${net[@]+"${net[@]}"} ${QEMU_EXTRA:-}
