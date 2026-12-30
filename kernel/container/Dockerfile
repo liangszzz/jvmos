@@ -16,6 +16,7 @@ COPY env.sh /src/
 COPY kernel /src/kernel
 RUN /src/kernel/container/bundle.sh /opt/jvmos
 COPY --from=launcher /launcher /opt/jvmos/launcher
+RUN ln -s launcher /opt/jvmos/jvmos-runc && cp /src/kernel/container/install.sh /opt/jvmos/
 
 FROM ubuntu:24.04
 COPY --from=bundle /opt/jvmos /opt/jvmos

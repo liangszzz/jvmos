@@ -2,7 +2,8 @@
 # jvmos in place of a container's JVM (container/): files, output, exit codes, limits, signals, names, a user without
 # rights, Spring Boot. Needs Docker and /dev/kvm; not part of run-all.sh, which has no Docker (CI: kernel-container.yml).
 #   tests/container-test.sh          builds the image jvmos-runtime first, unless IMAGE= names one
-# ACCEL=tcg: without KVM, to try it out.  NETS="user tap": the kinds of network to test
+# ACCEL=tcg: without KVM, to try it out.  NETS="user tap": the kinds of network to test.
+#   RUNTIME=jvmos: also unmodified Java images with this runtime of Docker (container/docker-runtime.sh)
 set -uo pipefail
 KROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd); cd "$KROOT"
 IMAGE=${IMAGE:-}; ACCEL=${ACCEL:-kvm}; NETS=${NETS:-user tap}; SLOW=1; [ "$ACCEL" = kvm ] || SLOW=10
@@ -13,6 +14,7 @@ if [ -z "$IMAGE" ]; then IMAGE=jvmos-runtime; docker build -q -t $IMAGE -f conta
 W=$(mktemp -d); N=jvbox-$$; chmod 755 $W
 cleanup() { docker ps -aq --filter "name=$N" | xargs -r docker rm -f >/dev/null 2>&1; docker network rm $N >/dev/null 2>&1; docker rmi -f $N-test >/dev/null 2>&1; docker run --rm -v $W:/w ubuntu:24.04 rm -rf /w/vol /w/rovol >/dev/null 2>&1; rm -rf $W; }
 trap cleanup EXIT
+for i in busybox:1.37; do docker pull -q $i >/dev/null 2>&1; done # or the first run's output has the download in it
 mkdir $W/ctx; cp tests/container/BoxTest.java $W/ctx/
 # compiled in the JDK's image: the machine that runs the test needs no Java
 cat > $W/ctx/Dockerfile <<D
@@ -104,6 +106,21 @@ mkdir -p $W/rovol; chmod 777 $W/rovol
 run --user 1234:1234 "${G[@]}" --cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 100 -v $W/rovol:/vol $N-test files /vol > $W/log 2>&1
 is "files" $? 0; grep "FAIL\|jvmos:" $W/log
 is "files belong to the user" "$(stat -c %u:%g $W/rovol/y 2>&1)" 1234:1234
+
+if [ -n "${RUNTIME:-}" ]; then # ordinary images with their own java, unchanged
+  R="--runtime $RUNTIME -e JVMOS_ACCEL=$ACCEL"; mkdir $W/app; docker run --rm --entrypoint cat $N-test /app/box.jar > $W/app/box.jar; chmod -R a+rX $W/app
+  for i in ${IMAGES:-eclipse-temurin:17-jre eclipse-temurin:21-jre-alpine gcr.io/distroless/java21-debian12}; do
+    echo "== --runtime $RUNTIME: $i"
+    java=(--entrypoint java); [[ $i != *distroless* ]] || java=(--entrypoint /usr/bin/java)
+    docker pull -q $i >/dev/null 2>&1
+    out=$(run $R --user 1234:1234 -m 512m --cpus 1 -v $W/app:/app -w /app "${java[@]}" $i -jar box.jar limits 2>$W/err); is "exit code" $? 0; grep -v 'software emulation' $W/err | tail -20
+    has "it runs in a machine of the limit's size" "$(awk '/^cpus/ {print "cpus", $2, ($6 > 380 && $6 <= 416)}' <<< "$out")" "cpus 1 1"
+    run $R -v $W/app:/app -w /app "${java[@]}" $i -jar box.jar exit 7 >/dev/null 2>&1; is "System.exit(7)" $? 7
+  done
+  out=$(run $R -v $W/app:/app eclipse-temurin:21-jre-alpine sh -c 'echo first; java -jar /app/box.jar return; echo "then $?"; java -jar /app/box.jar exit 5; echo "then $?"' 2>/dev/null)
+  is "a start script, two JVMs one after the other" "$(grep -E '^(first|then)' <<< "$out" | tr '\n' ' ')" "first then 0 then 5 "
+  is "an image without Java is an ordinary container" "$(run $R busybox:1.37 echo plain 2>&1)" plain
+fi
 
 echo "FAILURES: $fails"
 [ $fails = 0 ]

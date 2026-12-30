@@ -1,0 +1,21 @@
+# An ordinary Java container and the same image with jvmos in place of its JVM, under KVM (kernel/tests/container-bench.sh).
+# Runs when the measurement itself changes, or by hand.
+name: kernel-container-bench
+on:
+  push:
+    branches: ['claude/**']
+    paths: [kernel/tests/container-bench.sh, .github/workflows/kernel-container-bench.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: {group: "kernel-container-bench-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo chmod 666 /dev/kvm; sudo modprobe -a tun vhost_net || true; sudo apt-get install -y -qq wrk
+      - run: docker build -q -t jvmos-runtime -f kernel/container/Dockerfile . && sudo TAP=1 kernel/container/docker-runtime.sh
+      - name: Measure
+        run: sudo kernel/tests/container-bench.sh

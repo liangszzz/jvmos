@@ -1,9 +1,10 @@
-# jvmos in place of a container's JVM (kernel/container): Docker and Kubernetes (kind) under KVM.
+# jvmos in place of a container's JVM (kernel/container) under KVM: Docker, and Kubernetes with kind (containerd's own
+# configuration file) and with k3s (its template).
 name: kernel-container
 on:
   push:
     branches: [main, 'claude/**']
-    paths: [kernel/container/**, kernel/platform/**, kernel/java/**, kernel/tools/mkroot.sh, kernel/tests/container/**, kernel/tests/container-test.sh, .github/workflows/kernel-container.yml]
+    paths: [kernel/container/**, kernel/platform/**, kernel/java/**, kernel/tools/mkroot.sh, kernel/tests/container/**, kernel/tests/container-test.sh, kernel/tests/k8s-test.sh, .github/workflows/kernel-container.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,8 +15,28 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: sudo chmod 666 /dev/kvm
+      - run: sudo chmod 666 /dev/kvm; sudo modprobe -a tun vhost_net || true
+      - name: The launcher's own tests
+        run: cd kernel/container/launcher && test -z "$(gofmt -l .)" && go vet . && go test .
       - name: Build the image
         run: docker build -q -t jvmos-runtime -f kernel/container/Dockerfile . && docker images jvmos-runtime
+      - run: sudo TAP=1 kernel/container/docker-runtime.sh
       - name: Test
-        run: IMAGE=jvmos-runtime NETS=user kernel/tests/container-test.sh
+        run: IMAGE=jvmos-runtime RUNTIME=jvmos kernel/tests/container-test.sh
+  kubernetes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        cluster: [kind, k3s]
+    name: kubernetes (${{ matrix.cluster }})
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo chmod 666 /dev/kvm; sudo modprobe -a tun vhost_net || true
+      - name: Build the image
+        run: docker build -q -t jvmos-runtime -f kernel/container/Dockerfile .
+      - if: matrix.cluster == 'k3s'
+        run: curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.34 sh -s - --disable traefik,servicelb,metrics-server --kubelet-arg=sync-frequency=5s
+      - name: Test
+        run: sudo env "PATH=$PATH" CLUSTER=${{ matrix.cluster }} kernel/tests/k8s-test.sh

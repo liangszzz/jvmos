@@ -109,9 +109,3 @@ func (n *network) port(q *qmp, open bool, proto string, port int) error {
 	q.monitor(fmt.Sprintf("hostfwd_remove n0 %s::%d", proto, port)) // says "removed"
 	return nil
 }
-
-func (n *network) close() {
-	if n.tap != nil {
-		n.tap.remove()
-	}
-}

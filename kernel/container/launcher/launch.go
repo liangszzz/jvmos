@@ -286,7 +286,6 @@ func (m *machine) run(accel string, memMiB int64, cpus int, boot *os.File) int {
 	}()
 	err = q.Wait()
 	pumps.Wait()
-	m.net.close()
 
 	m.mu.Lock()
 	defer m.mu.Unlock()

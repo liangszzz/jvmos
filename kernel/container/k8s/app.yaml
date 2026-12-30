@@ -1,0 +1,81 @@
+# An application in an image built on jvmos-runtime (container/README.md), with what a pod usually has: configuration, a secret,
+# a volume, probes, limits. Needs kvm-device-plugin.yaml. With an ordinary Java image and runtime.yaml instead: add
+# runtimeClassName: jvmos to the pod and drop the resource devic.es/kvm; everything else stays as it is.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: hello-config}
+data:
+  application.properties: |
+    spring.application.name=hello
+    server.shutdown=graceful
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: hello-secret}
+stringData: {API_KEY: change-me}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: hello-data}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: hello}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # one volume, one writer
+  selector:
+    matchLabels: {app: hello}
+  template:
+    metadata:
+      labels: {app: hello}
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: hello:1       # your image, FROM jvmos-runtime
+          imagePullPolicy: IfNotPresent
+          command: [java, -XX:MaxRAMPercentage=60, -jar, /app/app.jar, "--spring.config.additional-location=file:/config/"]
+          ports:
+            - {name: http, containerPort: 8080}
+          envFrom:
+            - secretRef: {name: hello-secret}
+          resources:
+            requests: {cpu: 500m, memory: 768Mi}
+            limits:
+              cpu: "2"            # the machine gets two CPUs
+              memory: 768Mi       # the machine gets 96 MiB less: the emulator needs them
+              devic.es/kvm: 1
+          startupProbe:
+            httpGet: {path: /hello, port: http}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /hello, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /hello, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+            # As another user (runAsUser) the group of /dev/kvm on the node is needed: supplementalGroups in the pod's securityContext
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: config, configMap: {name: hello-config}}
+        - {name: data, persistentVolumeClaim: {claimName: hello-data}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: hello}
+spec:
+  selector: {app: hello}
+  ports:
+    - {name: http, port: 80, targetPort: http}

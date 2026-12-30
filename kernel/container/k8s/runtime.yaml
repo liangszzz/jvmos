@@ -1,0 +1,51 @@
+# The runtime for ordinary Java images: runtimeClassName: jvmos in a pod, and what its containers start as java runs in a
+# machine of its own. The DaemonSet puts the runtime on every node and adds it to containerd (container/install.sh): it is
+# privileged and restarts containerd once, on nodes where that has not been done yet. The pods that use it need no privilege.
+# Build and publish the image for your cluster first (container/Dockerfile) and name it here.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: jvmos
+handler: jvmos
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jvmos-system
+  labels: {pod-security.kubernetes.io/enforce: privileged}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: jvmos-runtime
+  namespace: jvmos-system
+spec:
+  selector:
+    matchLabels: {app: jvmos-runtime}
+  template:
+    metadata:
+      labels: {app: jvmos-runtime}
+    spec:
+      automountServiceAccountToken: false
+      hostPID: true
+      # nodeSelector: {jvmos.io/kvm: "true"}   # only where there is /dev/kvm; then also in the RuntimeClass (scheduling.nodeSelector)
+      initContainers:
+        - name: install
+          image: jvmos-runtime
+          imagePullPolicy: IfNotPresent
+          command: [/opt/jvmos/install.sh, /host]
+          securityContext: {privileged: true}
+          volumeMounts:
+            - {name: host, mountPath: /host}
+      containers:
+        - name: installed
+          image: jvmos-runtime
+          imagePullPolicy: IfNotPresent
+          command: [sleep, infinity]
+          resources:
+            requests: {cpu: 1m, memory: 4Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      volumes:
+        - {name: host, hostPath: {path: /}}

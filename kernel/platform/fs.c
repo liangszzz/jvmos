@@ -317,7 +317,12 @@ static long vn_lookup(struct vnode *dir, const char *n, int len, bool last, stru
 	if (!S_ISDIR(dir->mode)) return E(ENOTDIR);
 	struct vnode *m = mount_at(dir, n, len);
 	if (m) { *out = m; return 0; }
-	if (dir->fs == FS_9P) return dir == vroot && len == 3 && !memcmp(n, "sys", 3) ? E(ENOENT) /* describes the host */ : p9_lookup(dir, n, len, last, out);
+	if (dir->fs == FS_9P) {
+		if (dir == vroot && len == 3 && !memcmp(n, "sys", 3)) return E(ENOENT); /* describes the host */
+		/* what the container's dynamic linker is to load and where from: here it would bring in parts of another glibc */
+		if ((len == 11 && !memcmp(n, "ld.so.cache", 11)) || (len == 13 && !memcmp(n, "ld.so.preload", 13))) return E(ENOENT);
+		return p9_lookup(dir, n, len, last, out);
+	}
 	if (dir->fs == FS_E4) return e4_lookup(dir, n, len, out);
 	if (dir->fs == FS_TMP) { struct vnode *v = tmp_lookup(dir, n, len); if (!v) return E(ENOENT); *out = v; return 0; }
 	struct vnode *v = dir->dev == DV_ROOT ? dev_lookup(n, len) : NULL;
@@ -482,14 +487,23 @@ static long base_of(long dfd, const char *path, const char **base)
 	*base = fdt[dfd]->path;
 	return 0;
 }
+static bool glibc_part(const char *path)
+{
+	static const char *const own[] = { "ld-linux", "libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", "libresolv.so", "libutil.so",
+		"libmvec.so", "libanl.so", "libnsl.so", "libnss_", "libthread_db.so", "libBrokenLocale.so" };
+	const char *base = path;
+	for (const char *p = path; *p; p++) if (*p == '/') base = p + 1;
+	for (u32 i = 0; i < ARRAY_SIZE(own); i++) if (!strncmp(base, own[i], strlen(own[i]))) return true;
+	return strstr(path, "/glibc-hwcaps/") != NULL;
+}
 static long lookup_at(long dfd, const char *path, int flags, struct vnode **out, char *np)
 {
 	const char *base;
 	long r = base_of(dfd, path, &base);
 	if (r < 0) return r;
 	r = walk_path(base, path, flags, out, NULL, NULL, np);
-	/* a library that the root image does not have may be one of the container's */
-	if (r == E(ENOENT) && vroot->fs == FS_9P && !strncmp(path, "/lib", 4)) r = walk_path(base, path, flags | WALK_RAW, out, NULL, NULL, np);
+	/* a library that the root image does not have may be one of the container's, but not of its glibc: there can be only one */
+	if (r == E(ENOENT) && vroot->fs == FS_9P && !strncmp(path, "/lib", 4) && !glibc_part(path)) r = walk_path(base, path, flags | WALK_RAW, out, NULL, NULL, np);
 	return r;
 }
 
