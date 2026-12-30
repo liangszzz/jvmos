@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -33,6 +34,22 @@ func TestJavaCommand(t *testing.T) {
 	for _, bad := range []string{"", "-jar", "-jar|/none.jar", "-m|m", "Main.java", "--list-modules"} {
 		if c, err := parseJava(strings.Split(bad, "|"), none); err == nil && bad != "" {
 			t.Errorf("%q was accepted: %#v", bad, c)
+		}
+	}
+}
+
+func TestJar(t *testing.T) {
+	jar := filepath.Join(t.TempDir(), "x.jar")
+	w, _ := os.Create(jar)
+	z := zip.NewWriter(w)
+	m, _ := z.Create("META-INF/MANIFEST.MF")
+	m.Write([]byte("Main-Class: p.Main\r\n"))
+	z.Close()
+	w.Close()
+	for _, line := range []string{"-jar|" + jar + "|--a=b|-Xc|d", "-jar|-Xms1m|" + jar + "|--a=b|-Xc|d"} {
+		c, err := parseJava(strings.Split(line, "|"), none)
+		if err != nil || c.main != "p.Main" || c.classPath != jar || !reflect.DeepEqual(c.args, []string{"--a=b", "-Xc", "d"}) {
+			t.Errorf("%s: %#v %v", line, c, err)
 		}
 	}
 }

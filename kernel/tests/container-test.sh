@@ -42,6 +42,7 @@ run --tmpfs /tmp:size=64m $N-test files /app > $W/log 2>&1; is "in the image's o
 
 echo "== arguments, environment, output"
 out=$(run $N-test echo 'a b' '"q"' '\' '' '*' 2>$W/err); is "arguments arrive as they are" "$out" 'a b|"q"|\||*'
+is "... those that look like options too" "$(run $N-test echo --a.b=c:/d -Xe @f 2>/dev/null)" '--a.b=c:/d|-Xe|@f'
 is "standard error is separate" "$(grep -v 'software emulation' $W/err)" "on standard error"
 out=$(run -e JAVA_TOOL_OPTIONS=-Dx=y -w /etc --hostname boxhost --entrypoint java $N-test -cp /app BoxTest who 2>/dev/null)
 has "start directory and host name" "$out" "dir /etc user root host boxhost"

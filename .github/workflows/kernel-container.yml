@@ -29,8 +29,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cluster: [kind, k3s]
-    name: kubernetes (${{ matrix.cluster }})
+        include:
+          - {cluster: kind}
+          - {cluster: kind, node: 'kindest/node:v1.30.0'}   # containerd 1.7: an older form of its configuration
+          - {cluster: k3s}
+    name: kubernetes (${{ matrix.cluster }} ${{ matrix.node }})
     steps:
       - uses: actions/checkout@v4
       - run: sudo chmod 666 /dev/kvm; sudo modprobe -a tun vhost_net || true
@@ -39,4 +42,4 @@ jobs:
       - if: matrix.cluster == 'k3s'
         run: curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.34 sh -s - --disable traefik,servicelb,metrics-server --kubelet-arg=sync-frequency=5s
       - name: Test
-        run: sudo env "PATH=$PATH" CLUSTER=${{ matrix.cluster }} kernel/tests/k8s-test.sh
+        run: sudo env "PATH=$PATH" CLUSTER=${{ matrix.cluster }} NODE_IMAGE=${{ matrix.node }} kernel/tests/k8s-test.sh

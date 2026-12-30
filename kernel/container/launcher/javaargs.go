@@ -45,7 +45,7 @@ func parseJava(argv []string, env func(string) string) (*javaCommand, error) {
 	if c.classPath == "" {
 		c.classPath = "."
 	}
-	jar, module := "", ""
+	jar, module := false, ""
 	i := 0
 	value := func() (string, error) {
 		if i+1 >= len(argv) {
@@ -65,9 +65,7 @@ func parseJava(argv []string, env func(string) string) (*javaCommand, error) {
 		}
 		switch {
 		case a == "-jar":
-			if jar, err = value(); err != nil {
-				return nil, err
-			}
+			jar = true // the file is the first argument that is not an option; what follows it is the application's
 		case a == "-cp", a == "-classpath", name == "--class-path":
 			if !eq {
 				if val, err = value(); err != nil {
@@ -121,7 +119,9 @@ func parseJava(argv []string, env func(string) string) (*javaCommand, error) {
 	}
 	rest := argv[min(i, len(argv)):]
 	switch {
-	case jar != "":
+	case jar && len(rest) > 0:
+		jar := rest[0]
+		rest = rest[1:]
 		m, err := manifest(jar)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", jar, err)

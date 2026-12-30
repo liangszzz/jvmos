@@ -22,6 +22,8 @@ cp tests/container/BoxTest.java $W/
 build() { printf 'FROM eclipse-temurin:25-jdk-noble AS b\nCOPY BoxTest.java /\nRUN javac --release 21 -d /app /BoxTest.java\n%s\n' "$2" | docker build -q -t $1 -f - $W >/dev/null || { bad "image $1"; exit 1; }; }
 build jvtest-box:1 $'FROM jvmos-runtime\nCOPY --from=b /app /app\nWORKDIR /app\nENTRYPOINT ["java", "-cp", "/app", "BoxTest"]'
 build jvtest-plain:1 $'FROM eclipse-temurin:21-jre\nCOPY --from=b /app /app\nRUN printf \'#!/bin/sh\\necho "start script as $(id -u)"\\nexec java $JAVA_OPTS -cp /app BoxTest "$@"\\n\' > /start.sh && chmod +x /start.sh\nUSER 1234:1234\nWORKDIR /app\nENTRYPOINT ["/start.sh"]'
+# what container/k8s/app.yaml deploys
+build hello:1 $'FROM eclipse-temurin:25-jdk-noble AS j\nCOPY --from=b /app /app\nCOPY --from=b /BoxTest.java /\nRUN mkdir /o && printf \'public class Hello { public static void main(String[] a) throws Exception { BoxTest.main(new String[] {"serve"}); } }\' > /Hello.java && javac -cp /app -d /app /Hello.java && jar --create --file /o/app.jar --main-class Hello -C /app .\nFROM jvmos-runtime\nCOPY --from=j /o /app'
 
 # ---- the cluster
 if [ $CLUSTER = kind ]; then
@@ -35,11 +37,11 @@ kubeadmConfigPatches:
     ${KUBELET_EXTRA:-}
 K
   kind create cluster -q --name $NAME --config $W/kind.yaml ${NODE_IMAGE:+--image $NODE_IMAGE} --wait 180s || { bad "no cluster"; exit 1; }
-  kind load docker-image -q --name $NAME jvmos-runtime jvtest-box:1 jvtest-plain:1 || { bad "loading the images"; exit 1; }
+  kind load docker-image -q --name $NAME jvmos-runtime jvtest-box:1 jvtest-plain:1 hello:1 || { bad "loading the images"; exit 1; }
   on_node() { docker exec -i $NAME-control-plane "$@"; }
 else
   cp /etc/rancher/k3s/k3s.yaml $KUBECONFIG
-  docker save jvmos-runtime jvtest-box:1 jvtest-plain:1 | k3s ctr -n k8s.io images import - >/dev/null || { bad "loading the images"; exit 1; }
+  docker save jvmos-runtime jvtest-box:1 jvtest-plain:1 hello:1 | k3s ctr -n k8s.io images import - >/dev/null || { bad "loading the images"; exit 1; }
   on_node() { "$@"; }
 fi
 k() { kubectl "$@"; }
@@ -180,6 +182,13 @@ Y
   k run limits --image=jvtest-box:1 --image-pull-policy=IfNotPresent --restart=Never --overrides='{"spec":{"containers":[{"name":"limits","image":"jvtest-box:1","args":["limits"],"env":[{"name":"JVMOS_ACCEL","value":"'$ACCEL'"}],"resources":{"limits":{'$([ -z "$KVM" ] || echo '"devic.es/kvm":"1",')'"cpu":"1500m","memory":"600Mi"}}}]}}' >/dev/null
   log_has limits "^cpus"; is "limits: CPUs and memory" "$(k logs limits 2>/dev/null | awk '/^cpus/ {print $2, ($6 > 470 && $6 <= 504)}')" "2 1"
   k delete pod limits --wait=false >/dev/null
+  echo "== the example, container/k8s/app.yaml"
+  if [ "$ACCEL" = kvm ]; then cat container/k8s/app.yaml; else sed 's/devic.es.*//; s/^          envFrom:/          env: [{name: JVMOS_ACCEL, value: tcg}]\n&/' container/k8s/app.yaml; fi | k apply -f - >/dev/null
+  k rollout status deploy/hello --timeout=$((60 * SLOW))s >/dev/null && ok "rolled out" || { bad "not rolled out"; k describe pod -l app=hello | tail -15; k logs deploy/hello | tail -20; }
+  is "answers through its service" "$(ask http://hello/hello)" hello
+  is "its secret" "$(ask "http://hello/env?API_KEY")" change-me
+  has "its configuration" "$(ask "http://hello/read?/config/application.properties")" spring.application.name
+  k delete -f container/k8s/app.yaml --wait=false >/dev/null
 fi
 
 if [[ " $PARTS " == *" class "* ]]; then
@@ -228,6 +237,16 @@ Y
     has "kubectl exec ... jvmos info" "$(k exec plain -c app -- jvmos info 2>&1)" heap_used_mib
     ask "http://plain/exit?7" >/dev/null; for i in $(seq 60); do [ "$(k get pod plain -o jsonpath='{.status.containerStatuses[?(@.name=="app")].restartCount}')" = 1 ] && break; sleep 0.5; done
     k wait --for=condition=Ready pod/plain --timeout=$((60 * SLOW))s >/dev/null; is "after a restart in the same pod" "$(ask http://plain/hello)" hello
+  fi
+  k delete pod plain --wait >/dev/null 2>&1
+  if [ $CLUSTER = kind ]; then # taking it out again, as container/README.md says
+    echo "== removing the runtime"
+    k delete ds -n jvmos-system jvmos-runtime >/dev/null; node=$(k get nodes -o jsonpath='{.items[0].metadata.name}')
+    k label ns $NS pod-security.kubernetes.io/enforce=privileged --overwrite >/dev/null
+    k debug node/$node --image=jvmos-runtime --image-pull-policy=IfNotPresent --profile=sysadmin -- /opt/jvmos/install.sh /host --remove >/dev/null 2>&1
+    for i in $(seq 40); do on_node grep -q "jvmos" /etc/containerd/config.toml || break; sleep 0.5; done
+    on_node grep -q jvmos /etc/containerd/config.toml && bad "still in containerd's configuration" || ok "out of containerd's configuration"
+    is "that is as it was" "$(on_node diff /etc/containerd/config.toml /etc/containerd/config.toml.before-jvmos 2>&1)" ""
   fi
 fi
 echo "FAILURES: $fails"
