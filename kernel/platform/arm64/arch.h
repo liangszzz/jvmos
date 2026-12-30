@@ -89,10 +89,12 @@ static inline u64 prot_flags(u32 prot)
 static inline void tlb_flush_local(void) { __asm__ volatile("dsb nshst; tlbi vmalle1; dsb nsh; isb" ::: "memory"); }
 static inline void tlb_flush_page(u64 va) { __asm__ volatile("dsb ishst; tlbi vaale1is, %0; dsb ish; isb" :: "r"(va >> 12 & 0xfffffffffffUL) : "memory"); }
 void icache_sync(u64 addr, u64 len); /* what was written there as data can be executed */
+extern char kernel_start[], kernel_end[];
+static inline bool kernel_owns(u64 a) { return a >= (u64)kernel_start && a < (u64)kernel_end; }
 static inline bool ram_usable(u64 a) { (void)a; return true; }
 
-/* what the device tree says (fdt.c) */
-#define MAX_MEM 16
+/* the machine, as the device tree (fdt.c) or UEFI and ACPI (efi.c, acpi.c) describe it */
+#define MAX_MEM 128
 struct machine {
 	u64 gicd, gicr, gicr_size, its, uart, rtc, ecam, ecam_size;
 	u64 pci_mmio, pci_mmio_size; /* 32-bit memory window */
@@ -105,10 +107,16 @@ struct machine {
 	int nmem;
 	struct { u64 base; int intid; } vmmio[40];
 	int nvmmio;
+	bool efi;           /* started by UEFI: it has assigned the PCI BARs, and there is no device tree */
+	u64 wall_sec, wall_count; /* the firmware's clock, and the counter when it was read */
 	char cmdline[2048];
 };
 extern struct machine machine;
 bool fdt_parse(const u8 *dtb);
+bool acpi_parse(const u8 *rsdp);
+long its_alloc(int bdf, int *vec, u64 *addr, u64 *data); /* its.c */
+u64 gicr_base(int cpu);
+
 u64 dev_map(u64 pa, u64 size); /* the boot mapping if it is in there, else a new one */
 long psci(u64 fn, u64 a, u64 b, u64 c);
 void gic_cpu_init(int cpu);

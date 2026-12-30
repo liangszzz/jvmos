@@ -130,7 +130,7 @@ final class Pci {
         int tab = rd(x, cap + 4), bir = tab & 7;
         long tabOff = tab & ~7L;
         if (x.bar[bir] == 0) return -1;
-        long[] m = Sys.msiAlloc();
+        long[] m = Sys.msiAlloc(x.bus << 8 | x.dev << 3 | x.fn);
         if (m == null) return -1;
         MemorySegment t = Sys.mmio(x.bar[bir] + tabOff, 16L * ((mc & 0x7ff) + 1));
         wr(x, cap, (hdr & 0xffff) | ((mc | 0x8000 | 0x4000) << 16)); // enable, function masked while the table is written

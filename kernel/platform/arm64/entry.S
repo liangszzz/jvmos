@@ -14,15 +14,109 @@
 
 	.section .boot, "ax"
 	.globl image_head
-image_head:                             /* Linux arm64 Image header: QEMU -kernel then passes the device tree in x0 */
+	.hidden image_head, image_size, text_size, data_offset, data_file_size, data_size
+/* One file, two ways in: a Linux arm64 Image (QEMU -kernel passes the device tree in x0) and a PE executable that UEFI
+   firmware starts. "MZ" is also a harmless instruction. The kernel runs wherever it is loaded (4 KiB aligned, below 64 GiB). */
+image_head:
+	ccmp x18, #0, #0xd, pl          /* "MZ" */
 	b primary_entry
-	.long 0
 	.quad 0                         /* text_offset */
-	.quad image_size
+	.long image_size, 0
 	.quad 0xa                       /* little endian, 4 KiB pages, anywhere in RAM */
 	.quad 0, 0, 0
 	.ascii "ARM\x64"
-	.long 0
+	.long pe_header - image_head
+	.align 3
+pe_header:
+	.ascii "PE\0\0"
+	.short 0xaa64, 2                /* ARM64, two sections */
+	.long 0, 0, 0
+	.short section_table - optional_header, 0x206
+optional_header:
+	.short 0x20b
+	.byte 2, 20
+	.long text_size, data_file_size, 0
+	.long efi_entry - image_head
+	.long 0x1000                    /* base of code */
+	.quad 0                         /* image base */
+	.long 0x1000, 0x200             /* section and file alignment */
+	.short 0, 0, 0, 0, 0, 0
+	.long 0, image_size, 0x1000, 0
+	.short 10, 0                    /* EFI application */
+	.quad 0, 0, 0, 0
+	.long 0, 6
+	.quad 0, 0, 0, 0, 0, 0
+section_table:
+	.ascii ".text\0\0\0"
+	.long text_size, 0x1000, text_size, 0x1000, 0, 0
+	.short 0, 0
+	.long 0x60000020                /* code, read, execute */
+	.ascii ".data\0\0\0"
+	.long data_size, data_offset, data_file_size, data_offset, 0, 0
+	.short 0, 0
+	.long 0xc0000040                /* data, read, write */
+	.org image_head + 0x1000
+
+/* absolute addresses in the data: add where we are. x0 is kept; uses x9-x14. Repeating it changes nothing. */
+relocate:
+	adrp x9, image_head
+	adrp x10, rela_start
+	add x10, x10, :lo12:rela_start
+	adrp x11, rela_end
+	add x11, x11, :lo12:rela_end
+1:	cmp x10, x11
+	b.hs 2f
+	ldp x12, x13, [x10], #24
+	ldur x14, [x10, #-8]
+	cmp w13, #1027                  /* R_AARCH64_RELATIVE */
+	b.ne 1b
+	add x14, x14, x9
+	str x14, [x9, x12]
+	b 1b
+2:	ret
+
+/* UEFI starts the program here: x0 = image handle, x1 = system table; MMU and caches on, on the firmware's stack */
+efi_entry:
+	stp x29, x30, [sp, #-32]!
+	mov x29, sp
+	stp x19, x20, [sp, #16]
+	mov x19, x0
+	bl relocate
+	mov x0, x19
+	bl efi_main                     /* returns 0 once the firmware is out of the way, or an error for it */
+	cbnz x0, 9f
+	msr daifset, #0xf
+	/* everything to memory, then on without MMU and caches, as the direct boot starts */
+	adrp x1, image_head
+	adrp x2, kernel_end
+1:	dc civac, x1
+	add x1, x1, #64
+	cmp x1, x2
+	b.lo 1b
+	dsb sy
+	ic iallu
+	dsb sy
+	isb
+	mrs x9, CurrentEL
+	cmp x9, #8
+	b.eq 2f
+	mrs x9, sctlr_el1
+	bic x9, x9, #1
+	bic x9, x9, #4
+	bic x9, x9, #0x1000
+	msr sctlr_el1, x9
+	b 3f
+2:	mrs x9, sctlr_el2
+	bic x9, x9, #1
+	bic x9, x9, #4
+	bic x9, x9, #0x1000
+	msr sctlr_el2, x9
+3:	isb
+	mov x0, xzr                     /* no device tree: efi_main has filled in "machine" */
+	b primary_entry
+9:	ldp x19, x20, [sp, #16]
+	ldp x29, x30, [sp], #32
+	ret
 
 /* down to EL1 if a hypervisor-capable machine starts us at EL2 */
 to_el1:
@@ -88,13 +182,14 @@ primary_entry:
 	mov x19, x0
 	bl to_el1
 	msr spsel, #1
+	bl relocate
 	/* clear .bss (the page tables are in it); nothing of it may linger in a cache once the MMU is on */
 	adrp x1, bss_start
 	adrp x2, kernel_end
 1:	stp xzr, xzr, [x1], #16
 	cmp x1, x2
 	b.lo 1b
-	/* identity map: 1..2 GiB RAM (arch_map_ram adds the rest), 0x08000000..0x10000000 devices (GIC, UART, RTC, virtio-mmio).
+	/* identity map: the GiB or two the kernel is in (arch_map_ram adds the rest), 0x08000000..0x10000000 devices (GIC, UART, RTC, virtio-mmio).
 	   Address 0 stays unmapped, as HotSpot's implicit null checks need it. */
 	adrp x1, boot_l0
 	adrp x2, boot_l1
@@ -103,8 +198,17 @@ primary_entry:
 	adrp x4, boot_l2_dev
 	orr x3, x4, #3
 	str x3, [x2]
-	ldr x3, =(0x40000000 | 1 | 3 << 8 | 1 << 10 | 1 << 54)
-	str x3, [x2, #8]
+	adrp x5, image_head
+	adrp x6, kernel_end
+	sub x6, x6, #1
+	lsr x5, x5, #30
+	lsr x6, x6, #30
+5:	ldr x3, =(1 | 3 << 8 | 1 << 10 | 1 << 54)
+	orr x3, x3, x5, lsl #30
+	str x3, [x2, x5, lsl #3]
+	add x5, x5, #1
+	cmp x5, x6
+	b.ls 5b
 	add x4, x4, #(64 * 8)
 	ldr x3, =(0x08000000 | 1 | 1 << 2 | 1 << 10 | 1 << 53 | 1 << 54)
 	mov x5, #64
@@ -144,7 +248,8 @@ secondary_entry:
 	mov sp, x9
 	mov x29, xzr
 	mov x0, x19
-	ldr x9, =ap_main
+	adrp x9, ap_main
+	add x9, x9, :lo12:ap_main
 	br x9
 	.ltorg
 

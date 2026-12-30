@@ -10,7 +10,7 @@ static struct hvm_modlist_entry mod;
 
 void *arch_start_info(void *dtb)
 {
-	if (!fdt_parse(dtb)) panic("no device tree (x0 = %p)", dtb);
+	if (!machine.efi && !fdt_parse(dtb)) panic("no device tree (x0 = %p)", dtb);
 	if (!machine.gicd || !machine.gicr) panic("no GICv3: start QEMU with -machine virt,gic-version=3");
 	si.magic = START_MAGIC;
 	si.cmdline_paddr = (u64)machine.cmdline;
@@ -23,10 +23,14 @@ void *arch_start_info(void *dtb)
 	return &si;
 }
 
+u32 mb2_boot; /* pci.c: 1 = firmware has assigned the BARs */
+static u64 uart = 0x09000000;
 static bool semihosting; /* jv.semihosting=1: QEMU's software emulation takes the exit code this way */
 void arch_firmware(void *start_info, const char *cmdline)
 {
 	(void)start_info;
+	mb2_boot = machine.efi;
+	if (machine.uart != uart) uart = dev_map(machine.uart, 0x1000); /* until here: where "virt" machines have it */
 	extern u64 pci_ecam;
 	extern int pci_buses;
 	extern u64 pci_mmio_next, pci_mmio_end;
@@ -34,7 +38,6 @@ void arch_firmware(void *start_info, const char *cmdline)
 	pci_ecam = machine.ecam; pci_buses = MIN(machine.ecam_size >> 20, 256UL);
 	semihosting = strstr(cmdline, "jv.semihosting=1") != NULL;
 }
-u32 mb2_boot; /* pci.c: 1 = firmware has assigned the BARs */
 int arch_cpu_count(void) { return machine.ncpu ? machine.ncpu : 1; }
 
 /* "virtio_mmio.device=<size>@<base>:<interrupt>" for every transport that has a device. From the last to the first: QEMU gives
@@ -50,18 +53,18 @@ void arch_devices(char *list, size_t size)
 }
 
 /* ---- memory map ---- */
-/* The boot code maps 1..2 GiB; add the rest of the RAM, virtual = physical: whole GiB as blocks, the edges in 2 MiB pieces
+/* The boot code maps the GiB the kernel is in; add the rest of the RAM, virtual = physical: whole GiB as blocks, the edges in 2 MiB pieces
    (what lies beside RAM may be devices, which a cacheable mapping would let the CPU touch). */
 u64 arch_map_ram(u64 ram_end)
 {
 	extern u64 boot_l1[];
-	static u64 l2[8][512] __attribute__((aligned(4096)));
+	static u64 l2[32][512] __attribute__((aligned(4096)));
 	int used = 0;
 	for (int i = 0; i < machine.nmem; i++) {
 		u64 s = ALIGN_DOWN(machine.mem[i].base, 1UL << 21), e = MIN(ALIGN_UP(machine.mem[i].base + machine.mem[i].size, 1UL << 21), ram_end);
 		for (u64 a = s; a < e;) {
 			u64 g = a >> 30, ge = (g + 1) << 30;
-			if (g == 1 || (boot_l1[g] && pte_block(boot_l1[g]))) { a = ge; continue; }
+			if (pte_block(boot_l1[g])) { a = ge; continue; } /* the kernel's own */
 			if (!(a & ((1UL << 30) - 1)) && e >= ge && !boot_l1[g]) { pte_set(&boot_l1[g], a | PTE_BLOCK_RAM); a = ge; continue; }
 			if (!boot_l1[g]) {
 				if (used == ARRAY_SIZE(l2)) return a;
@@ -87,8 +90,7 @@ bool arch_mmio_ok(u64 pa, u64 size)
 }
 long arch_msi_alloc(int bdf, int *vec, u64 *addr, u64 *data)
 {
-	(void)bdf; (void)vec; (void)addr; (void)data;
-	return -1;
+	return its_alloc(bdf, vec, addr, data);
 }
 
 void icache_sync(u64 addr, u64 len)
@@ -103,7 +105,6 @@ void icache_sync(u64 addr, u64 len)
 }
 
 /* ---- serial console ---- */
-static u64 uart = 0x09000000;
 static inline volatile u32 *ur(int off) { return (volatile u32 *)(uart + off); }
 void serial_init(void)
 {
@@ -173,7 +174,15 @@ u64 arch_random(void)
 	u64 f = irq_save();
 	if (!seeded) {
 		seeded = true;
-		if (machine.seed_len < 32) kprintf("jvmos: WARNING: the machine passed no random seed: keys made here can be guessed\n");
+		if (machine.seed_len < 32) { /* the time that memory accesses take varies a little: better than nothing, not more */
+			kprintf("jvmos: WARNING: the machine passed no random seed; keys made here are weaker than they should be\n");
+			for (int i = 0; i < 4096; i++) {
+				u64 t = cycles();
+				__asm__ volatile("dc civac, %0; dsb sy" :: "r"(&pool[i % 16]));
+				key[i % 8] = ROL(key[i % 8], 5) ^ (u32)(cycles() - t) ^ (u32)t;
+				if (i % 8 == 7) chacha_block(t);
+			}
+		}
 		for (u32 i = 0; i < machine.seed_len; i++) ((u8 *)key)[i % 32] ^= machine.seed[i];
 		memset(machine.seed, 0, sizeof machine.seed);
 	}

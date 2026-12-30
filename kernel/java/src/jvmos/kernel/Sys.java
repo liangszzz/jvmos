@@ -49,11 +49,11 @@ final class Sys {
         }
     }
 
-    /** An interrupt vector for a PCI device: { platform device index (for irqWait), MSI address, MSI data }, or null. */
-    static long[] msiAlloc() {
+    /** An interrupt vector for the PCI function {@code bdf} (bus << 8 | device << 3 | function): { platform device index (for irqWait), MSI address, MSI data }, or null. */
+    static long[] msiAlloc(int bdf) {
         try (Arena a = Arena.ofConfined()) {
             MemorySegment out = a.allocate(24);
-            if (syscall(1010, out.address(), 0, 0) != 0) return null;
+            if (syscall(1010, out.address(), bdf, 0) != 0) return null;
             return new long[] { out.get(JAVA_LONG, 0), out.get(JAVA_LONG, 8), out.get(JAVA_LONG, 16) };
         }
     }

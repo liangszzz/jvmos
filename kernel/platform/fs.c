@@ -845,8 +845,9 @@ void fs_boot(const char *devices)
 		int r = nvme_init();
 		if (r == 0) have_blk = true;
 		else if (root_nvme) panic("jv.root=nvme: no usable NVMe disk (%d)", r);
+		else if (blk_probe_scsi() == 0) have_blk = true;
 	}
-	if (!have_blk) panic("no root disk (virtio-blk or NVMe)");
+	if (!have_blk) panic("no root disk (virtio-blk, NVMe or virtio-scsi)");
 	if (e4_mount() < 0) panic("cannot mount the root file system");
 	vroot = e4_root();
 	dev_init();
@@ -855,6 +856,7 @@ void fs_boot(const char *devices)
 	proc_init();
 	proc_root->tparent = vroot;
 	if (data_nvme || app_nvme) blk_probe_nvme(data_nvme, app_nvme);
+	blk_probe_scsi_rest();
 	ds_mount();
 	strcpy(cwd_path, "/data");
 	fs_setup_stdio();

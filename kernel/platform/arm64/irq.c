@@ -18,6 +18,7 @@ static inline u32 r32(u64 a) { return *(volatile u32 *)a; }
 static inline void w32(u64 a, u32 v) { *(volatile u32 *)a = v; }
 static inline u64 r64(u64 a) { return *(volatile u64 *)a; }
 
+u64 gicr_base(int cpu) { return gicr[cpu]; }
 void irq_register(int vector, void (*fn)(int)) { irq_handlers[vector] = fn; }
 
 static void gicd_wait(void) { while (r32(gicd) & (1u << 31)) cpu_relax(); }

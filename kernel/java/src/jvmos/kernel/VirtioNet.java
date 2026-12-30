@@ -143,7 +143,7 @@ final class VirtioNet {
         common.set(JAVA_INT, 8, 0); VarHandle.fullFence();
         common.set(JAVA_INT, 12, lo & ((1 << 5) | (eventIdx ? 1 << 29 : 0)));
         common.set(JAVA_INT, 8, 1); VarHandle.fullFence();
-        common.set(JAVA_INT, 12, 1); // VERSION_1
+        common.set(JAVA_INT, 12, high & 3); // VERSION_1, and ACCESS_PLATFORM where the machine insists on it
         status(1 | 2 | 8);           // FEATURES_OK
         if ((common.get(JAVA_BYTE, 20) & 8) == 0) throw new IllegalStateException("virtio-net: features refused");
         hdr = 12;

@@ -93,6 +93,8 @@ static inline u64 prot_flags(u32 prot) { return (prot & 2 /* PROT_WRITE */) ? (P
 static inline void tlb_flush_local(void) { write_cr3(read_cr3()); }
 static inline void tlb_flush_page(u64 va) { invlpg(va); }
 static inline void icache_sync(u64 pa, u64 len) { (void)pa; (void)len; } /* coherent */
+extern u64 kernel_end_pa;
+static inline bool kernel_owns(u64 a) { return a < 0x100000 || a < kernel_end_pa; } /* and the low memory */
 /* no RAM is handed out where the boot page tables map uncached */
 static inline bool ram_usable(u64 a) { return a < 0xF0000000UL || a >= (1UL << 32); }
 

@@ -17,6 +17,7 @@ void time_init(void)
 	mul = (1000000000UL << 32) / freq;
 	tsc_khz = freq / 1000;
 	if (machine.rtc) boot_wall_ns = *(volatile u32 *)dev_map(machine.rtc, 0x1000) * 1000000000UL;
+	else if (machine.wall_sec) boot_wall_ns = machine.wall_sec * 1000000000UL + (u64)((unsigned __int128)(count0 - machine.wall_count) * mul >> 32);
 }
 void time_init_ap(void) {}
 

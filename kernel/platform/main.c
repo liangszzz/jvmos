@@ -7,6 +7,7 @@ static char devices[1024];
 static char *argv[64], *envp[96];
 static int argc, envc;
 static int show_stats;
+bool no_msi; /* jv.msi=0: no message signalled interrupts, drivers poll (to tell apart what is wrong with a machine) */
 extern void syscall_trace(int on);
 extern void syscall_stats(void);
 
@@ -38,6 +39,7 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jv.trace=", 9)) syscall_trace(strtol(tok + 9, NULL, 10));
 		else if (!strncmp(tok, "jv.stats=", 9)) { show_stats = strtol(tok + 9, NULL, 10); { extern volatile int bkl_prof; bkl_prof = show_stats >= 3; } }
 		else if (!strncmp(tok, "jv.root=", 8)) { extern bool root_nvme; root_nvme = !strncmp(tok + 8, "nvme", 4); }
+		else if (!strncmp(tok, "jv.msi=", 7)) no_msi = tok[7] == '0';
 		else if (!strncmp(tok, "jv.reboot=", 10)) { extern bool reboot_on_failure; reboot_on_failure = strtol(tok + 10, NULL, 10) != 0; }
 		else if (!strncmp(tok, "jv.data=", 8)) { extern bool data_nvme; data_nvme = !strncmp(tok + 8, "nvme", 4); }
 		else if (!strncmp(tok, "jv.app=", 7)) { extern bool app_nvme; app_nvme = !strncmp(tok + 7, "nvme", 4); }
@@ -113,7 +115,7 @@ void jv_shutdown(int code)
 				stat_bkl_acq, stat_bkl_cont, stat_bkl_spins, stat_ipis, stat_shootdowns, stat_poll_holes, stat_pv_flushes);
 		}
 		if (show_stats > 1) syscall_stats();
-		{ extern void e4_stats(void); e4_stats(); }
+		{ extern void e4_stats(void), scsi_stats(void); e4_stats(); scsi_stats(); }
 	}
 	kprintf("jvmos: exit %d\n", code);
 	poweroff(code);

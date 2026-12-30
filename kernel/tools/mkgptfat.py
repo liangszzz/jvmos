@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""mkgptfat.py OUT /PATH/IN/IMAGE=hostfile ...   A disk image with a GPT and one EFI system partition (FAT32) holding the
-given files (8.3 names). Needs no root and no mtools."""
+"""mkgptfat.py OUT /PATH/IN/IMAGE=hostfile ... [+NAME=image ...]   A disk image with a GPT and one EFI system partition (FAT32)
+holding the given files (8.3 names); each +NAME=image becomes a partition of its own after it. Needs no root and no mtools."""
 import os, struct, sys, uuid, zlib
 
 SEC, SPC, RESERVED, NFATS = 512, 8, 32, 2
@@ -16,7 +16,8 @@ def entry(name11, attr, cluster, size):
     return struct.pack("<11sBBBHHHHHHHI", name11, attr, 0, 0, 0, 0x5821, 0x5821, cluster >> 16, 0, 0x5821, cluster & 0xffff, size)
 
 def main():
-    out, specs = sys.argv[1], [a.split("=", 1) for a in sys.argv[2:]]
+    out, specs = sys.argv[1], [a.split("=", 1) for a in sys.argv[2:] if a[0] != "+"]
+    parts = [a[1:].split("=", 1) for a in sys.argv[2:] if a[0] == "+"]
     tree = {}
     for dst, src in specs:
         *dirs, leaf = dst.strip("/").split("/")
@@ -30,7 +31,13 @@ def main():
     data_start = RESERVED + NFATS * fat_sectors
     clusters = (part_sectors - data_start) // SPC
     part_lba = 2048
-    disk_sectors = part_lba + part_sectors + 2048
+    end = part_lba + part_sectors
+    placed = []                                                # name, first sector, length, file; on 1 MiB boundaries
+    for name, src in parts:
+        first, n = (end + 2047) // 2048 * 2048, (os.path.getsize(src) + 4095) // 4096 * 8
+        placed.append((name, first, n, src))
+        end = first + n
+    disk_sectors = (end + 2048 + 2047) // 2048 * 2048
     fat = [0x0ffffff8, 0x0fffffff]
 
     f = open(out, "wb")
@@ -65,6 +72,13 @@ def main():
         assert len(ents) <= CL, "directory too big"
         at(cluster_sector(me), ents.ljust(CL, b"\0"))
 
+    for _, first, _, src in placed:
+        with open(src, "rb") as g:
+            for i in range(0, os.path.getsize(src), 1 << 20):
+                b = g.read(1 << 20)
+                if b.count(0) != len(b):                       # holes stay holes
+                    at(first + i // SEC, b)
+
     root = alloc(1)
     directory(tree, root, root)
 
@@ -87,7 +101,11 @@ def main():
 
     esp = uuid.UUID("C12A7328-F81F-11D2-BA4B-00A0C93EC93B").bytes_le
     ents = struct.pack("<16s16sQQQ72s", esp, uuid.uuid4().bytes_le, part_lba, part_lba + part_sectors - 1, 0,
-                       "jvmos".encode("utf-16-le")).ljust(128 * 128, b"\0")
+                       "jvmos".encode("utf-16-le"))
+    linux = uuid.UUID("0FC63DAF-8483-4772-8E79-3D69D8477DE4").bytes_le
+    for name, first, n, _ in placed:
+        ents += struct.pack("<16s16sQQQ72s", linux, uuid.uuid4().bytes_le, first, first + n - 1, 0, name.encode("utf-16-le"))
+    ents = ents.ljust(128 * 128, b"\0")
     disk_guid = uuid.uuid4().bytes_le
     def header(me, other, ents_lba):
         h = bytearray(struct.pack("<8sIIIIQQQQ16sQIII", b"EFI PART", 0x10000, 92, 0, 0, me, other, 34, disk_sectors - 34,

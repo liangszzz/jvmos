@@ -53,6 +53,8 @@ int blk_data_probe(u64 base, int gsi);
 int blk_app_probe(u64 base, int gsi);
 long blk_app_read(u64 off, u8 *dst, u64 len);
 void blk_probe_nvme(bool want_data, bool want_app);
+int blk_probe_scsi(void);
+void blk_probe_scsi_rest(void);
 void fs_deploy(u64 size); /* unpack the application archive into /deploy */
 u64 blk_data_blocks(void);
 long blk_data_io(bool write, u64 blk, const u64 *pages, int n);

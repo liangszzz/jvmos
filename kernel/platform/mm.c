@@ -11,7 +11,7 @@ u64 kernel_end_pa;
 static u64 frame_bitmap[MAX_FRAMES / 64]; /* 1 = used */
 static u64 nr_total, nr_free;
 u64 ram_end; /* physical address above all usable memory */
-static u64 scan_hint;
+static u64 scan_hint, first_frame = ~0UL;
 
 static inline void bm_set(u64 f) { frame_bitmap[f / 64] |= 1UL << (f % 64); }
 static inline void bm_clr(u64 f) { frame_bitmap[f / 64] &= ~(1UL << (f % 64)); }
@@ -31,9 +31,10 @@ void pmm_init(void *si_)
 		u64 s = ALIGN_UP(mm[i].addr, PAGE_SIZE), e = ALIGN_DOWN(mm[i].addr + mm[i].size, PAGE_SIZE);
 		if (e > ram_end) e = ram_end;
 		for (u64 a = s; a < e; a += PAGE_SIZE) {
-			if (a < 0x100000 || a < kernel_end_pa) continue;
+			if (kernel_owns(a)) continue;
 			if (!ram_usable(a)) continue;
 			bm_clr(a >> 12); nr_free++; nr_total++;
+			if (a >> 12 < first_frame) first_frame = a >> 12;
 		}
 	}
 	/* keep modules and cmdline */
@@ -43,7 +44,7 @@ void pmm_init(void *si_)
 			if (!bm_test(a >> 12)) { bm_set(a >> 12); nr_free--; }
 	u64 c = ALIGN_DOWN(si->cmdline_paddr, PAGE_SIZE);
 	if (c && !bm_test(c >> 12)) { bm_set(c >> 12); nr_free--; }
-	scan_hint = kernel_end_pa >> 12;
+	scan_hint = first_frame;
 }
 
 /* Free page reporting (balloon.c), in blocks of 16 frames: 64 KiB. A block is "told" once the host has it back, until
@@ -130,7 +131,7 @@ u64 pmm_alloc_contig(size_t pages)
 {
 	u64 f = irq_save();
 	u64 run = 0, start = 0;
-	for (u64 fr = kernel_end_pa >> 12; fr < MAX_FRAMES; fr++) {
+	for (u64 fr = ALIGN_DOWN(first_frame, 64); fr < MAX_FRAMES; fr++) {
 		if ((fr % 64) == 0 && frame_bitmap[fr / 64] == ~0UL) { fr += 63; run = 0; continue; }
 		if (bm_test(fr)) { run = 0; continue; }
 		if (!run) start = fr;
