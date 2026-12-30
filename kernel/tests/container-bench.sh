@@ -69,7 +69,10 @@ for r in $(seq $ROUNDS); do for s in $SYSTEMS; do
   boot $s > $W/first || { echo "$s did not start"; bad=1; stop; continue; }; IP=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' $N)
   { load 8 "/hello?name=x" $WARM; load 8 "/spin?iters=200000" 3; load 8 /size/65536 3; } > /dev/null
   for l in "${LOADS[@]}"; do set -- $l; load $2 "$3" $SEC > $W/$s.$r.$1-$2.wrk; done
-  echo "$s $(memory)" >> $W/memory; stop
+  echo "$s $(memory)" >> $W/memory
+  load 500 /size/65536 $SEC > $W/many.wrk; echo "$s $(memory) $(awk '/^Requests.sec/ {print int($2)}' $W/many.wrk)" >> $W/many
+  curl -s --max-time 10 "http://$IP:8080/hello" >/dev/null || { echo "$s did not survive 500 connections"; docker inspect -f '{{json .State}}' $N; bad=1; }
+  stop
 done; done
 python3 -I - "$W" $SYSTEMS <<'P' || bad=1
 import glob, re, statistics, sys
@@ -104,6 +107,9 @@ def table(f, i):
 print(f'{"docker run to answer, ms":24}{table("starts", 1)}')
 print(f'{"memory after load, MiB":24}{table("memory", 1)}')
 print(f'{"  outside the machine":24}{table("memory", 2)}')
+print(f'{"500 connections, 64k:":24}{table("many", 3)}   req/s')
+print(f'{"  memory after it, MiB":24}{table("many", 1)}')
+print(f'{"  outside the machine":24}{table("many", 2)}')
 print('errors:', '; '.join(bad) or 'none')
 sys.exit(bool(bad))
 P

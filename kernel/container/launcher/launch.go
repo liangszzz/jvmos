@@ -233,7 +233,7 @@ func (m *machine) run(accel string, memMiB int64, cpus int, boot *os.File) int {
 		devices = "pit=on,pic=off,rtc=on,isa-serial=on,ioapic2=off"
 		speed = []string{"-accel", "tcg,thread=single", "-cpu", "max"}
 	}
-	args := []string{"--library-path", h + "/qemu/lib", h + "/qemu/qemu-system-x86_64", "-L", h + "/qemu/share",
+	args := []string{"--library-path", h + "/qemu/lib", "--preload", h + "/qemu/lib/backlog.so", h + "/qemu/qemu-system-x86_64", "-L", h + "/qemu/share",
 		"-machine", "microvm,acpi=off," + devices}
 	args = append(args, speed...)
 	args = append(args, "-smp", strconv.Itoa(cpus), "-m", strconv.FormatInt(memMiB, 10)+"M",

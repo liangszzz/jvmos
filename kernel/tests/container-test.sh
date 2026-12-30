@@ -74,6 +74,8 @@ for net in $NETS; do
   wait_log $net "SERVE ready" || { bad "it did not start"; docker logs $N-$net 2>&1 | tail -20; continue; }
   sleep 0.3
   is "a published port" "$(http http://$P/hello)" hello
+  most=$(curl -s -Z --parallel-immediate --parallel-max 60 -o /dev/null -w '%{http_code} %{time_total}\n' "http://$ip:8080/hello?[1-60]" | awk '$1 != 200 {b=1} $2 > m {m=$2} END {print (b || NR != 60) ? "lost" : m}')
+  [ "$(awk -v m="$most" -v s=$SLOW 'BEGIN {print (m > 0 && m < 0.9 * s)}')" = 1 ] && ok "60 clients at the same moment ($most s)" || bad "60 clients at the same moment: $most s"
   is "an environment variable of two lines" "$(http "http://$P/env?GREETING")" $'two\nlines'
   is "a mounted file" "$(http "http://$P/read?/conf/f")" from-the-host
   echo changed > $W/conf/f; is "... changed outside" "$(http "http://$P/read?/conf/f")" changed

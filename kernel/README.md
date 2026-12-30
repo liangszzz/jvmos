@@ -11,6 +11,7 @@
 | `platform/` | 平台层 `jvmos.elf`：启动、内存、线程与中断、`x86_64` syscall、virtio-blk / NVMe、只读 ext4 根盘、`/tmp`、`/data` |
 | `java/` | Java 内核（模块 `jvmos.kernel`）：virtio-net 驱动、TCP/IP、`NioProvider`、DNS、配额、持久存储；应用只看得到 `jvmos.api` |
 | `tools/` | 启动和打包脚本：`run.sh`（QEMU microvm）、`run-uefi.sh`、`mkroot.sh`（根盘）、`mkapp.sh`（应用盘）、`mkusb.sh`（U 盘镜像）、`release.sh`（发布包） |
+| `container/` | 在 Docker 和 K8s 里替代容器的 JVM：基础镜像、`runtimeClassName: jvmos` 运行时、部署清单，见 `container/README.md` |
 | `tests/` | 回归测试和测试用应用 |
 | `docs/history.md` | 开发记录与历次实测（用的是旧名字 jkern） |
 | `docs/todo.md` | 待做清单：想法、要查的问题，以及决定不做的事 |
@@ -28,6 +29,7 @@ tools/run.sh -cp /app Hello
 tests/run-all.sh        # 全量回归；TESTS="fs uefi" 只跑指定项
 tests/ab.sh main .       # 同一台机器上交替跑多个版本，比较各阶段耗时（工作分支改平台层时 CI 自动跑）
 tests/spring-bench.sh   # Spring Boot 的吞吐、延迟、启动时间和内存：jvmos 对 Docker 容器和 Linux 客户机（要 root、Docker 和 LINUX=vmlinuz；CI 里由 kernel-spring-bench 跑）
+tests/container-test.sh # jvmos 替代容器里的 JVM：Docker；tests/k8s-test.sh 是 K8s（kind 或 k3s），tests/container-bench.sh 和普通 Java 容器比性能
 tests/fair-probe.sh main .  # CPU 配额下小请求要等多久：应用自己的 4 个线程占满配额时的延迟分布，慢请求附抓包时间
 ```
 

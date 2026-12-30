@@ -19,6 +19,7 @@ Q=$(command -v qemu-system-x86_64)
 cp -L "$Q" "$OUT/qemu/"
 cp -L /lib64/ld-linux-x86-64.so.2 "$OUT/qemu/ld.so"
 ldd "$Q" | grep -oE '/[^ ]+\.so[^ ]*' | grep -v ld-linux | while read -r l; do cp -L "$l" "$OUT/qemu/lib/"; done
+gcc -O2 -shared -fPIC -o "$OUT/qemu/lib/backlog.so" container/backlog.c
 for f in qboot.rom bios-microvm.bin pvh.bin linuxboot_dma.bin; do # what QEMU loads for a microvm with -kernel
   for d in /usr/share/qemu /usr/share/seabios /usr/share/qemu/optionrom; do [ ! -f $d/$f ] || cp -L $d/$f "$OUT/qemu/share/"; done
   [ -f "$OUT/qemu/share/$f" ] || { echo "no $f" >&2; exit 1; }
