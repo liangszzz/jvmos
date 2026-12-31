@@ -12,9 +12,9 @@ import (
 // How the machine is connected.
 //
 // user (the default): QEMU's own network stack. Needs no privilege. Connections end in the emulator, which opens them again on
-// the other side: the application sees 10.0.2.2 as the peer of every incoming one, and only TCP and UDP get through. A port is
-// open outside from the moment the application listens on it, so TCP probes mean what they should. IPv6 has two halves: what
-// comes in arrives as IPv4 (container/backlog.c), what goes out is IPv6 in the machine too.
+// the other side: only TCP and UDP get through, and the application sees 10.0.2.2 as the peer of those from the container itself.
+// A port is open outside from the moment the application listens on it, so TCP probes mean what they should. IPv6 has two
+// halves: what comes in arrives as IPv4 (container/backlog.c), what goes out is IPv6 in the machine too.
 //
 // tap: the machine takes over the container's interface with its address (tap.go). Needs NET_ADMIN and /dev/net/tun.
 type network struct {

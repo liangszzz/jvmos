@@ -6,6 +6,8 @@ on:
     branches: ['claude/**']
     paths: [kernel/tests/container-bench.sh, .github/workflows/kernel-container-bench.yml]
   workflow_dispatch:
+    inputs:
+      base: {description: 'another revision to compare with (none: only the usual parts)', default: ''}
 permissions:
   contents: read
 concurrency: {group: "kernel-container-bench-${{ github.ref }}", cancel-in-progress: true}
@@ -19,10 +21,22 @@ jobs:
         include:
           - {part: compare, rounds: 3, starts: 5, stalls: 0}
           - {part: stalls, rounds: 0, starts: 0, stalls: 6}
+          - {part: ipv6, rounds: 3, starts: 0, stalls: 0, systems: java java6 jvmos jvmos6 jvmos-tap jvmos-tap6}
+          - {part: base, rounds: 5, starts: 3, stalls: 0, systems: jvmosbase jvmos jvmosbase-tap jvmos-tap}
     name: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
       - run: sudo chmod 666 /dev/kvm; sudo modprobe -a tun vhost_net || true; sudo apt-get install -y -qq wrk
       - run: docker build -q -t jvmos-runtime -f kernel/container/Dockerfile . && sudo TAP=1 kernel/container/docker-runtime.sh
+      - name: The other revision, as the runtime jvmosbase
+        if: matrix.part == 'base' && inputs.base != ''
+        run: |
+          git worktree add -q /tmp/base "$(git rev-parse --verify "origin/${{ inputs.base }}^{commit}" 2>/dev/null || git rev-parse "${{ inputs.base }}")"
+          docker build -q -t jvmos-base -f /tmp/base/kernel/container/Dockerfile /tmp/base; c=$(docker create jvmos-base true)
+          sudo docker cp -q "$c:/opt/jvmos" /opt/jvmos/base; docker rm "$c"
+          sudo python3 -c 'import json; p = "/etc/docker/daemon.json"; c = json.load(open(p)); c["runtimes"]["jvmosbase"] = {"path": "/opt/jvmos/base/jvmos-runc"}; json.dump(c, open(p, "w"))'
+          sudo systemctl restart docker
       - name: Measure
-        run: sudo ROUNDS=${{ matrix.rounds }} STARTS=${{ matrix.starts }} STALLS=${{ matrix.stalls }} kernel/tests/container-bench.sh
+        if: matrix.part != 'base' || inputs.base != ''
+        run: sudo SYSTEMS="${{ matrix.systems || 'java jvmos jvmos-tap' }}" ROUNDS=${{ matrix.rounds }} STARTS=${{ matrix.starts }} STALLS=${{ matrix.stalls }} kernel/tests/container-bench.sh

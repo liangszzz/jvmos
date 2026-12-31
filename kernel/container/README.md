@@ -99,7 +99,7 @@ spec:
 | 边车 | 可用 | 双方都能用 `localhost` 访问对方；`JVMOS_NET=tap` 时应用访问不到边车的 `localhost` |
 | `kubectl port-forward` | 可用 | |
 | 非 root、只读根文件系统、去掉全部权限 | 可用 | |
-| IPv6 | 不支持 | |
+| IPv6 | 可用 | 双栈和纯 IPv6，不用设置，跟着容器的地址走。细节见下面「IPv6」 |
 | 启动子进程、`jcmd`、`jstack` | 不支持 | 虚拟机里没有别的进程；用 `jvmos threads`、`jvmos heapdump` |
 | 原生库 | 部分 | 用镜像里的 `.so`，但 glibc 固定是 jvmos 自带的 2.39；要求更新 glibc 的库加载失败，Alpine（musl）的原生库不能用 |
 | Java 版本 | 固定 25 | 不用镜像里的 JVM；`java -version` 显示的也是 25 |
@@ -111,8 +111,8 @@ spec:
 | 变量 | 默认 | 作用 |
 | --- | --- | --- |
 | `JVMOS_MEMORY`、`JVMOS_CPUS` | 按容器限额 | 虚拟机大小，例如 `768M`、`2` |
-| `JVMOS_NET` | `user` | `user`：不需要任何权限，应用看到的客户端地址不是真实的。`tap`：虚拟机直接用 Pod 的 IP，更快，能看到真实客户端地址 |
-| `JVMOS_DNS` | 容器的 `resolv.conf` | 指定 DNS 服务器 |
+| `JVMOS_NET` | `user` | `user`：不需要任何权限；IPv4 客户端显示真实地址，从容器自己的 `localhost` 来的显示为 `10.0.2.2`，IPv6 客户端显示为代号。`tap`：虚拟机直接用 Pod 的 IP，更快，IPv4 和 IPv6 客户端都是真实地址 |
+| `JVMOS_DNS` | 容器的 `resolv.conf` | 指定 DNS 服务器，逗号分隔；带端口的 IPv6 写成 `[fd00::1]:53` |
 | `JVMOS_UNSAFE=1` | 关 | 允许应用使用 `sun.misc.Unsafe` |
 | `JVMOS_ADMIN_PORT` | 19900 | `jvmos` 命令用的端口，和应用冲突时才改 |
 | `JVMOS_VERBOSE=1` | 关 | 显示内核日志 |
@@ -123,6 +123,21 @@ spec:
 
 - Docker：`--cap-add NET_ADMIN --device /dev/net/tun`。
 - `runtimeClassName: jvmos`：节点的 `/etc/jvmos/runtime.json` 写 `{"tap": true}` 后，由运行时提供，Pod 不用声明。权限只作用于 Pod 自己的网络，网络接好后就丢掉。
+
+## IPv6
+
+容器或 Pod 有 IPv6 地址就会用上，两种用法、两种网络都一样：入站访问、应用外连、AAAA 记录、IPv6 的 DNS 服务器、`hosts` 文件、Service、探针和 `kubectl port-forward`。
+
+| | `user`（默认） | `tap` |
+| --- | --- | --- |
+| 应用看到的 IPv6 客户端 | `198.18.x.x` 或 `198.19.x.x` 的代号，每个客户端一个 | 真实地址 |
+| 应用自己的地址（`NetworkInterface`、主机名） | Pod 的地址 | Pod 的地址 |
+
+- **按 IPv6 客户端地址做限流、白名单或审计的应用要用 `tap`**，或者从入口代理加的 `X-Forwarded-For` 里取。
+- 双栈里同一个名字先返回 IPv4，和普通 JVM 一样；`-Djava.net.preferIPv6Addresses=true` 可以反过来。
+- 纯 IPv6 的 Pod 里只查 AAAA，不查 A；访问 IPv4 地址立即报 `Network is unreachable`。
+- 不支持：应用使用 IPv6 组播、IPv6 分片（超过 1452 字节的 UDP 包发不出去，IPv4 是 1472）、接口上的多个 IPv6 地址（只用第一个非临时的全局地址）。
+- `tap` 接在 Docker 自建网络上时，仍然要用 `JVMOS_DNS` 指定 DNS，和 IPv4 相同。
 
 ## 代价
 
@@ -140,11 +155,13 @@ spec:
 ## 测过什么
 
 - **真 KVM**（GitHub Actions）：上面标“可用”的项目，两种用法，两种网络；Docker 28，K8s 1.30、1.34、1.37，containerd 1.7、2.2、2.3，kind 和 k3s。
+- **IPv6**，同样在真 KVM 上：Docker 的双栈网络和纯 IPv6 网络、按 Calico 的方式手工接的网络；kind 双栈、kind 纯 IPv6、k3s 双栈。
 - **只在软件模拟下测过**：`-javaagent:`。
-- **没测**：物理机、多节点集群、云厂商的节点镜像、CRI-O、几小时以上的连续运行、滚动发布。
+- **没测**：真正的 Calico、Cilium 等网络插件，访问公网的 IPv6 地址，物理机、多节点集群、云厂商的节点镜像、CRI-O、几小时以上的连续运行、滚动发布。
 
 ```bash
 kernel/tests/container-test.sh          # Docker；RUNTIME=jvmos 加测换运行时
-kernel/tests/k8s-test.sh                # 自己建一个 kind 集群，测完删掉；CLUSTER=k3s 用本机的 k3s
+sudo kernel/tests/container-ip6-test.sh # Docker 里的 IPv6
+kernel/tests/k8s-test.sh                # 自己建一个 kind 集群，测完删掉；CLUSTER=k3s 用本机的 k3s；FAMILY=dual 或 ipv6
 sudo kernel/tests/container-bench.sh    # 和普通容器比性能
 ```

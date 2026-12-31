@@ -3,11 +3,14 @@
 # sample, no JVM options), started by Docker with runc and with the runtime jvmos, with the same limits: requests, latency,
 # host CPU per request, start, memory; and whether connections stand still (STALLS). Run it on a machine that does nothing else; compare within one run only.
 #   tests/container-bench.sh       needs root, wrk, /dev/kvm and Docker with the runtime (container/docker-runtime.sh)
+# A system is a runtime's name (java: runc), -tap for that network, 6 at the end: asked over IPv6. Another version of jvmos to
+# compare with is another runtime of Docker whose name begins with jvmos.
 # env: KEEP_IMAGE=1 (jvbench-spring is there already)  SYSTEMS="java jvmos jvmos-tap"  ROUNDS=3  SEC=5 (per load)  WARM=15  STARTS=5  CPUS=2  MEM=1g  STALLS=0 (rounds that record the packets)  ACCEL=tcg (to try it out)
 set -uo pipefail
 KROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd); cd "$KROOT"
 SYSTEMS=${SYSTEMS:-java jvmos jvmos-tap}; ROUNDS=${ROUNDS:-3}; SEC=${SEC:-5}; WARM=${WARM:-15}; STARTS=${STARTS:-5}; CPUS=${CPUS:-2}; MEM=${MEM:-1g}
-W=$(mktemp -d); N=jvbench-$$; trap 'docker rm -f $N >/dev/null 2>&1; rm -rf $W' EXIT
+W=$(mktemp -d); N=jvbench-$$; trap 'docker rm -f $N >/dev/null 2>&1; docker network rm $N >/dev/null 2>&1; rm -rf $W' EXIT
+[[ $SYSTEMS != *6* ]] || docker network create --ipv6 --subnet fd77:b::/64 $N >/dev/null || { echo "no network with IPv6"; exit 1; }
 [ -n "${KEEP_IMAGE:-}" ] || docker build -q -t jvbench-spring -f - .. >/dev/null <<'D' || { echo "no image"; exit 1; }
 FROM maven:3-eclipse-temurin-25 AS b
 COPY env.sh /src/
@@ -20,14 +23,15 @@ CMD ["java", "-jar", "/app/app.jar"]
 D
 echo "$(sed -n 's/^model name.*: //p' /proc/cpuinfo | head -1), $(nproc) CPUs; Docker $(docker version -f '{{.Server.Version}}'), kernel $(uname -r); --cpus $CPUS -m $MEM; vhost-net: $([ -e /dev/vhost-net ] && echo yes || echo no)"
 PIN=() LOADPIN=(); if [ "$(nproc)" -ge 4 ] && [ $CPUS -le 2 ]; then PIN=(--cpuset-cpus 0,1) LOADPIN=(taskset -c 2,3); fi
-boot() { # boot <system>: sets IP; prints the milliseconds to the first answer
-  local o=(); case $1 in jvmos*) o=(--runtime jvmos -e JVMOS_ACCEL=${ACCEL:-kvm});; esac; [ $1 != jvmos-tap ] || o+=(-e JVMOS_NET=tap)
+address() { IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{if .GlobalIPv6Address}}[{{.GlobalIPv6Address}}]{{else}}{{.IPAddress}}{{end}}{{end}}' $N); } # sets IP, as a URL has it
+boot() { # boot <system>: prints the milliseconds to the first answer
+  local s=${1%6} o=(); case $s in jvmos*) o=(--runtime ${s%-tap} -e JVMOS_ACCEL=${ACCEL:-kvm});; esac; [[ $s != *-tap ]] || o+=(-e JVMOS_NET=tap)
+  [[ $1 != *6 ]] || o+=(--network $N -e "JVMOS_DNS=[fd77:b::1]") # not the name server of a network of its own, which tap cannot reach
   local t=$EPOCHREALTIME
   docker run -d --name $N --cpus $CPUS -m $MEM "${PIN[@]}" "${o[@]}" ${EXTRA:-} jvbench-spring >/dev/null || return 1
-  IP=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' $N)
-  python3 -I - $IP $t <<'P'
+  address; python3 -I - $IP $t <<'P'
 import socket, sys, time
-ip, t0 = sys.argv[1], float(sys.argv[2])
+ip, t0 = sys.argv[1].strip("[]"), float(sys.argv[2])
 while time.time() - t0 < 120:
     try:
         with socket.create_connection((ip, 8080), timeout=0.2) as c:
@@ -66,17 +70,17 @@ bad=0
   t=$(boot $s) && { [ $r = 0 ] || echo "$s $t" >> $W/starts; } || { echo "$s did not start"; docker logs $N 2>&1 | tail -5; bad=1; }; stop
 done; done
 for r in $(seq $ROUNDS); do for s in $SYSTEMS; do
-  boot $s > $W/first || { echo "$s did not start"; bad=1; stop; continue; }; IP=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' $N)
+  boot $s > $W/first || { echo "$s did not start"; bad=1; stop; continue; }; address
   { load 8 "/hello?name=x" $WARM; load 8 "/spin?iters=200000" 3; load 8 /size/65536 3; } > /dev/null
   for l in "${LOADS[@]}"; do set -- $l; load $2 "$3" $SEC > $W/$s.$r.$1-$2.wrk; done
   echo "$s $(memory)" >> $W/memory
   load 500 /size/65536 $SEC > $W/many.wrk; echo "$s $(memory) $(awk '/^Requests.sec/ {print int($2)}' $W/many.wrk)" >> $W/many
-  curl -s --max-time 10 "http://$IP:8080/hello" >/dev/null || { echo "$s did not survive 500 connections"; docker inspect -f '{{json .State}}' $N; bad=1; }
+  curl -g -s --max-time 10 "http://$IP:8080/hello" >/dev/null || { echo "$s did not survive 500 connections"; docker inspect -f '{{json .State}}' $N; bad=1; }
   stop
 done; done
 if [ "${STALLS:-0}" != 0 ]; then # answers that wait although nobody is busy: the packets around them
   mkdir -m 777 $W/cap; for r in $(seq $STALLS); do
-    EXTRA="-v $W/cap:/cap -e JVMOS_PCAP=/cap/p" boot jvmos >/dev/null || { bad=1; stop; continue; }; IP=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' $N)
+    EXTRA="-v $W/cap:/cap -e JVMOS_PCAP=/cap/p" boot jvmos >/dev/null || { bad=1; stop; continue; }; address
     load 8 "/hello?name=x" 5 >/dev/null; for i in 1 2 3; do load 8 /size/65536 5 | grep -E "Latency  |Socket"; done; stop
     python3 -I tests/pcap-gaps.py $W/cap/p 0.4; rm -f $W/cap/p
   done
