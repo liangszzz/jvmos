@@ -42,7 +42,7 @@ sudo kernel/container/docker-runtime.sh
 docker run --rm --runtime jvmos -m 1g --cpus 2 -p 8080:8080 <你现有的 Java 镜像>
 ```
 
-以非 root 用户运行时，要能读写 `/dev/kvm`：第一种用法加 `--group-add $(stat -c %g /dev/kvm)`；第二种用法由运行时处理。
+以非 root 用户运行时，要能读写 `/dev/kvm`：第一种用法加 `--group-add $(stat -c %g /dev/kvm)`；K8s 里写在 `securityContext.supplementalGroups`；第二种用法由运行时处理。
 
 ## K8s
 
@@ -124,3 +124,27 @@ spec:
 - Docker：`--cap-add NET_ADMIN --device /dev/net/tun`。
 - `runtimeClassName: jvmos`：节点的 `/etc/jvmos/runtime.json` 写 `{"tap": true}` 后，由运行时提供，Pod 不用声明。权限只作用于 Pod 自己的网络，网络接好后就丢掉。
 
+## 代价
+
+同一个 Spring Boot 镜像，2 CPU、1 GiB，CI 的 KVM 机器（嵌套虚拟化），完整数据和条件见 `docs/history.md`：
+
+| | 普通容器 | jvmos 默认网络 | jvmos `tap` |
+| --- | --- | --- | --- |
+| 带计算的请求，每秒 | 4972 | 4063 | 4475 |
+| 其 p99 | 14.8 ms | 3.9 ms | 3.3 ms |
+| 小响应、32 连接，每秒 | 61958 | 26595 | 36420 |
+| 64 KB 响应，每秒 | 9246 | 1885 | 3535 |
+| `docker run` 到首个响应 | 2.83 s | 4.06 s | 4.16 s |
+| 压测后占用内存 | 165 MiB | 441 MiB | 482 MiB |
+
+## 测过什么
+
+- **真 KVM**（GitHub Actions）：上面标“可用”的项目，两种用法，两种网络；Docker 28，K8s 1.30、1.34、1.37，containerd 1.7、2.2、2.3，kind 和 k3s。
+- **只在软件模拟下测过**：`-javaagent:`。
+- **没测**：物理机、多节点集群、云厂商的节点镜像、CRI-O、几小时以上的连续运行、滚动发布。
+
+```bash
+kernel/tests/container-test.sh          # Docker；RUNTIME=jvmos 加测换运行时
+kernel/tests/k8s-test.sh                # 自己建一个 kind 集群，测完删掉；CLUSTER=k3s 用本机的 k3s
+sudo kernel/tests/container-bench.sh    # 和普通容器比性能
+```
