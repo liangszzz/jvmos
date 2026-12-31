@@ -80,7 +80,7 @@ func (n *network) properties() []string {
 	if n.tap != nil {
 		return append(p, n.tap.properties()...)
 	}
-	p = append(p, "-Djvmos.ip="+guestAddress, "-Djvmos.gw="+guestGateway, "-Djvmos.neighbours="+guestGateway, "-Djvmos.ip6=off")
+	p = append(p, "-Djvmos.ip="+guestAddress, "-Djvmos.gw="+guestGateway, "-Djvmos.neighbours="+guestGateway, "-Djvmos.ip6=off", "-Djvmos.tcp.probe.ms=10")
 	if n.shown != "" {
 		p = append(p, "-Djvmos.ip.shown="+n.shown)
 	}

@@ -35,6 +35,9 @@ final class NetStack {
     static final int MSS = MTU - 40, RCV_BUF = 256 * 1024, RCV_WSCALE = 4, SND_BUF_MAX = 1 << 20, MAX_HEADER = 8192;
     static final int MAX_CONNS = Integer.getInteger("jvmos.tcp.maxConns", 65536), MAX_SYN_RCVD = 256, MAX_OOO_SEGS = 64, INIT_CWND_SEGS = 10;
     static final long MIN_RTO = 200_000_000L, MAX_RTO = 60_000_000_000L, INIT_RTO = 1_000_000_000L;
+    /** The first probe of a closed window comes after a retransmission timeout, or sooner where the peer is known not to say that
+     *  its window is open again: QEMU's user network. */
+    static final long PROBE = Long.getLong("jvmos.tcp.probe.ms", MAX_RTO / 1_000_000) * 1_000_000;
     static final long TIME_WAIT_NS = 2_000_000_000L, IDLE_NS = 120_000_000_000L;
     static final long LONG_IDLE_NS = Long.getLong("jvmos.tcp.idleSec", 3600) * 1_000_000_000L;
 
@@ -161,7 +164,7 @@ final class NetStack {
         boolean inRecovery;
         long srtt = -1, rttvar, rto = INIT_RTO, rttTime;
         int rttSeq, rtoCount;
-        long rtoDeadline, persistDeadline;
+        long rtoDeadline, persistDeadline, probeAfter;
         // receive side
         int irs, rcvNxt;
         final ByteBuf in = new ByteBuf(256);
@@ -631,7 +634,7 @@ final class NetStack {
                 break;
             } else break;
         }
-        if (c.sndWnd == 0 && c.snd.n > c.sndNxt - c.sndUna && c.rtoDeadline == 0 && c.persistDeadline == 0) c.persistDeadline = now + c.rto;
+        if (c.sndWnd == 0 && c.snd.n > c.sndNxt - c.sndUna && c.rtoDeadline == 0 && c.persistDeadline == 0) { c.probeAfter = Math.min(PROBE, c.rto); c.persistDeadline = now + c.probeAfter; }
         wantOut.remove(c);
     }
 
@@ -684,7 +687,8 @@ final class NetStack {
                 output(c, now);
             } else if (c.persistDeadline != 0 && now >= c.persistDeadline) {
                 if (c.sndWnd == 0) { tx(c, ACK, c.sndNxt - 1, null, 0, 0, 0); probes++; } // elicits an ACK with the current window
-                c.persistDeadline = c.sndWnd == 0 ? now + Math.min(MAX_RTO, c.rto) : 0;
+                c.probeAfter = PROBE == MAX_RTO ? c.rto : Math.min(c.probeAfter + PROBE, c.rto); // later each time, but never later than a retransmission
+                c.persistDeadline = c.sndWnd == 0 ? now + Math.min(MAX_RTO, c.probeAfter) : 0;
                 if (c.sndWnd != 0) output(c, now);
             }
         }

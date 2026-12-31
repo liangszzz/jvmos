@@ -83,14 +83,15 @@ def wrk(f):
     if m := re.search(r'Requests/sec:\s+([\d.]+)', t): d['rps'] = float(m[1])
     for p in ('50', '99'):
         if m := re.search(rf'^\s+{p}%\s+([\d.]+)(us|ms|s)$', t, re.M): d['p' + p] = float(m[1]) * unit[m[2]]
+    if m := re.search(r'^\s+Latency\s+\S+\s+\S+\s+([\d.]+)(us|ms|s)\s', t, re.M): d['max'] = float(m[1]) * unit[m[2]] / 1000
     m, c = re.search(r'(\d+) requests in', t), re.search(r'Host-CPU-ticks: (\d+)', t)
     if m and c and int(m[1]): d['cpu'] = int(c[1]) * 10000 / int(m[1])
-    if len(d) < 4 or 'Non-2xx' in t or 'Socket errors' in t: bad.append(f.rsplit('/', 1)[1] + ': ' + ' '.join(re.findall(r'(?:Socket errors|Non-2xx).*', t)))
+    if len(d) < 5 or 'Non-2xx' in t or 'Socket errors' in t: bad.append(f.rsplit('/', 1)[1] + ': ' + ' '.join(re.findall(r'(?:Socket errors|Non-2xx).*', t)))
     return d
 print(f'median (min-max){"":8}' + ''.join(f'{s:>26}' for s in systems))
 for l in ('hello-1', 'hello-8', 'hello-32', 'spin-8', '64k-8'):
     runs = {s: [wrk(f) for f in sorted(glob.glob(f'{w}/{s}.*.{l}.wrk'))] for s in systems}
-    for k, name in (('rps', 'req/s'), ('p50', 'p50 us'), ('p99', 'p99 us'), ('cpu', 'host CPU us/req')):
+    for k, name in (('rps', 'req/s'), ('p50', 'p50 us'), ('p99', 'p99 us'), ('max', 'longest ms'), ('cpu', 'host CPU us/req')):
         row = ''
         for s in systems:
             x = [r[k] for r in runs[s] if k in r]
