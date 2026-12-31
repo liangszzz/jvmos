@@ -48,7 +48,7 @@ k() { kubectl "$@"; }
 echo "$(k get nodes -o jsonpath='{.items[0].metadata.name} {.items[0].status.nodeInfo.kubeletVersion} {.items[0].status.nodeInfo.containerRuntimeVersion}')"
 k create ns $NS >/dev/null; k label ns $NS pod-security.kubernetes.io/enforce=baseline >/dev/null; k config set-context --current --namespace $NS >/dev/null
 for i in $(seq 60); do k get sa default >/dev/null 2>&1 && break; sleep 1; done
-log_has() { for i in $(seq $((60 * SLOW))); do k logs "$1" ${3:+-c $3} 2>/dev/null | grep -q "$2" && return 0; sleep 0.5; done; return 1; }
+log_has() { for i in $(seq $((60 * SLOW))); do grep -q "$2" <<< "$(k logs "$1" ${3:+-c $3} 2>/dev/null)" && return 0; sleep 0.5; done; return 1; }
 # a client in the cluster: ask <url path of the service or address>
 k run client --image=busybox:1.37 --restart=Never --command -- sleep 100000 >/dev/null
 k create service clusterip short --tcp=80 >/dev/null

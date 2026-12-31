@@ -30,7 +30,7 @@ docker build -q -t $N-test $W/ctx >/dev/null || { bad "the application's image";
 DEV="--device /dev/kvm"; [ "$ACCEL" = kvm ] || DEV="-e JVMOS_ACCEL=$ACCEL"
 run() { timeout $((60 * SLOW)) docker run --rm --name $N-$RANDOM $DEV "$@"; }
 serve() { local n=$1; shift; docker run -d --name $N-$n $DEV "$@" >/dev/null; }
-wait_log() { for i in $(seq $((100 * SLOW))); do docker logs $N-$1 2>&1 | grep -q "$2" && return; [ "$(docker inspect -f '{{.State.Running}}' $N-$1)" = true ] || return 1; sleep 0.1; done; return 1; }
+wait_log() { for i in $(seq $((100 * SLOW))); do grep -q "$2" <<< "$(docker logs $N-$1 2>&1)" && return; [ "$(docker inspect -f '{{.State.Running}}' $N-$1)" = true ] || return 1; sleep 0.1; done; return 1; }
 http() { curl -s --max-time 10 "$@"; }
 
 echo "== files of the container and of a volume"
@@ -93,7 +93,7 @@ for net in $NETS; do
   docker kill -s QUIT $N-$net >/dev/null; wait_log $net "Full thread dump" && ok "SIGQUIT prints the threads" || bad "no thread dump"
   t=$EPOCHREALTIME; docker stop -t 20 $N-$net >/dev/null; t=$(echo "$EPOCHREALTIME - $t" | bc)
   is "docker stop: exit code" "$(docker inspect -f '{{.State.ExitCode}}' $N-$net)" 143
-  docker logs $N-$net 2>&1 | grep -q "HOOK RAN" && ok "... shutdown hooks run ($t s)" || bad "no shutdown hook"
+  grep -q "HOOK RAN" <<< "$(docker logs $N-$net 2>&1)" && ok "... shutdown hooks run ($t s)" || bad "no shutdown hook"
   if [ $net = user ]; then # Docker's own name server is on the container's loopback interface
     serve other --network $N --network-alias friend $NETOPT $N-test serve; serve asker --network $N -p 127.0.0.1::8080 $NETOPT $N-test serve
     wait_log other "SERVE ready"; wait_log asker "SERVE ready"; sleep 0.3; P=$(docker port $N-asker 8080 | head -1)

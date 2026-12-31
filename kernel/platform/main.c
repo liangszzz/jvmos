@@ -261,6 +261,13 @@ void kmain(void *start_info)
 
 /* Stopping cleanly: Ctrl-C on the serial console asks the application to end (SIGTERM, so the JVM runs its shutdown hooks and
    /data is written); a second one stops the machine at once. */
+static void signal_application(int sig)
+{
+	extern long sys_tgkill(int tgid, int tid, int sig);
+	u64 f = irq_save(); /* it touches the run queues: under the lock */
+	sys_tgkill(1, 1, sig);
+	irq_restore(f);
+}
 static void console_watch(void *arg)
 {
 	(void)arg;
@@ -271,13 +278,12 @@ static void console_watch(void *arg)
 		irq_restore(f);
 		while (inb(0x3fd) != 0xff && (inb(0x3fd) & 1)) {
 			u8 key = inb(0x3f8);
-			extern long sys_tgkill(int tgid, int tid, int sig);
-			if (key == 0x1c) sys_tgkill(1, 1, 3); /* Ctrl-\: SIGQUIT, on which the JVM prints what its threads do */
+			if (key == 0x1c) signal_application(3); /* Ctrl-\: SIGQUIT, on which the JVM prints what its threads do */
 			if (key != 3) continue;
 			if (asked) { kprintf("jvmos: stopping now\n"); jv_shutdown(130); }
 			asked = true;
 			kprintf("jvmos: stop requested on the console, sending SIGTERM\n");
-			sys_tgkill(1, 1, 15);
+			signal_application(15);
 		}
 	}
 }
