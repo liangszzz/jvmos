@@ -300,7 +300,7 @@ formc/aot.sh                                              # 形态 C 的 AOT cac
 - **和 jvmos 一起用**（`formc/test/jvmos-test.sh`）：`/data/jvmos` 的客户机 agent 原样加 `-javaagent` 即可，`STAT`/`MEM`/`RECLAIM`/`DCMD` 从宿主经端口转发可用，`RECLAIM` 后内存经 balloon 回到宿主。节点代理 `broker.py` 本身还没有接上试过。
 - **启动期开端口的 Java agent**（如 `jmx_exporter`、jvmos agent）：`run.sh`/`run-uefi.sh` 发现命令行里有 `-javaagent` 时自动在最前面加 `-javaagent:/formc/jkern-net.jar`，先把网络拉起来。
 - **组播（IPv4，IGMPv2）**：`MulticastSocket` 和 `DatagramChannel.join`，多个套接字可以共享端口。`formc/test/multicast-test.sh` 起两台 jkern VM，JGroups 和 Hazelcast 用默认配置各自组成两节点集群。不支持按来源过滤（`block`、带 source 的 `join`）。QEMU 的 user 网络不转发组播，跨 VM 要用桥接或 socket 网络。
-- **IPv6**（默认开启，`-Djkern.ip6=off` 关闭）：链路本地地址、邻居发现、ICMPv6 ping；全局地址取自路由器通告（SLAAC），或 `-Djkern.ip6=fd00::1/64 -Djkern.gw6=…` 手工指定；TCP/UDP 与 IPv4 共用同一套状态机（机内用 `240.0.0.0/4` 的代号表示对端，只在收发帧时转换）。监听端口同时接受 IPv4 和 IPv6（**管理端口也一样**）。DNS 在有全局地址时同时查 AAAA。`formc/test/ipv6-test.sh`：两台 jkern 互通，以及经 QEMU user 网络与宿主机通信。没做：扩展头和分片（丢弃）、应用层 IPv6 组播、隐私地址、`NetworkInterface` 不列出 IPv6 地址；不同的对端地址超过 4096 个后会复用没有连接的代号。RDNSS 不支持。
+- **IPv6**（默认开启，`-Djkern.ip6=off` 关闭）：链路本地地址、邻居发现、ICMPv6 ping；全局地址取自路由器通告（SLAAC），或 `-Djkern.ip6=fd00::1/64 -Djkern.gw6=…` 手工指定；TCP/UDP 与 IPv4 共用同一套状态机（机内用 `240.0.0.0/4` 的代号表示对端，只在收发帧时转换）。监听端口同时接受 IPv4 和 IPv6（**管理端口也一样**）。DNS 在有全局地址时同时查 AAAA。`formc/test/ipv6-test.sh`：两台 jkern 互通，以及经 QEMU user 网络与宿主机通信。没做：扩展头和分片（丢弃）、应用层 IPv6 组播、隐私地址、`NetworkInterface` 不列出 IPv6 地址（容器里会列出，见「容器里的 IPv6」）；不同的对端地址超过 4096 个后会复用没有连接的代号。RDNSS 不支持。
 - **部署与配置注入**（`mkapp.sh`，`formc/test/deploy-test.sh`）：应用不用做进根镜像。`./mkapp.sh -o app.img -c application.properties -s token -e env app.jar -- -Xmx512m` 生成**应用盘**（一个 ustar 包：`jkern.conf` 是 Java 参数文件，加 jar、`config/`、`secrets/`、`env`），`APP=app.img ./run.sh ...` 接上；启动时解到内存里的 `/deploy`。换版本或改配置 = 换一张应用盘再重启，根镜像不变。整盘或 GPT 分区；NVMe 加 `APPBUS=nvme`（内核参数 `jk.app=nvme`）。`env` 里的行成为环境变量，不像命令行那样打印到启动日志；盘上是明文，要当密钥保管。包损坏时停机，不启动。没做：从网络上传新版本、签名校验、UEFI 引导模块方式。
 - **GC 停顿对网络的影响**（实测，`formc/test/gc-test.sh [秒]`；对照的 Linux 客户机用 `formc/test/linux-guest.sh` 构建）：同一个回显服务、同样的 JVM 参数和虚拟网卡，2 vCPU，每组压 60 秒，在网卡处抓包算 ACK / 握手等待时间。单位 ms，都是最大值，格式为 jkern / Linux：
 
@@ -462,6 +462,41 @@ Linux 上的 4 次和 jvmos 上的 4 次崩在同一条指令（`DefNewGeneratio
 - QEMU 用户态网络给每个转发端口的监听队列只有 1：32 个连接同时到达时握手被丢，客户端要等 0.8 秒以上。预载一个小库改掉（`container/backlog.c`），p99 从 822 ms 降到 2.6 ms。
 - 它在接收缓冲区重新有空间时不通知虚拟机：客户端读得慢时，大响应每次停 200 ms。改为 10 ms 后就去问。
 - 自己的网络栈：网卡队列满时，SYN+ACK 和 ACK 直接丢掉，新连接要等 1 秒重传。和容器无关，以前就有。现在一有空位就发。`tests/run-tcp-tests.sh full` 让网卡拒收 30 % 的帧：300 次连接里最慢的从 5.1 秒降到 3 毫秒。
+
+## 容器里的 IPv6（2026-12-31）
+
+容器或 Pod 有 IPv6 地址时自动启用。用法和限制在 `container/README.md`。
+
+**做法**
+
+- `tap`：启动器把接口上的 IPv6 地址和默认路由一起交给虚拟机（`container/launcher/ip6.go`）。只有 IPv6 时，虚拟机和容器之间另用一对 `169.254.75.x` 地址，`jvmos` 命令和 `localhost` 转发走它。
+- `user`：QEMU 只会转发 IPv4 端口。预载的小库（`container/backlog.c`）把它的监听套接字换成同时收 IPv4 和 IPv6 的，IPv6 客户端以 `198.18.0.0/15` 里的代号出现；应用外连时虚拟机里走的是真正的 IPv6。
+- `NetworkInterface` 能看到地址：平台层从内核参数 `jv.ip6=` 生成 `/proc/net/if_inet6`。
+- 网络栈补上：不是 /64 的前缀、MLDv1 报告（交换机开了组播侦听时邻居发现才不会断）、`Packet Too Big`、超过 4096 个对端之后的主动连接。校验和改为换算，不再对每个 IPv6 包多算两遍。
+
+**功能**，都在 CI 的 KVM 机器上，全部通过：
+
+| 环境 | 检查项 |
+| --- | --- |
+| Docker 28，双栈、纯 IPv6、仿 Calico 的 /128 地址加链路本地网关，两种用法 | 233 |
+| K8s 1.37（kind）双栈 / 纯 IPv6 | 109 / 81 |
+| K8s 1.34（k3s）双栈 | 107 |
+| 原有的只有 IPv4 的测试：Docker / kind 1.37 / kind 1.30 / k3s 1.34 | 87 / 77 / 77 / 75 |
+
+**吞吐**：IPv6 和 IPv4 没有明显差别。`tests/container-bench.sh`，版本 `9c5f078`，AMD EPYC 9V74，3 轮取中位数，每秒请求，IPv4 / IPv6：
+
+| | 普通容器 | jvmos 默认网络 | jvmos `tap` |
+| --- | --- | --- | --- |
+| 小响应，32 连接 | 47276 / 47561 | 26379 / 26299 | 35538 / 34379 |
+| 带计算，8 连接 | 5239 / 5248 | 4123 / 4139 | 4351 / 4377 |
+| 64 KB，8 连接 | 6099 / 6034 | 1363 / 1410 | 3081 / 3016 |
+
+IPv4 没有变慢：同一台机器上和改动前的版本（`d0204c3`）比，AMD EPYC 7763，5 轮，小响应、带计算、64 KB 三种请求的中位数相差都在 2 % 以内，启动时间和内存也没有差别。完整回归（`tests/run-all.sh`）31 项全过。
+
+**顺带查出的问题**（都已修）
+
+- `tap` 下，路由表把同网段也指向网关时（kindnet、Calico），虚拟机仍直接去找对方，IPv4 也一样。现在按路由表走。旧版本在这些环境里是否真的连不上没有单独验证。
+- 搜索域的 DNS 服务器报错时，整个查询就失败了。现在和 glibc 一样继续试下一个名字。
 
 ## 与设计文档的对照
 
