@@ -53,7 +53,7 @@ for i in $(seq 60); do k get sa default >/dev/null 2>&1 && break; sleep 1; done
 log_has() { for i in $(seq $((60 * SLOW))); do grep -q "$2" <<< "$(k logs "$1" ${3:+-c $3} 2>/dev/null)" && return 0; sleep 0.5; done; return 1; }
 # a client in the cluster: ask <url path of the service or address>
 k run client --image=busybox:1.37 --restart=Never --command -- sh -c 'mkdir /w; echo client > /w/index.html; exec httpd -f -p 9000 -h /w' >/dev/null
-k create service clusterip short --tcp=80 >/dev/null
+k create service clusterip short --tcp=80 >/dev/null; k patch svc short -p '{"spec":{"ipFamilyPolicy":"PreferDualStack"}}' >/dev/null
 ask() { k exec client -- wget -T 10 -qO- "$1" 2>&1; }
 at() { case $1 in *:*) echo "[$1]";; *) echo "$1";; esac; } # an address in a URL
 short() { python3 -c 'import ipaddress, re, sys; print(re.sub(r"[0-9a-f]*:[0-9a-f:]+", lambda m: ipaddress.ip_address(m[0]).compressed, sys.argv[1]))' "$1" 2>/dev/null || echo "$1"; } # Java writes IPv6 addresses in full
@@ -108,7 +108,7 @@ other_family() { # other_family <pod>: in a cluster with both, the second addres
   is "at that address" "$(ask "http://[$six]:8080/hello")" hello
   is "through its service's IPv6 address" "$(ask "http://[$svc]/hello")" hello
   is "out, through an IPv6 service" "$(ask "$url/get?http://[$svc]/hello")" hello
-  is "both addresses of a service, IPv4 first" "$(short "$(ask "$url/all?$p")")" "$(k get svc $p -o jsonpath='{.spec.clusterIPs[0]} {.spec.clusterIPs[1]}')"
+  is "both addresses of a service, IPv4 first" "$(short "$(ask "$url/all?short")")" "$(k get svc short -o jsonpath='{.spec.clusterIPs[0]} {.spec.clusterIPs[1]}')"
   is "NetworkInterface has it" "$(short "$(ask "$url/interface6")")" "$six"
 }
 checks() { # checks <pod> <claim suffix>: what both kinds of pod are asked
@@ -144,6 +144,7 @@ checks() { # checks <pod> <claim suffix>: what both kinds of pod are asked
   for i in $(seq 60); do [ "$(ask "$url/read?/etc/conf/file.txt")" = second ] && break; sleep 2; done
   is "a changed ConfigMap arrives in the running application" "$(ask "$url/read?/etc/conf/file.txt")" second
   k patch configmap conf -p '{"data":{"file.txt":"first"}}' >/dev/null
+  k logs $p -c app | grep "^FAILED" | sed 's/^/       /'
   # ends with an exit code of its own: the kubelet starts it again
   ask "$url/exit?7" >/dev/null
   for i in $(seq 60); do [ "$(k get pod $p -o jsonpath='{.status.containerStatuses[?(@.name=="app")].restartCount}')" = 1 ] && break; sleep 0.5; done

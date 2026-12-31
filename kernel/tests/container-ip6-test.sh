@@ -85,15 +85,16 @@ for kind in dual six; do
   for net in $NETS; do
     echo "== $([ $kind = dual ] && echo "IPv4 and IPv6" || echo "IPv6 alone"), network $net"
     o=(-e JVMOS_NET=$net -e "JVMOS_DNS=[$P:1]:5353"); [ $net = user ] || o+=(--cap-add NET_ADMIN --device /dev/net/tun)
-    serve $net --network $N-$kind "${o[@]}" -p 8080 -p 8081/udp $N-test; T=$SECONDS
+    serve $net --network $N-$kind --dns-search sf.test "${o[@]}" -p 8080 -p 8081/udp $N-test; T=$SECONDS
     ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$N-$kind\").GlobalIPv6Address}}" $N-$net); u="http://[$ip]:8080"
     wait_log $net "SERVE starting"; (exec 3<>/dev/tcp/$ip/8080) 2>/dev/null && bad "the port is open before the application listens" || ok "the port is closed until the application listens"
     wait_log $net "SERVE ready" || { bad "it did not start"; docker logs $N-$net 2>&1 | tail -20; docker rm -f $N-$net >/dev/null; continue; }
     server $net $ip $net
     pub=$(docker port $N-$net 8080/tcp | grep '^\[::\]' | sed 's/.*://'); is "a published port" "$(http "http://[::1]:$pub/hello")" hello
     is "out, to an address, 5 MB" "$(http "$u/getcrc?http://[$peer]:9000/big")" "$(crc $W/www/big)"
-    is "out, to a port nobody listens on" "$(http "$u/connect?$peer 9999")" "Connection refused 0"
+    is "out, to a port nobody listens on" "$(http "$u/connect?$peer%209999")" "Connection refused 0"
     is "a name that has IPv6 alone" "$(short "$(http "$u/all?only6.test")")" fd00::6
+    is "a search domain whose server fails is passed over" "$(short "$(http "$u/resolve?plainname")")" "$([ $kind = dual ] && echo 10.9.8.12 || echo fd00::7)"
     if [ $kind = dual ]; then
       four=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$N-$kind\").IPAddress}}" $N-$net)
       is "IPv4 beside it" "$(http http://$four:8080/hello)" hello
@@ -102,11 +103,13 @@ for kind in dual six; do
     else
       is "a name with both kinds of address" "$(short "$(http "$u/all?six.test")")" fd00::5
       is "the host name is the IPv6 address" "$(short "$(http $u/who | sed 's/.* //')")" "$(short $ip)"
-      like "IPv4 is unreachable, at once" "$(http "$u/connect?192.0.2.1 80")" ' 0$'
+      like "IPv4 is unreachable, at once" "$(http "$u/connect?192.0.2.1%2080")" ' 0$'
     fi
     if [ $net = tap ]; then
       while [ $((SECONDS - T)) -lt 15 ]; do sleep 1; done; ip -6 neigh flush dev $BR 2>/dev/null
       is "found again on a bridge that keeps count of groups" "$(http $u/hello)" hello
+      group=$(python3 -c 'import ipaddress, sys; print(ipaddress.ip_address((0xff0200000000000000000001ff << 24) + (int(ipaddress.ip_address(sys.argv[1])) & 0xffffff)))' $ip)
+      grep -q "grp $group " <<< "$(bridge mdb show dev $BR)" && ok "... which has the machine's group" || bad "$group is not among $(bridge mdb show dev $BR | sed 's/.*grp \([^ ]*\).*/\1/' | sort -u | tr '\n' ' ')"
     fi
     if [ $net = tap ] && [ $kind = dual ]; then
       ip -6 route add local fd77:a::/64 dev lo
@@ -116,11 +119,13 @@ n = 0
 for i in range(1, 5001):
     s = socket.socket(socket.AF_INET6); s.settimeout(5)
     try:
+        s.setsockopt(socket.IPPROTO_IPV6, 78, 1) # IPV6_FREEBIND: a route makes them ours, not an interface
         s.bind((f"fd77:a::{i:x}", 0)); s.connect((sys.argv[1], 8080)); s.sendall(b"GET /peer HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
         b = b""
         while d := s.recv(4096): b += d
         n += b.endswith(f":{i:x}".encode())
-    except OSError as e: print(i, e, file=sys.stderr)
+    except OSError as e:
+        if i - n < 4: print(i, e, file=sys.stderr)
     s.close()
 print(n)
 P
@@ -154,7 +159,7 @@ if [[ " $PARTS " == *" routed "* ]]; then # as Calico does it: /32 and /128, rou
     in_pod link set eth0 up; in_pod addr add 172.30.78.2/32 dev eth0; in_pod addr add fd77:5::2/128 dev eth0 nodad
     in_pod route add 169.254.1.1 dev eth0 scope link; in_pod route add default via 169.254.1.1 dev eth0
     in_pod -6 route add default via fe80::ecee:eeff:feee:eeee dev eth0
-    ip route add 172.30.78.2/32 dev jv6calico; ip -6 route add fd77:5::2/128 dev jv6calico; sleep 2
+    ip route add 172.30.78.2/32 dev jv6calico src 172.30.79.1; ip -6 route add fd77:5::2/128 dev jv6calico src fd77:9::1; sleep 2
     o=(-e JVMOS_NET=$net -e "JVMOS_DNS=[fd77:9::1]:5353,172.30.79.1:5353"); [ $net = user ] || o+=(--cap-add NET_ADMIN --device /dev/net/tun)
     serve $net --network container:$N-pod "${o[@]}" $N-test; wait_log $net "SERVE ready" || { bad "it did not start"; docker logs $N-$net 2>&1 | tail -20; }
     server $net fd77:5::2 $net
@@ -167,7 +172,9 @@ if [[ " $PARTS " == *" routed "* ]]; then # as Calico does it: /32 and /128, rou
     ip netns add $N-far; ip link add jv6far mtu 1300 type veth peer name eth0 netns $N-far mtu 1500
     ip link set jv6far up; ip addr add fd77:6::1/64 dev jv6far nodad; ip -n $N-far link set eth0 up; ip -n $N-far addr add fd77:6::2/64 dev eth0 nodad; ip -n $N-far -6 route add default via fd77:6::1
     for r in "-s fd77:5::/64" "-d fd77:5::/64"; do ip6tables -I FORWARD $r -j ACCEPT && FORWARD+=("$r"); done; sleep 1
+    big() { awk '$1 == "Icmp6OutPktTooBigs" {print $2}' /proc/net/snmp6; }; before=$(big)
     is "3 MB over a narrower link" "$(ip netns exec $N-far curl -g -s --max-time 20 "$u/zeros?3000000" | wc -c)" 3000000
+    [ $(big) -gt $before ] && ok "... after $(($(big) - before)) segments that were too big" || bad "the link was not too narrow: this showed nothing"
     for r in "${FORWARD[@]}"; do ip6tables -D FORWARD $r -j ACCEPT; done; FORWARD=(); ip netns del $N-far; ip link del jv6far 2>/dev/null
     # started again in the same pod
     docker restart -t 20 $N-$net >/dev/null; for i in $(seq $((100 * SLOW))); do [ "$(docker logs $N-$net 2>&1 | grep -c "SERVE ready")" = 2 ] && break; sleep 0.1; done; sleep 0.3

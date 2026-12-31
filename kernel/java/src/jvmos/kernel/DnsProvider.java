@@ -77,11 +77,15 @@ public final class DnsProvider extends InetAddressResolverProvider {
                 if (host.indexOf('.') < 0 && !Box.ON || host.equalsIgnoreCase("localhost") || servers().isEmpty()) return builtin.lookupByName(host, policy);
                 if ((policy.characteristics() & LookupPolicy.IPV4) == 0 && !Ipv6.hasGlobal()) throw new UnknownHostException(host + ": no IPv6 on this network");
                 if ("off".equals(System.getProperty("jvmos.main.dns"))) throw new UnknownHostException(host + ": name resolution is not granted to the application");
-                Entry e = null;
+                Entry e = null, refused = null;
                 for (String key : Box.candidates(host.toLowerCase(java.util.Locale.ROOT))) { // the name itself, unless there are search domains
                     e = lookup(key, host);
-                    if (e.error == null || e.expires == 0) break; // found, or nobody answers: the next name would wait as long
+                    if (e.error == null) break;
+                    if (e.expires != 0) continue;
+                    if (!e.error.startsWith("server failure")) break; // nobody answers: the next name would wait as long
+                    refused = e; // a server that cannot answer for this name (a search domain of the node, say) may know the next, as glibc has it
                 }
+                if (e.error != null && refused != null) e = refused;
                 if (e.error == null) {
                     var r = pick(e.addrs, policy);
                     if (r.isEmpty()) throw new UnknownHostException(host + ": no address of the kind asked for");

@@ -112,7 +112,7 @@ public class BoxTest {
                     case "/exit" -> { Thread.ofPlatform().start(() -> System.exit(Integer.parseInt(q))); yield "ending"; }
                     default -> { code = 404; yield "?"; }
                 };
-            } catch (Exception e) { code = 500; r = e.toString(); }
+            } catch (Exception e) { code = 500; r = e.toString(); System.out.println("FAILED " + x.getRequestURI() + " " + r); }
             byte[] b = r.getBytes(StandardCharsets.UTF_8);
             x.sendResponseHeaders(code, b.length == 0 ? -1 : b.length);
             try (var o = x.getResponseBody()) { o.write(b); }

@@ -257,8 +257,10 @@ final class NetStack {
 
     /** False: IPv4 is only between this machine and the container around it ({@code jvmos.ip4=off}); it leads nowhere else. */
     boolean v4 = true;
+    /** 198.18.0.0/15: the IPv6 clients of QEMU's user network, as container/backlog.c shows them. */
+    private static boolean standIn(int a) { return a >>> 17 == 0xc612 >>> 1; }
 
-    private int nextHop(int dst) { return Ipv6.is(dst) ? v6 == null ? 0 : v6.nextHop(dst) : ((dst ^ ip) & mask) == 0 ? dst : v4 ? gw : 0; }
+    private int nextHop(int dst) { return Ipv6.is(dst) ? v6 == null ? 0 : v6.nextHop(dst) : ((dst ^ ip) & mask) == 0 ? dst : v4 || standIn(dst) ? gw : 0; }
 
     /** Fill in the peer's MAC from the ARP cache, or ask for it. */
     private boolean resolve(Conn c) {
