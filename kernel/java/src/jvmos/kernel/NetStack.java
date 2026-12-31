@@ -165,6 +165,7 @@ final class NetStack {
         long srtt = -1, rttvar, rto = INIT_RTO, rttTime;
         int rttSeq, rtoCount;
         long rtoDeadline, persistDeadline, probeAfter;
+        int owed; // flags of a segment without data (SYN, SYN+ACK, ACK) that found the link full: {@link #pump} sends it
         // receive side
         int irs, rcvNxt;
         final ByteBuf in = new ByteBuf(256);
@@ -635,14 +636,20 @@ final class NetStack {
             } else break;
         }
         if (c.sndWnd == 0 && c.snd.n > c.sndNxt - c.sndUna && c.rtoDeadline == 0 && c.persistDeadline == 0) { c.probeAfter = Math.min(PROBE, c.rto); c.persistDeadline = now + c.probeAfter; }
-        wantOut.remove(c);
+        if (c.owed == 0) wantOut.remove(c);
     }
 
     /** Retry connections whose output was blocked by a full link (call after the link has drained). */
     void pump() {
         if (wantOut.isEmpty()) return;
         long now = clock.getAsLong();
-        for (Conn c : new ArrayList<>(wantOut)) { wantOut.remove(c); if (conns.get(c.key) == c) output(c, now); }
+        for (Conn c : new ArrayList<>(wantOut)) {
+            wantOut.remove(c);
+            if (conns.get(c.key) != c) continue;
+            boolean syn = (c.owed & SYN) != 0;
+            if (c.owed != 0 && !tx(c, c.owed, syn ? c.iss : c.sndNxt, null, 0, 0, syn ? 1 : 0)) return; // still full, for the others too
+            output(c, now);
+        }
     }
 
     private void retransmitFirst(Conn c, long now) {
@@ -733,7 +740,8 @@ final class NetStack {
         if (len > 0) System.arraycopy(data, off, f, t + 20 + opt, len);
         p16(f, t + 16, tcpChecksum(f, t, tcpLen, ip, c.rip));
         boolean ok = link.send(f, 14 + 20 + tcpLen);
-        if (ok) { segsOut++; c.ackPending = false; }
+        if (ok) { segsOut++; c.ackPending = false; c.owed = 0; }
+        else if (len == 0 && (flags & (RST | FIN)) == 0) { c.owed = flags; wantOut.add(c); }
         return ok;
     }
 

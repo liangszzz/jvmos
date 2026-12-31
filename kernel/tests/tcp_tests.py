@@ -121,6 +121,12 @@ def t_bigheader():
     except Exception: d = b""
     s.close(); check(d.startswith(b"HTTP/1.1 431"), "oversized header block answered with 431")
 
+def t_connect_at_once(n):
+    slow = 0
+    for _ in range(n):
+        t0 = time.time(); s = conn(); get(s, "/size/10"); s.close(); slow = max(slow, time.time() - t0)
+    check(slow < 0.15, "%d connections one after the other, the slowest took %.3f s" % (n, slow))
+
 def t_no_leak(settle=3.5):
     time.sleep(settle)
     st = stats()
@@ -130,7 +136,8 @@ if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "clean"
     print("== mode", mode, flush=True)
     t_ping(); t_refused(); t_small(); t_pipeline(); t_close(); t_halfclose(); t_tiny_writes(); t_bigheader()
-    if mode == "clean":
+    if mode != "lossy": t_connect_at_once(300)
+    if mode != "lossy":
         t_big(32, "clean link"); t_zero_window(); t_abort(); t_parallel(200, 100)
     else:
         t_big(8, "lossy link"); t_parallel(50, 100)

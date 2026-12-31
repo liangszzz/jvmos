@@ -9,7 +9,7 @@ import static java.lang.foreign.ValueLayout.*;
 /**
  * Runs NetStack on the host over a Linux tap device so that a real TCP stack (the host's) is the peer.
  * Used inside a throw-away network namespace by test/run-tcp-tests.sh. Not part of the kernel module.
- *   -Dtap=tap0 -Dip=10.77.0.2 -Dloss=0.0 -Dreorder=0.0 -Ddup=0.0 -Dduration=seconds
+ *   -Dtap=tap0 -Dip=10.77.0.2 -Dloss=0.0 -Dreorder=0.0 -Ddup=0.0 -Dfull=0.0 -Dduration=seconds
  * Service on port 8080: /size/N (N pseudo-random-pattern bytes), /stats (counters), /ok.
  */
 public final class TapTest {
@@ -24,7 +24,7 @@ public final class TapTest {
     static int fd;
     static final Random rnd = new Random(42);
     static double loss = Double.parseDouble(System.getProperty("loss", "0")), reorder = Double.parseDouble(System.getProperty("reorder", "0")),
-            dup = Double.parseDouble(System.getProperty("dup", "0"));
+            dup = Double.parseDouble(System.getProperty("dup", "0")), full = Double.parseDouble(System.getProperty("full", "0"));
     static byte[] held; static int heldLen;
     static long dropped, reordered, duplicated;
     static final Arena arena = Arena.global();
@@ -38,6 +38,7 @@ public final class TapTest {
 
     static boolean send(byte[] f, int len) {
         try {
+            if (rnd.nextDouble() < full) return false; // no room in the ring
             if (rnd.nextDouble() < loss) { dropped++; return true; }
             byte[] c = java.util.Arrays.copyOf(f, len);
             if (held != null) { rawWrite(held, heldLen); held = null; }

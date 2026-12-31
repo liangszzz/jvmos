@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What jvmos costs in place of an ordinary container's JVM: one unmodified image (eclipse-temurin:25-jre and the Spring Boot
 # sample, no JVM options), started by Docker with runc and with the runtime jvmos, with the same limits: requests, latency,
-# host CPU per request, start, memory. Run it on a machine that does nothing else; compare within one run only.
+# host CPU per request, start, memory; and whether connections stand still (STALLS). Run it on a machine that does nothing else; compare within one run only.
 #   tests/container-bench.sh       needs root, wrk, /dev/kvm and Docker with the runtime (container/docker-runtime.sh)
 # env: KEEP_IMAGE=1 (jvbench-spring is there already)  SYSTEMS="java jvmos jvmos-tap"  ROUNDS=3  SEC=5 (per load)  WARM=15  STARTS=5  CPUS=2  MEM=1g  STALLS=0 (rounds that record the packets)  ACCEL=tcg (to try it out)
 set -uo pipefail

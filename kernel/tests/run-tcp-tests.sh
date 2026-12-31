@@ -3,6 +3,7 @@
 # `unshare -n`, tap and tc; nothing outside the namespace is touched and it disappears with the script).
 #   test/run-tcp-tests.sh clean          clean link
 #   test/run-tcp-tests.sh lossy          netem loss/delay/reorder/duplicate both ways
+#   test/run-tcp-tests.sh full           the network card often has no room for a frame
 set -euo pipefail
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/env.sh"
 MODE=${1:-clean}; JAVA=${JAVA:-/data/jdk/current/bin/java}
@@ -19,6 +20,7 @@ sudo -n env T=$T JAVA=$JAVA KROOT=$KROOT MODE=$MODE unshare -n bash -c '
     tc qdisc add dev tap0 root netem delay 5ms 2ms loss 2% reorder 10% duplicate 0.5% corrupt 0.1%
     PROPS="$PROPS -Dloss=0.02 -Dreorder=0.03 -Ddup=0.005"
   fi
+  [ "$MODE" != full ] || PROPS="$PROPS -Dfull=0.3"
   $JAVA --enable-native-access=ALL-UNNAMED $PROPS -cp $T/cls jvmos.kernel.TapTest > $T/server.log 2>&1 &
   S=$!
   for i in $(seq 100); do grep -q ready $T/server.log && break; sleep 0.1; done
