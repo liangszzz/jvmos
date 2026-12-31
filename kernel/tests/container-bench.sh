@@ -3,7 +3,7 @@
 # sample, no JVM options), started by Docker with runc and with the runtime jvmos, with the same limits: requests, latency,
 # host CPU per request, start, memory. Run it on a machine that does nothing else; compare within one run only.
 #   tests/container-bench.sh       needs root, wrk, /dev/kvm and Docker with the runtime (container/docker-runtime.sh)
-# env: KEEP_IMAGE=1 (jvbench-spring is there already)  SYSTEMS="java jvmos jvmos-tap"  ROUNDS=3  SEC=5 (per load)  WARM=15  STARTS=5  CPUS=2  MEM=1g  ACCEL=tcg (to try it out)
+# env: KEEP_IMAGE=1 (jvbench-spring is there already)  SYSTEMS="java jvmos jvmos-tap"  ROUNDS=3  SEC=5 (per load)  WARM=15  STARTS=5  CPUS=2  MEM=1g  STALLS=0 (rounds that record the packets)  ACCEL=tcg (to try it out)
 set -uo pipefail
 KROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd); cd "$KROOT"
 SYSTEMS=${SYSTEMS:-java jvmos jvmos-tap}; ROUNDS=${ROUNDS:-3}; SEC=${SEC:-5}; WARM=${WARM:-15}; STARTS=${STARTS:-5}; CPUS=${CPUS:-2}; MEM=${MEM:-1g}
@@ -23,7 +23,7 @@ PIN=() LOADPIN=(); if [ "$(nproc)" -ge 4 ] && [ $CPUS -le 2 ]; then PIN=(--cpuse
 boot() { # boot <system>: sets IP; prints the milliseconds to the first answer
   local o=(); case $1 in jvmos*) o=(--runtime jvmos -e JVMOS_ACCEL=${ACCEL:-kvm});; esac; [ $1 != jvmos-tap ] || o+=(-e JVMOS_NET=tap)
   local t=$EPOCHREALTIME
-  docker run -d --name $N --cpus $CPUS -m $MEM "${PIN[@]}" "${o[@]}" jvbench-spring >/dev/null || return 1
+  docker run -d --name $N --cpus $CPUS -m $MEM "${PIN[@]}" "${o[@]}" ${EXTRA:-} jvbench-spring >/dev/null || return 1
   IP=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' $N)
   python3 -I - $IP $t <<'P'
 import socket, sys, time
@@ -62,7 +62,7 @@ P
 }
 LOADS=("hello 1 /hello?name=x" "hello 8 /hello?name=x" "hello 32 /hello?name=x" "spin 8 /spin?iters=200000" "64k 8 /size/65536")
 bad=0
-for r in $(seq 0 $STARTS); do for s in $SYSTEMS; do # number 0 fills the page cache and does not count
+[ $STARTS = 0 ] || for r in $(seq 0 $STARTS); do for s in $SYSTEMS; do # number 0 fills the page cache and does not count
   t=$(boot $s) && { [ $r = 0 ] || echo "$s $t" >> $W/starts; } || { echo "$s did not start"; docker logs $N 2>&1 | tail -5; bad=1; }; stop
 done; done
 for r in $(seq $ROUNDS); do for s in $SYSTEMS; do
@@ -74,6 +74,14 @@ for r in $(seq $ROUNDS); do for s in $SYSTEMS; do
   curl -s --max-time 10 "http://$IP:8080/hello" >/dev/null || { echo "$s did not survive 500 connections"; docker inspect -f '{{json .State}}' $N; bad=1; }
   stop
 done; done
+if [ "${STALLS:-0}" != 0 ]; then # answers that wait although nobody is busy: the packets around them
+  mkdir -m 777 $W/cap; for r in $(seq $STALLS); do
+    EXTRA="-v $W/cap:/cap -e JVMOS_PCAP=/cap/p" boot jvmos >/dev/null || { bad=1; stop; continue; }; IP=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' $N)
+    load 8 "/hello?name=x" 5 >/dev/null; for i in 1 2 3; do load 8 /size/65536 5 | grep -E "Latency  |Socket"; done; stop
+    python3 -I tests/pcap-gaps.py $W/cap/p 0.4; rm -f $W/cap/p
+  done
+fi
+[ $ROUNDS != 0 ] || exit $bad
 python3 -I - "$W" $SYSTEMS <<'P' || bad=1
 import glob, re, statistics, sys
 w, systems = sys.argv[1], sys.argv[2:]

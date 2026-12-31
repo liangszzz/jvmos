@@ -116,6 +116,7 @@ spec:
 | `JVMOS_UNSAFE=1` | 关 | 允许应用使用 `sun.misc.Unsafe` |
 | `JVMOS_ADMIN_PORT` | 19900 | `jvmos` 命令用的端口，和应用冲突时才改 |
 | `JVMOS_VERBOSE=1` | 关 | 显示内核日志 |
+| `JVMOS_PCAP=/tmp/x.pcap` | 关 | 记录网络包的头部，用 Wireshark 或 `tests/pcap-gaps.py` 查看；只用于 `user` |
 | `JVMOS_ACCEL=tcg` | `kvm` | 不用 KVM，只适合试用：很慢，JVM 偶尔会崩溃 |
 
 `JVMOS_NET=tap` 需要 `NET_ADMIN` 权限和 `/dev/net/tun`：

@@ -92,7 +92,11 @@ func (n *network) qemu(fd int) []string {
 	if n.tap != nil {
 		return n.tap.qemu(fd, len(n.files))
 	}
-	return []string{"-netdev", fmt.Sprintf("user,id=n0,hostfwd=tcp:127.0.0.1:%d-:%d", adminPort(), adminPort()), "-device", "virtio-net-device,netdev=n0"}
+	a := []string{"-netdev", fmt.Sprintf("user,id=n0,hostfwd=tcp:127.0.0.1:%d-:%d", adminPort(), adminPort()), "-device", "virtio-net-device,netdev=n0"}
+	if f := os.Getenv("JVMOS_PCAP"); f != "" { // the packets' headers only: what they carry is nobody's business
+		a = append(a, "-object", "filter-dump,id=dump,netdev=n0,maxlen=94,file="+strings.ReplaceAll(f, ",", ",,"))
+	}
+	return a
 }
 
 // The application started or stopped listening on a port.

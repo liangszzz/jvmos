@@ -13,9 +13,16 @@ jobs:
   bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: compare, rounds: 3, starts: 5, stalls: 0}
+          - {part: stalls, rounds: 0, starts: 0, stalls: 6}
+    name: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo chmod 666 /dev/kvm; sudo modprobe -a tun vhost_net || true; sudo apt-get install -y -qq wrk
       - run: docker build -q -t jvmos-runtime -f kernel/container/Dockerfile . && sudo TAP=1 kernel/container/docker-runtime.sh
       - name: Measure
-        run: sudo kernel/tests/container-bench.sh
+        run: sudo ROUNDS=${{ matrix.rounds }} STARTS=${{ matrix.starts }} STALLS=${{ matrix.stalls }} kernel/tests/container-bench.sh
