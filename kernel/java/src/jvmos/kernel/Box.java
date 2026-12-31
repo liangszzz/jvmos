@@ -104,9 +104,13 @@ final class Box {
             if (f != null) try {
                 for (String line : Files.readAllLines(Path.of(f), StandardCharsets.ISO_8859_1)) {
                     String[] w = line.replaceFirst("#.*", "").trim().split("\\s+");
-                    if (w.length < 2 || !w[0].matches("[0-9.]+")) continue; // IPv4 only, like the rest of the stack without a router
-                    int ip = NetStack.parseIp(w[0]);
-                    byte[] a = { (byte) (ip >>> 24), (byte) (ip >>> 16), (byte) (ip >>> 8), (byte) ip };
+                    if (w.length < 2) continue;
+                    byte[] a;
+                    if (w[0].matches("[0-9.]+")) {
+                        int ip = NetStack.parseIp(w[0]);
+                        a = new byte[] { (byte) (ip >>> 24), (byte) (ip >>> 16), (byte) (ip >>> 8), (byte) ip };
+                    } else if (Ipv6.enabled && w[0].matches("[0-9a-fA-F]*:[0-9a-fA-F:.]+")) a = Ipv6.literal(w[0]);
+                    else continue;
                     for (int i = 1; i < w.length; i++) h.computeIfAbsent(w[i].toLowerCase(Locale.ROOT), x -> new ArrayList<>()).add(a);
                 }
             } catch (IOException | RuntimeException e) { Kernel.log("hosts file " + f + ": " + e); }

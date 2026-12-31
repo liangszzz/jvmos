@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -12,12 +13,14 @@ import (
 //
 // user (the default): QEMU's own network stack. Needs no privilege. Connections end in the emulator, which opens them again on
 // the other side: the application sees 10.0.2.2 as the peer of every incoming one, and only TCP and UDP get through. A port is
-// open outside from the moment the application listens on it, so TCP probes mean what they should.
+// open outside from the moment the application listens on it, so TCP probes mean what they should. IPv6 has two halves: what
+// comes in arrives as IPv4 (container/backlog.c), what goes out is IPv6 in the machine too.
 //
 // tap: the machine takes over the container's interface with its address (tap.go). Needs NET_ADMIN and /dev/net/tun.
 type network struct {
 	reach   string // where this container reaches the machine
 	shown   string // the container's own address, "" if it has none
+	six     ip6    // ... and its IPv6 address
 	dns     []string
 	search  []string
 	ndots   int
@@ -45,7 +48,7 @@ func (n *network) resolvConf() {
 		}
 		switch w[0] {
 		case "nameserver":
-			if ip := net.ParseIP(w[1]); ip != nil && ip.To4() != nil {
+			if ip := net.ParseIP(w[1]); ip != nil && (ip.To4() != nil || n.six.ip != nil) {
 				n.dns = append(n.dns, w[1])
 			}
 		case "domain":
@@ -66,12 +69,30 @@ func (n *network) resolvConf() {
 }
 
 func userNetwork() *network {
-	n := &network{reach: "127.0.0.1", shown: containerAddress()}
+	n := &network{reach: "127.0.0.1", shown: containerAddress(), six: containerIP6("")}
 	n.resolvConf()
 	if os.Getenv("JVMOS_DNS") == "" {
-		n.dns = []string{guestDNS} // QEMU passes the questions on to the container's server
+		n.dns = guestServers(n.dns)
 	}
 	return n
+}
+
+// QEMU passes the questions on to the container's server: the first with an IPv4 address, the first with an IPv6 address.
+func guestServers(container []string) []string {
+	var dns []string
+	for _, d := range container {
+		g := guestDNS
+		if strings.Contains(d, ":") {
+			g = guestDNS6
+		}
+		if !slices.Contains(dns, g) {
+			dns = append(dns, g)
+		}
+	}
+	if dns == nil {
+		return []string{guestDNS}
+	}
+	return dns
 }
 
 // For the Java kernel.
@@ -80,9 +101,16 @@ func (n *network) properties() []string {
 	if n.tap != nil {
 		return append(p, n.tap.properties()...)
 	}
-	p = append(p, "-Djvmos.ip="+guestAddress, "-Djvmos.gw="+guestGateway, "-Djvmos.neighbours="+guestGateway, "-Djvmos.ip6=off", "-Djvmos.tcp.probe.ms=10")
+	p = append(p, "-Djvmos.ip="+guestAddress, "-Djvmos.gw="+guestGateway, "-Djvmos.neighbours="+guestGateway, "-Djvmos.tcp.probe.ms=10")
 	if n.shown != "" {
 		p = append(p, "-Djvmos.ip.shown="+n.shown)
+	}
+	if n.six.ip == nil {
+		return append(p, "-Djvmos.ip6=off")
+	}
+	p = append(p, "-Djvmos.ip6="+guestAddress6+"/64", "-Djvmos.gw6="+guestGateway6, "-Djvmos.neighbours6="+guestGateway6, "-Djvmos.ip6.shown="+n.six.ip.String())
+	if n.shown == "" {
+		p = append(p, "-Djvmos.ip4=off")
 	}
 	return p
 }

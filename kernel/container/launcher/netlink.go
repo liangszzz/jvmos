@@ -70,19 +70,28 @@ func link(index int, up bool, a ...[]byte) error {
 	}
 	return netlink("the interface's settings", syscall.RTM_NEWLINK, 0, h, attrs(a...))
 }
+func family(ip []byte) byte {
+	if len(ip) == 4 {
+		return syscall.AF_INET
+	}
+	return syscall.AF_INET6
+}
 func address(kind uint16, flags uint16, index int, ip []byte, prefix int) error {
-	h := []byte{syscall.AF_INET, byte(prefix), 0, 0, 0, 0, 0, 0}
+	h := []byte{family(ip), byte(prefix), 0, 0, 0, 0, 0, 0}
+	if len(ip) == 16 {
+		h[2] = 2 // IFA_F_NODAD: usable at once
+	}
 	le.PutUint32(h[4:], uint32(index))
 	return netlink("the interface's address", kind, flags, h, attr(syscall.IFA_LOCAL, ip), attr(syscall.IFA_ADDRESS, ip))
 }
 func routeTo(ip []byte, index int, source []byte) error {
-	h := []byte{syscall.AF_INET, 32, 0, 0, syscall.RT_TABLE_MAIN, syscall.RTPROT_STATIC, syscall.RT_SCOPE_LINK, syscall.RTN_UNICAST, 0, 0, 0, 0}
+	h := []byte{family(ip), byte(8 * len(ip)), 0, 0, syscall.RT_TABLE_MAIN, syscall.RTPROT_STATIC, syscall.RT_SCOPE_LINK, syscall.RTN_UNICAST, 0, 0, 0, 0}
 	return netlink("the route", syscall.RTM_NEWROUTE, syscall.NLM_F_CREATE|syscall.NLM_F_REPLACE, h,
 		attr(syscall.RTA_DST, ip), attr(syscall.RTA_OIF, u32(uint32(index))), attr(syscall.RTA_PREFSRC, source))
 }
 func neighbour(ip, mac []byte, index int) error {
 	h := make([]byte, 12)
-	h[0] = syscall.AF_INET
+	h[0] = family(ip)
 	le.PutUint32(h[4:], uint32(index))
 	le.PutUint16(h[8:], 0x80) // permanent
 	return netlink("the neighbour", syscall.RTM_NEWNEIGH, syscall.NLM_F_CREATE|syscall.NLM_F_REPLACE, h, attr(1, ip), attr(2, mac))
@@ -91,8 +100,9 @@ func neighbour(ip, mac []byte, index int) error {
 // ---- traffic control
 const (
 	ingress  = 0xffff0000
-	allKinds = 0x0300 // ETH_P_ALL, ETH_P_IP in network byte order
+	allKinds = 0x0300 // ETH_P_ALL, ETH_P_IP, ETH_P_IPV6 in network byte order
 	ipv4     = 0x0008
+	ipv6     = 0xdd86
 )
 
 func tc(index int, handle, parent, info uint32) []byte {
@@ -110,9 +120,16 @@ func ingressQueue(index int) error {
 	return netlink("the ingress queue", syscall.RTM_NEWQDISC, createExcl, tc(index, ingress, 0xfffffff1, 0), attr(1, name("ingress")))
 }
 
-// A u32 filter for packets of one protocol (or all) whose 32-bit word at offset 16 of the network header is as given.
-func filter(what string, index int, priority, proto uint32, mask, value []byte, verdict ...[]byte) error {
-	sel := attrs([]byte{1 /* terminal */, 0, 1 /* key */, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, mask, value, u32(16), u32(0))
+// A u32 filter for packets of one protocol (or all) whose network header has these bytes, four or a multiple, at an offset; none: every packet.
+func filter(what string, index int, priority, proto uint32, value []byte, offset uint32, verdict ...[]byte) error {
+	mask := []byte{255, 255, 255, 255}
+	if value == nil {
+		mask, value = make([]byte, 4), make([]byte, 4)
+	}
+	sel := []byte{1 /* terminal */, 0, byte(len(value) / 4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+	for i := 0; i < len(value); i += 4 {
+		sel = attrs(sel, mask, value[i:i+4], u32(offset+uint32(i)), u32(0))
+	}
 	return netlink(what, syscall.RTM_NEWTFILTER, createExcl, tc(index, 0, ingress, priority<<16|proto),
 		attr(1, name("u32")), attr(2, attrs(append([][]byte{attr(5, sel)}, verdict...)...)))
 }
@@ -121,10 +138,14 @@ func filter(what string, index int, priority, proto uint32, mask, value []byte, 
 func redirect(from, to int, priority uint32) error {
 	parms := attrs(u32(0), u32(0), u32(4 /* stolen */), u32(0), u32(0), u32(1 /* egress redirect */), u32(uint32(to)))
 	mirred := attr(1, attrs(attr(1, name("mirred")), attr(2, attr(2, parms))))
-	return filter("the redirection (tc: u32, mirred)", from, priority, allKinds, make([]byte, 4), make([]byte, 4), attr(7, mirred))
+	return filter("the redirection (tc: u32, mirred)", from, priority, allKinds, nil, 0, attr(7, mirred))
 }
 
-// IPv4 packets to this address are not redirected.
+// Packets to this address are not redirected.
 func keep(index int, ip []byte, priority uint32) error {
-	return filter("the exception (tc: u32)", index, priority, ipv4, []byte{255, 255, 255, 255}, ip, attr(1, u32(1)))
+	proto, destination := uint32(ipv4), uint32(16)
+	if len(ip) == 16 {
+		proto, destination = ipv6, 24
+	}
+	return filter("the exception (tc: u32)", index, priority, proto, ip, destination, attr(1, u32(1)))
 }

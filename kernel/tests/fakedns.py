@@ -6,7 +6,7 @@ TTL = {"short.test": 1}
 A = {"a.test": ["10.9.8.1"], "multi.test": ["10.9.8.2", "10.9.8.3"], "echo.test": ["10.0.2.2"], "web.test": ["10.0.2.2"],
      "short.test": ["10.9.8.7"], "drop1.test": ["10.9.8.8"], "spoof.test": ["10.9.8.9"], "sf.test": ["10.9.8.10"],
      "big.test": ["10.9.8.%d" % (20 + i) for i in range(20)]}
-AAAA = {"six.test": ["fd00::5"]}
+AAAA = {"six.test": ["fd00::5"], "only6.test": ["fd00::6"]}
 A["six.test"] = ["10.9.8.11"]
 seen = {}
 log = open("/tmp/dns.q", "w", buffering=1)
@@ -21,8 +21,10 @@ def parse_q(d):
     return ".".join(labels), struct.unpack(">H", d[i + 1:i + 3])[0], d[12:i + 5]
 
 def serve(port, role):
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind(("0.0.0.0", port))
+    try: s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0); any_ = "::"
+    except OSError: s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); any_ = "0.0.0.0"
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind((any_, port))
     while True:
         d, a = s.recvfrom(2048)
         name, qt, qsec = parse_q(d)
@@ -43,6 +45,7 @@ def serve(port, role):
             reply(0, [rr(name, 1, 60, socket.inet_aton("6.6.6.6"))], id_=bytes([hid[0] ^ 0xff, hid[1]]))   # wrong id
             reply(0, [rr("other.test", 1, 60, socket.inet_aton("6.6.6.7"))], q=name_wire("other.test") + struct.pack(">HH", 1, 1))  # wrong question
             time.sleep(0.05)
+        if name in AAAA and name not in A: reply(0, []); continue
         if name in A:
             reply(0, [rr(name, 1, TTL.get(name, 60), socket.inet_aton(x)) for x in A[name]]); continue
         reply(3, [])

@@ -50,7 +50,31 @@ public class BoxTest {
     static String interfaceAddress() throws SocketException {
         for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
             if (!n.isLoopback()) for (InetAddress x : Collections.list(n.getInetAddresses())) if (x instanceof Inet4Address) return x.getHostAddress();
+        return interfaceAddress6();
+    }
+    static String interfaceAddress6() throws SocketException {
+        for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
+            if (!n.isLoopback()) for (InetAddress x : Collections.list(n.getInetAddresses())) if (x instanceof Inet6Address) return x.getHostAddress().replaceFirst("%.*", "");
         return "none";
+    }
+
+    /** What comes to UDP port 8081 goes back to its sender with the sender's address before it. */
+    static void echo() throws IOException {
+        var s = new DatagramSocket(8081);
+        Thread.ofPlatform().daemon().start(() -> {
+            for (;;) try {
+                var p = new DatagramPacket(new byte[2000], 2000);
+                s.receive(p);
+                byte[] b = (p.getAddress().getHostAddress() + " " + new String(p.getData(), 0, p.getLength(), StandardCharsets.ISO_8859_1)).getBytes(StandardCharsets.ISO_8859_1);
+                s.send(new DatagramPacket(b, b.length, p.getSocketAddress()));
+            } catch (IOException e) { System.out.println("udp: " + e); }
+        });
+    }
+    static long crc(java.io.InputStream in) throws IOException {
+        var c = new java.util.zip.CRC32();
+        byte[] b = new byte[65536];
+        for (int n; (n = in.read(b)) >= 0; ) c.update(b, 0, n);
+        return c.getValue();
     }
 
     /** An HTTP server on port 8080, after waiting for {@code ms}. */
@@ -58,6 +82,7 @@ public class BoxTest {
         System.out.println("SERVE starting");
         Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("HOOK RAN")));
         Thread.sleep(ms);
+        echo();
         HttpServer s = HttpServer.create(new InetSocketAddress(8080), 0);
         s.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         s.createContext("/", x -> {
@@ -70,6 +95,17 @@ public class BoxTest {
                     case "/env" -> String.valueOf(System.getenv(q));
                     case "/read" -> Files.readString(Path.of(q));
                     case "/write" -> { Files.writeString(Path.of(q), "written in the machine\n", CREATE, APPEND); yield "ok"; }
+                    case "/local" -> x.getLocalAddress().getAddress().getHostAddress();
+                    case "/interface6" -> interfaceAddress6();
+                    case "/zeros" -> "0".repeat(Integer.parseInt(q));
+                    case "/crc" -> Long.toHexString(crc(x.getRequestBody()));
+                    case "/getcrc" -> { try (var in = URI.create(q).toURL().openStream()) { yield Long.toHexString(crc(in)); } }
+                    case "/all" -> { var l = new StringJoiner(" "); for (InetAddress i : InetAddress.getAllByName(q)) l.add(i.getHostAddress()); yield l.toString(); }
+                    case "/connect" -> { // host port: how it ends and after how many seconds
+                        long t = System.nanoTime(); String how = "connected";
+                        try (var c = new Socket()) { c.connect(new InetSocketAddress(q.split(" ")[0], Integer.parseInt(q.split(" ")[1])), 20_000); } catch (IOException e) { how = e.getMessage(); }
+                        yield how + " " + (System.nanoTime() - t) / 1_000_000_000L;
+                    }
                     case "/resolve" -> InetAddress.getByName(q).getHostAddress();
                     case "/get" -> { try (var in = URI.create(q).toURL().openStream()) { yield new String(in.readAllBytes(), StandardCharsets.UTF_8); } }
                     case "/who" -> InetAddress.getLocalHost() + " " + interfaceAddress();

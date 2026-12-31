@@ -237,7 +237,7 @@ final class SocketImpls {
             int n = Math.min(k.data().length, p.getData().length - p.getOffset());
             System.arraycopy(k.data(), 0, p.getData(), p.getOffset(), n);
             p.setLength(n);
-            p.setSocketAddress(NioProvider.peer(k.ip(), k.port()));
+            p.setSocketAddress(k.from() != null ? k.from() : NioProvider.peer(k.ip(), k.port()));
         }
 
         protected void receive(DatagramPacket p) throws IOException { fill(p, ch().takeTimed(timeout, false)); }

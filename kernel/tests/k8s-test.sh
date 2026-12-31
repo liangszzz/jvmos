@@ -6,9 +6,10 @@
 #   CLUSTER=k3s tests/k8s-test.sh    uses the k3s of this machine (root)
 # Needs Docker, kubectl, kind or k3s, /dev/kvm, and the image IMAGE (default jvmos-runtime: container/Dockerfile).
 # ACCEL=tcg: without KVM, to try it out.  PARTS="image class"  NODE_IMAGE=kindest/node:...
+# FAMILY=ipv4 (default), dual or ipv6: the addresses of kind's pods and services; with k3s it says how that was set up
 set -uo pipefail
 KROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd); cd "$KROOT"
-CLUSTER=${CLUSTER:-kind}; ACCEL=${ACCEL:-kvm}; PARTS=${PARTS:-image class}; IMAGE=${IMAGE:-jvmos-runtime}; SLOW=1; [ "$ACCEL" = kvm ] || SLOW=6; NS=${NS:-jvt}
+FAMILY=${FAMILY:-ipv4}; CLUSTER=${CLUSTER:-kind}; ACCEL=${ACCEL:-kvm}; PARTS=${PARTS:-image class}; IMAGE=${IMAGE:-jvmos-runtime}; SLOW=1; [ "$ACCEL" = kvm ] || SLOW=6; NS=${NS:-jvt}
 PF=$((20000 + RANDOM % 9000)); fails=0; ok() { echo "  ok   $1"; }; bad() { echo "  FAIL $1"; fails=$((fails+1)); }
 is() { [ "$2" = "$3" ] && ok "$1" || bad "$1: '$(echo "$2" | head -c 300)', wanted '$3'"; }
 has() { grep -qF -- "$3" <<< "$2" && ok "$1" || bad "$1: '$(echo "$2" | tail -c 600)' does not have '$3'"; }
@@ -30,6 +31,7 @@ if [ $CLUSTER = kind ]; then
   cat > $W/kind.yaml <<K
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
+networking: {ipFamily: $FAMILY}
 kubeadmConfigPatches:
   - |
     kind: KubeletConfiguration
@@ -50,9 +52,11 @@ k create ns $NS >/dev/null; k label ns $NS pod-security.kubernetes.io/enforce=ba
 for i in $(seq 60); do k get sa default >/dev/null 2>&1 && break; sleep 1; done
 log_has() { for i in $(seq $((60 * SLOW))); do grep -q "$2" <<< "$(k logs "$1" ${3:+-c $3} 2>/dev/null)" && return 0; sleep 0.5; done; return 1; }
 # a client in the cluster: ask <url path of the service or address>
-k run client --image=busybox:1.37 --restart=Never --command -- sleep 100000 >/dev/null
+k run client --image=busybox:1.37 --restart=Never --command -- sh -c 'mkdir /w; echo client > /w/index.html; exec httpd -f -p 9000 -h /w' >/dev/null
 k create service clusterip short --tcp=80 >/dev/null
 ask() { k exec client -- wget -T 10 -qO- "$1" 2>&1; }
+at() { case $1 in *:*) echo "[$1]";; *) echo "$1";; esac; } # an address in a URL
+short() { python3 -c 'import ipaddress, re, sys; print(re.sub(r"[0-9a-f]*:[0-9a-f:]+", lambda m: ipaddress.ip_address(m[0]).compressed, sys.argv[1]))' "$1" 2>/dev/null || echo "$1"; } # Java writes IPv6 addresses in full
 
 pod_common() { cat <<P
   terminationGracePeriodSeconds: 20
@@ -93,19 +97,34 @@ metadata: {name: sec}
 stringData: {password: 's3cret "quoted"'}
 Y
 
+other_family() { # other_family <pod>: in a cluster with both, the second address of the pod and of its service; in every one, straight to another pod
+  local p=$1 url=http://$1 six svc cl
+  for cl in $(k get pod client -o jsonpath='{.status.podIPs[*].ip}'); do is "out, straight to a pod at $cl" "$(ask "$url/get?http://$(at $cl):9000/")" client; done
+  [ $FAMILY != ipv4 ] || return
+  is "at the pod's own ::1, as a sidecar sees it" "$(k exec $p -c side -- wget -T 5 -qO- 'http://[::1]:8080/hello' 2>&1)" hello
+  [ $FAMILY = dual ] || return
+  six=$(k get pod $p -o jsonpath='{.status.podIPs[1].ip}'); svc=$(k get svc $p -o jsonpath='{.spec.clusterIPs[1]}')
+  has "the pod has an IPv6 address too" "$six" :
+  is "at that address" "$(ask "http://[$six]:8080/hello")" hello
+  is "through its service's IPv6 address" "$(ask "http://[$svc]/hello")" hello
+  is "out, through an IPv6 service" "$(ask "$url/get?http://[$svc]/hello")" hello
+  is "both addresses of a service, IPv4 first" "$(short "$(ask "$url/all?$p")")" "$(k get svc $p -o jsonpath='{.spec.clusterIPs[0]} {.spec.clusterIPs[1]}')"
+  is "NetworkInterface has it" "$(short "$(ask "$url/interface6")")" "$six"
+}
 checks() { # checks <pod> <claim suffix>: what both kinds of pod are asked
   local p=$1 url=http://$1 ip
   k wait --for=condition=Ready pod/$p --timeout=$((60 * SLOW))s >/dev/null && ok "ready (startup, readiness and TCP liveness probes)" || { bad "not ready"; k describe pod $p | tail -15; k logs $p -c app | tail -40; return 1; }
   ip=$(k get pod $p -o jsonpath='{.status.podIP}')
   is "through its service, by name" "$(ask $url/hello)" hello
-  is "at the pod's address" "$(ask http://$ip:8080/hello)" hello
+  is "at the pod's address" "$(ask http://$(at $ip):8080/hello)" hello
+  other_family $p
   is "environment from a ConfigMap" "$(ask "$url/env?FROM_CONF")" "a value"
   is "environment from a Secret" "$(ask "$url/env?FROM_SECRET")" 's3cret "quoted"'
   is "a file from a ConfigMap" "$(ask "$url/read?/etc/conf/file.txt")" first
   is "a file from a Secret" "$(ask "$url/read?/etc/secret/password")" 's3cret "quoted"'
-  has "the pod's own name and address" "$(ask "$url/who")" "$p/$ip $ip"
-  is "a service by its short name" "$(ask "$url/resolve?short")" "$(k get svc short -o jsonpath='{.spec.clusterIP}')"
-  is "... in another namespace" "$(ask "$url/resolve?kubernetes.default")" "$(k get svc -n default kubernetes -o jsonpath='{.spec.clusterIP}')"
+  has "the pod's own name and address" "$(short "$(ask "$url/who")")" "$p/$ip $ip"
+  is "a service by its short name" "$(short "$(ask "$url/resolve?short")")" "$(k get svc short -o jsonpath='{.spec.clusterIP}')"
+  is "... in another namespace" "$(short "$(ask "$url/resolve?kubernetes.default")")" "$(k get svc -n default kubernetes -o jsonpath='{.spec.clusterIP}')"
   is "hostAliases" "$(ask "$url/resolve?alias.example")" 10.1.2.3
   is "a request through a service of the cluster" "$(ask "$url/get?http://$p.$NS.svc.cluster.local/hello")" hello
   is "write to a persistent volume" "$(ask "$url/write?/data/f")" ok
@@ -147,7 +166,7 @@ spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 100Mi}}}
 apiVersion: v1
 kind: Service
 metadata: {name: $1}
-spec: {selector: {app: $1}, ports: [{port: 80, targetPort: http}]}
+spec: {ipFamilyPolicy: PreferDualStack, selector: {app: $1}, ports: [{port: 80, targetPort: http}]}
 Y
 }
 SIDE='    - {name: side, image: "busybox:1.37", command: [sh, -c, "mkdir /tmp/w; echo sidecar > /tmp/w/index.html; trap exit TERM; httpd -f -p 127.0.0.1:9000 -h /tmp/w & wait"], volumeMounts: [{name: shared, mountPath: /shared}]}'
@@ -232,11 +251,12 @@ Y
     plain plain '  runtimeClassName: jvmos' | sed 's/^      env:$/      env:\n        - {name: JVMOS_NET, value: tap}/' | k apply -f - >/dev/null
     k wait --for=condition=Ready pod/plain --timeout=$((60 * SLOW))s >/dev/null && ok "ready" || { bad "not ready"; k logs plain -c app | tail -40; }
     is "through its service" "$(ask http://plain/hello)" hello
-    is "the client's address is seen" "$(ask http://$(k get pod plain -o jsonpath='{.status.podIP}'):8080/peer)" "$(k get pod client -o jsonpath='{.status.podIP}')"
-    is "names" "$(ask "http://plain/resolve?kubernetes.default")" "$(k get svc -n default kubernetes -o jsonpath='{.spec.clusterIP}')"
+    other_family plain
+    is "the client's address is seen" "$(short "$(ask http://$(at $(k get pod plain -o jsonpath='{.status.podIP}')):8080/peer)")" "$(k get pod client -o jsonpath='{.status.podIP}')"
+    is "names" "$(short "$(ask "http://plain/resolve?kubernetes.default")")" "$(k get svc -n default kubernetes -o jsonpath='{.spec.clusterIP}')"
     has "kubectl exec ... jvmos info" "$(k exec plain -c app -- jvmos info 2>&1)" heap_used_mib
     ask "http://plain/exit?7" >/dev/null; for i in $(seq 60); do [ "$(k get pod plain -o jsonpath='{.status.containerStatuses[?(@.name=="app")].restartCount}')" = 1 ] && break; sleep 0.5; done
-    k wait --for=condition=Ready pod/plain --timeout=$((60 * SLOW))s >/dev/null; is "after a restart in the same pod" "$(ask http://plain/hello)" hello
+    k wait --for=condition=Ready pod/plain --timeout=$((60 * SLOW))s >/dev/null; is "after a restart in the same pod" "$(ask http://plain/hello)" hello; other_family plain
   fi
   k delete pod plain --wait >/dev/null 2>&1
   if [ $CLUSTER = kind ]; then # taking it out again, as container/README.md says

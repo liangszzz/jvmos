@@ -77,6 +77,17 @@ static void gen_mounts(struct pbuf *b)
 }
 static void gen_cmdline(struct pbuf *b) { ps(b, "java"); pc(b, 0); }
 
+/* jv.ip6=ADDRESS/PREFIX in 32 and 2 hexadecimal digits: the address of eth0, for NetworkInterface. The JDK takes the platform to
+   have IPv6 when this file is there, and looks before the Java stack is up. */
+char if_ip6[36];
+static void gen_if_inet6(struct pbuf *b)
+{
+	for (int i = 0; i < 32; i++) pc(b, i < 31 ? '0' : '1');
+	ps(b, " 01 80 10 80       lo\n");
+	for (int i = 0; i < 32; i++) pc(b, if_ip6[i]);
+	ps(b, " 02 "); ps(b, if_ip6 + 33); ps(b, " 00 80     eth0\n");
+}
+
 static struct vnode *proc_root, *proc_fd, *proc_fd_entry;
 
 static struct vnode *proc_add(struct vnode *dir, const char *name, u32 mode, void (*gen)(struct pbuf *))
@@ -125,6 +136,7 @@ static void proc_init(void)
 	proc_add(self, "cmdline", S_IFREG | 0444, gen_cmdline);
 	proc_add(self, "mounts", S_IFREG | 0444, gen_mounts);
 	proc_add(proc_root, "mounts", S_IFREG | 0444, gen_mounts);
+	if (if_ip6[0]) proc_add(proc_add(proc_root, "net", S_IFDIR | 0555, NULL), "if_inet6", S_IFREG | 0444, gen_if_inet6);
 	proc_fd = proc_add(self, "fd", S_IFDIR | 0500, NULL);
 	proc_fd_entry = proc_add(NULL, "", S_IFREG | 0400, NULL);
 }

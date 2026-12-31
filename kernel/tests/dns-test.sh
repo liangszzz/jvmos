@@ -36,6 +36,7 @@ r=$(res a.test); case "$r" in "10.9.8.1 ("*) ok "A record: $r";; *) bad "a.test:
 res a.test >/dev/null; res a.test >/dev/null
 [ "$(qcount 5353 a.test)" = 1 ] && ok "three lookups, one query (cached)" || bad "a.test queried $(qcount 5353 a.test) times"
 r=$(res six.test); case "$r" in "10.9.8.11 fd00:0:0:0:0:0:0:5 ("*) ok "A and AAAA (the VM has a global IPv6 address), IPv4 first: $r";; *) bad "six.test: $r";; esac
+r=$(res only6.test); case "$r" in "fd00:0:0:0:0:0:0:6 ("*) ok "a name that has IPv6 alone: $r";; *) bad "only6.test: $r";; esac
 r=$(res multi.test); case "$r" in "10.9.8.2 10.9.8.3 ("*) ok "two addresses: $r";; *) bad "multi.test: $r";; esac
 r=$(res big.test); [ "$(echo $r | wc -w)" -ge 20 ] && ok "20 addresses in one answer" || bad "big.test: $r"
 r=$(res chain.test); case "$r" in "10.9.8.4 ("*) ok "CNAME chain in reverse order: $r";; *) bad "chain.test: $r";; esac

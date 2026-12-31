@@ -13,16 +13,16 @@ import (
 type proxies struct {
 	to   string
 	mu   sync.Mutex
-	open map[int]net.Listener
+	open map[int][]net.Listener
 }
 
 func (p *proxies) set(open bool, port int) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if l := p.open[port]; l != nil {
+	for _, l := range p.open[port] {
 		l.Close()
-		delete(p.open, port)
 	}
+	delete(p.open, port)
 	if !open {
 		return nil
 	}
@@ -30,7 +30,16 @@ func (p *proxies) set(open bool, port int) error {
 	if err != nil {
 		return err
 	}
-	p.open[port] = l
+	p.open[port] = []net.Listener{l}
+	p.serve(l, port)
+	if l, err := net.Listen("tcp6", fmt.Sprintf("[::1]:%d", port)); err == nil { // where there is IPv6
+		p.open[port] = append(p.open[port], l)
+		p.serve(l, port)
+	}
+	return nil
+}
+
+func (p *proxies) serve(l net.Listener, port int) {
 	go func() {
 		for {
 			a, err := l.Accept()
@@ -57,5 +66,4 @@ func (p *proxies) set(open bool, port int) error {
 			}()
 		}
 	}()
-	return nil
 }

@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *                 provider (-Djava.nio.channels.spi.SelectorProvider=jvmos.kernel.NioProvider), e.g. Spring Boot's
  *                 org.springframework.boot.loader.launch.JarLauncher; jvmos.args = its arguments (space separated)
  *   jvmos.container  the machine stands in for a container: see {@link Box}
+ *   jvmos.ip4=off the network has no IPv4: jvmos.ip is an address between the machine and the container around it only
+ *   jvmos.ip6, jvmos.gw6  see {@link Ipv6}
  *   jvmos.mtu     largest IP packet of the network (default 1500)
  */
 public final class Kernel {
@@ -46,6 +48,8 @@ public final class Kernel {
     static volatile int shownIp;
     private static final java.util.concurrent.ConcurrentLinkedQueue<Runnable> cmds = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private static volatile boolean loopSleeping;
+    private static volatile Thread loop;
+    static boolean onLoop() { return Thread.currentThread() == loop; }
 
     /** Run {@code r} on the packet loop (the only thread that may touch the network stack) and wake the loop. */
     static void post(Runnable r) {
@@ -114,6 +118,7 @@ public final class Kernel {
         int ip = lease != null ? lease.ip() : NetStack.parseIp(System.getProperty("jvmos.ip", "10.98.0.2"));
         NetStack net = new NetStack(nic::send, nic.mac, ip, System::nanoTime);
         Kernel.net = net; Kernel.localIp = ip;
+        net.v4 = !"off".equals(System.getProperty("jvmos.ip4"));
         shownIp = System.getProperty("jvmos.ip.shown") == null ? ip : NetStack.parseIp(System.getProperty("jvmos.ip.shown"));
         net.gw = NetStack.parseIp(System.getProperty("jvmos.gw", "0.0.0.0")); // next hop for off-link destinations (QEMU user networking: 10.0.2.2)
         net.mask = NetStack.parseIp(System.getProperty("jvmos.mask", "255.255.255.0"));
@@ -125,8 +130,9 @@ public final class Kernel {
             log("dhcp: " + Dhcp.text(ip) + " mask " + Dhcp.text(net.mask) + " gateway " + Dhcp.text(net.gw) + " dns " + System.getProperty("jvmos.dns", "-")
                     + ", lease " + lease.leaseSec() + " s");
         }
-        Sys.netif(shownIp, net.mask, nic.mac); // what the platform reports to NetworkInterface
+        Sys.netif(net.v4 ? shownIp : 0, net.mask, nic.mac); // what the platform reports to NetworkInterface
         net.v6 = Ipv6.start(net);
+        if (!net.v4 && net.v6 != null && Ipv6.shownHandle() != 0) shownIp = Ipv6.shownHandle();
         if (net.v6 != null) { net.v6.solicitRouter(); log(net.v6.describe()); }
         if (NioProvider.class.getName().equals(System.getProperty("java.nio.channels.spi.SelectorProvider"))) {
             SocketImpls.install((NioProvider) java.nio.channels.spi.SelectorProvider.provider());
@@ -148,6 +154,7 @@ public final class Kernel {
     }
 
     private static void runLoop(VirtioNet nic, NetStack net) {
+        loop = Thread.currentThread();
         for (;;) { // the packet loop must never die: anything it throws is logged and the round is dropped
             try { packetLoop(nic, net); }
             catch (Throwable t) {

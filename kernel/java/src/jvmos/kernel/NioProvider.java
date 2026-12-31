@@ -140,8 +140,15 @@ public final class NioProvider extends SelectorProvider {
         byte[] b = a.getAddress();
         if (a.isLoopbackAddress() || a.isAnyLocalAddress()) return Kernel.localIp;
         if (b.length == 4 && ((b[0] & 255) << 24 | (b[1] & 255) << 16 | (b[2] & 255) << 8 | b[3] & 255) == Kernel.shownIp) return Kernel.localIp;
-        if (b.length == 16) return Ipv6.own(b) ? Kernel.localIp : Ipv6.handle(b, false, null); // 0 (table full): no route
+        if (b.length == 16) return Ipv6.mine(b) ? Kernel.localIp : Ipv6.handle(b, false, Kernel.onLoop() ? net() : null); // 0 (table full): no route
         return ((b[0] & 255) << 24) | ((b[1] & 255) << 16) | ((b[2] & 255) << 8) | (b[3] & 255);
+    }
+    /** The same for something to be sent, on the packet loop: only there can the handle of an IPv6 peer that is gone be used again. */
+    static int destination(InetAddress a, int stackIp) { return stackIp == Kernel.localIp || !(a instanceof java.net.Inet6Address) ? stackIp : stackIp(a); }
+    /** Is there a next hop to this address? */
+    static boolean routable(InetAddress a, int stackIp) {
+        if (stackIp == Kernel.localIp) return true;
+        return a instanceof java.net.Inet6Address ? Ipv6.routable(a.getAddress()) : net().hasRoute(stackIp);
     }
     /** A peer as the application sees it: a connection from this machine comes from 127.0.0.1. */
     static InetSocketAddress peer(int ip, int port) { return addr(ip == Kernel.localIp ? 0x7f000001 : ip, port); }
@@ -163,7 +170,7 @@ public final class NioProvider extends SelectorProvider {
     /** This machine's end of a connection with {@code peer}. */
     static InetSocketAddress local(int peer, int port) {
         if (!Ipv6.is(peer)) return addr(Kernel.shownIp, port);
-        try { return new InetSocketAddress(InetAddress.getByAddress(Ipv6.source(peer)), port); }
+        try { return new InetSocketAddress(InetAddress.getByAddress(Ipv6.shown(peer)), port); }
         catch (UnknownHostException e) { throw new IllegalStateException(e); }
     }
     static InetSocketAddress addr(int ip, int port) {
@@ -305,7 +312,12 @@ public final class NioProvider extends SelectorProvider {
         private final Signal sig = new Signal();
         void changed() { sig.fire(); if (isRegistered()) signal(); }
 
-        Sock(NioProvider p, NetStack.Conn c, Srv s) { super(p); prov = p; this.c = c; srv = s; connected = true; }
+        Sock(NioProvider p, NetStack.Conn c, Srv s) {
+            super(p); prov = p; this.c = c; srv = s; connected = true;
+            if (Ipv6.is(c.rip)) remote = peer(c.rip, c.rport); // its handle is used again some time after the connection's end
+        }
+        /** The other end as the application sees it. */
+        private InetSocketAddress far(NetStack.Conn t) { return Ipv6.is(t.rip) && remote != null ? remote : peer(t.rip, t.rport); }
         /** An outgoing connection, not yet connected. */
         Sock(NioProvider p) { super(p); prov = p; srv = null; counted.set(false); }
 
@@ -486,11 +498,14 @@ public final class NioProvider extends SelectorProvider {
             if (MAX_CONNS > 0 && LIVE.get() >= MAX_CONNS) { refusedByQuota++; throw new ConnectException("Connection quota exceeded"); }
             int port = ia.getPort(), own = stackIp(ia.getAddress());
             // nobody listens on this port in here: it may be another container of the pod
-            int dst = own == Kernel.localIp && Box.NEIGHBOURS != 0 && !net().acceptors.containsKey(port) && !net().services.containsKey(port) ? Box.NEIGHBOURS : own;
+            boolean near = own == Kernel.localIp && !net().acceptors.containsKey(port) && !net().services.containsKey(port), six = a.length == 16 && ia.getAddress().isLoopbackAddress();
+            int dst = near && six && Ipv6.neighbours != 0 ? Ipv6.neighbours : near && Box.NEIGHBOURS != 0 ? Box.NEIGHBOURS : own;
+            boolean way = dst != own || routable(ia.getAddress(), own);
             remote = ia; connecting = true;
             LIVE.incrementAndGet(); counted.set(true);
             Kernel.post(() -> {
-                NetStack.Conn cc = closing ? null : net().connect(dst, port, this);
+                int target = !way ? 0 : dst != own ? dst : destination(ia.getAddress(), own);
+                NetStack.Conn cc = closing || target == 0 ? null : net().connect(target, port, this);
                 if (cc == null) { error = true; dead = true; uncount(); changed(); return; } // no route, table full, or closed meanwhile
                 cc.pull = true;
                 c = cc;
@@ -597,11 +612,11 @@ public final class NioProvider extends SelectorProvider {
                         public boolean getOOBInline() { return false; }
                         public void setTrafficClass(int t) { }
                         public int getTrafficClass() { return 0; }
-                        public InetAddress getInetAddress() { var t = me.c; return t != null ? peer(t.rip, t.rport).getAddress() : me.remote == null ? null : ((InetSocketAddress) me.remote).getAddress(); }
+                        public InetAddress getInetAddress() { var t = me.c; return t != null ? me.far(t).getAddress() : me.remote == null ? null : ((InetSocketAddress) me.remote).getAddress(); }
                         public InetAddress getLocalAddress() { var t = me.c; return (t == null ? addr(0, 0) : local(t.rip, 0)).getAddress(); }
                         public int getPort() { var t = me.c; return t != null ? t.rport : me.remote == null ? 0 : ((InetSocketAddress) me.remote).getPort(); }
                         public int getLocalPort() { var t = me.c; return t == null ? -1 : t.lport; }
-                        public SocketAddress getRemoteSocketAddress() { var t = me.c; return t == null ? me.remote : peer(t.rip, t.rport); }
+                        public SocketAddress getRemoteSocketAddress() { var t = me.c; return t == null ? me.remote : me.far(t); }
                         public SocketAddress getLocalSocketAddress() { var t = me.c; return t == null ? null : local(t.rip, t.lport); }
                         public boolean isConnected() { return me.isConnected(); }
                         public boolean isBound() { return true; }
@@ -646,7 +661,8 @@ public final class NioProvider extends SelectorProvider {
     }
 
     static final class Dgram extends java.nio.channels.DatagramChannel implements NetStack.Datagrams, Ready {
-        record Pkt(int ip, int port, byte[] data) { }
+        /** {@code from}: the sender if it has an IPv6 address, whose handle may stand for another one by the time this is read. */
+        record Pkt(int ip, int port, byte[] data, InetSocketAddress from) { }
         final NioProvider prov;
         private final ArrayDeque<Pkt> q = new ArrayDeque<>();
         private int qBytes;
@@ -723,7 +739,7 @@ public final class NioProvider extends SelectorProvider {
             if (rm != null && (ipOf(rm) != srcIp || rm.getPort() != srcPort)) return; // connected: only the peer
             synchronized (q) {
                 if (q.size() >= DG_QUEUE_MAX || qBytes + len > DG_QUEUE_BYTES) { udpDroppedFull++; return; }
-                q.add(new Pkt(srcIp, srcPort, java.util.Arrays.copyOfRange(d, off, off + len)));
+                q.add(new Pkt(srcIp, srcPort, java.util.Arrays.copyOfRange(d, off, off + len), Ipv6.is(srcIp) ? peer(srcIp, srcPort) : null));
                 qBytes += len;
             }
             signal();
@@ -798,7 +814,7 @@ public final class NioProvider extends SelectorProvider {
             Pkt p = take();
             if (p == null) return null;
             dst.put(p.data, 0, Math.min(dst.remaining(), p.data.length)); // the rest of a datagram that does not fit is discarded
-            return peer(p.ip, p.port);
+            return p.from != null ? p.from : peer(p.ip, p.port);
         }
 
         public int send(ByteBuffer src, SocketAddress to) throws IOException {
@@ -812,8 +828,8 @@ public final class NioProvider extends SelectorProvider {
             allowed(ia);
             ensureBound();
             int dst = ipOf(ia), port = ia.getPort(), n = src.remaining();
-            if (n > NetStack.MAX_UDP_PAYLOAD) throw new SocketException("Message too long");
-            if (!net().hasRoute(dst)) throw new SocketException("Network is unreachable");
+            if (n > (Ipv6.is(dst) ? Ipv6.MAX_UDP_PAYLOAD : NetStack.MAX_UDP_PAYLOAD)) throw new SocketException("Message too long");
+            if (!routable(ia.getAddress(), dst)) throw new SocketException("Network is unreachable");
             if (inflight.get() >= DG_INFLIGHT_MAX) return n; // like a full NIC queue: the datagram is lost
             byte[] d = new byte[n];
             src.get(d);
@@ -824,7 +840,7 @@ public final class NioProvider extends SelectorProvider {
                 inflight.decrementAndGet();
                 // also when the channel is closed by now: send() has accepted the datagram, and the port is given back after this
                 if (NetStack.multicast(dst)) net().udpMulticast(lp, dst, port, d, ttl, loop);
-                else net().udpSend(lp, dst, port, d, 0, d.length);
+                else { int target = destination(ia.getAddress(), dst); if (target != 0) net().udpSend(lp, target, port, d, 0, d.length); }
             });
             return n;
         }

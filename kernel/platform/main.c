@@ -68,6 +68,7 @@ static void parse_cmdline(void)
 		else if (!strncmp(tok, "jv.env=", 7)) { if (envc < MAXENV) envp[envc++] = tok + 7; }
 		else if (!strncmp(tok, "jv.uid=", 7)) { extern int proc_uid; proc_uid = strtol(tok + 7, NULL, 10); }
 		else if (!strncmp(tok, "jv.gid=", 7)) { extern int proc_gid; proc_gid = strtol(tok + 7, NULL, 10); }
+		else if (!strncmp(tok, "jv.ip6=", 7)) { extern char if_ip6[36]; if (strlen(tok + 7) == 35) strcpy(if_ip6, tok + 7); }
 		else if (!strcmp(tok, "jv.tmp=host")) { extern bool tmp_outside; tmp_outside = true; }
 	}
 	argv[argc] = NULL; envp[envc] = NULL;

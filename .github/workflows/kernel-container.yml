@@ -1,10 +1,10 @@
 # jvmos in place of a container's JVM (kernel/container) under KVM: Docker, and Kubernetes with kind (containerd's own
-# configuration file) and with k3s (its template).
+# configuration file) and with k3s (its template), with IPv4, with both kinds of address and with IPv6 alone.
 name: kernel-container
 on:
   push:
     branches: [main, 'claude/**']
-    paths: [kernel/container/**, kernel/platform/**, kernel/java/**, kernel/tools/mkroot.sh, kernel/tests/container/**, kernel/tests/container-test.sh, kernel/tests/k8s-test.sh, .github/workflows/kernel-container.yml]
+    paths: [kernel/container/**, kernel/platform/**, kernel/java/**, kernel/tools/mkroot.sh, kernel/tests/container/**, kernel/tests/container-test.sh, kernel/tests/container-ip6-test.sh, kernel/tests/fakedns.py, kernel/tests/k8s-test.sh, .github/workflows/kernel-container.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,20 @@ jobs:
       - run: sudo TAP=1 kernel/container/docker-runtime.sh
       - name: Test
         run: IMAGE=jvmos-runtime RUNTIME=jvmos kernel/tests/container-test.sh
+  docker-ipv6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo chmod 666 /dev/kvm; sudo modprobe -a tun vhost_net || true
+      - name: Build the image
+        run: docker build -q -t jvmos-runtime -f kernel/container/Dockerfile .
+      - run: sudo TAP=1 kernel/container/docker-runtime.sh
+      - name: Test
+        run: sudo env "PATH=$PATH" IMAGE=jvmos-runtime kernel/tests/container-ip6-test.sh
+      - name: Test, an ordinary Java image with the runtime
+        if: ${{ !cancelled() }}
+        run: sudo env "PATH=$PATH" IMAGE=jvmos-runtime RUNTIME=jvmos PARTS="dual six" kernel/tests/container-ip6-test.sh
   kubernetes:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -33,13 +47,22 @@ jobs:
           - {cluster: kind}
           - {cluster: kind, node: 'kindest/node:v1.30.0'}   # containerd 1.7: an older form of its configuration
           - {cluster: k3s}
-    name: kubernetes (${{ matrix.cluster }} ${{ matrix.node }})
+          - {cluster: kind, family: dual}
+          - {cluster: kind, family: ipv6}
+          - {cluster: k3s, family: dual}
+    name: kubernetes (${{ matrix.cluster }} ${{ matrix.node }}${{ matrix.family }})
     steps:
       - uses: actions/checkout@v4
       - run: sudo chmod 666 /dev/kvm; sudo modprobe -a tun vhost_net || true
       - name: Build the image
         run: docker build -q -t jvmos-runtime -f kernel/container/Dockerfile .
       - if: matrix.cluster == 'k3s'
-        run: curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.34 sh -s - --disable traefik,servicelb,metrics-server --kubelet-arg=sync-frequency=5s
+        run: |
+          six=()
+          if [ "${{ matrix.family }}" = dual ]; then # the runner has no IPv6 address of its own
+            sudo ip -6 addr add fd44::1/64 dev eth0 nodad
+            six=(--cluster-cidr=10.42.0.0/16,fd42::/56 --service-cidr=10.43.0.0/16,fd43::/112 --node-ip="$(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1),fd44::1" --flannel-iface=eth0 --flannel-ipv6-masq)
+          fi
+          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.34 sh -s - --disable traefik,servicelb,metrics-server --kubelet-arg=sync-frequency=5s "${six[@]}"
       - name: Test
-        run: sudo env "PATH=$PATH" CLUSTER=${{ matrix.cluster }} NODE_IMAGE=${{ matrix.node }} kernel/tests/k8s-test.sh
+        run: sudo env "PATH=$PATH" CLUSTER=${{ matrix.cluster }} FAMILY=${{ matrix.family || 'ipv4' }} NODE_IMAGE=${{ matrix.node }} kernel/tests/k8s-test.sh

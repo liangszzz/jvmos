@@ -64,8 +64,8 @@ final class NetStack {
 
     private boolean emit(byte[] f, int len) {
         if (len >= 34 && f[12] == 8 && f[13] == 0 && Ipv6.is(i32(f, 30))) {
-            byte[] o = v6 == null ? null : v6.output(f, len);
-            return o == null || wire.send(o, o.length);
+            int n = v6 == null ? 0 : v6.output(f, len);
+            return n == 0 || wire.send(v6.sent(), n);
         }
         if (len >= 34 && f[12] == 8 && f[13] == 0 && i32(f, 30) == ip) { // loopback: queued, handled by the packet loop
             if (looped.size() >= LOOP_MAX) return false;
@@ -81,6 +81,19 @@ final class NetStack {
         arpCache.put(h, java.util.Arrays.copyOfRange(f, off, off + 6));
         flushArpWait();
         resolvePending();
+    }
+    boolean knows(int h, byte[] f, int off) {
+        byte[] m = arpCache.get(h);
+        return m != null && java.util.Arrays.equals(m, 0, 6, f, off, off + 6);
+    }
+    /** A router on the way to a peer has no room for our segments: smaller ones from now on, and what is outstanding once more. */
+    void tooBig(int rip, int rport, int lport, int seq, int mss) {
+        Conn c = conns.get(((long) rip << 32) | ((long) rport << 16) | lport);
+        if (c == null || mss >= c.mss || seqGt(c.sndUna, seq) || !seqGt(c.sndNxt, seq)) return; // unknown, known, or not about what is outstanding
+        c.mss = mss;
+        c.sndNxt = c.sndUna; c.rttTime = 0; c.dupAcks = 0; c.inRecovery = false;
+        retransmits++;
+        output(c, clock.getAsLong());
     }
     boolean inUse(int h) {
         if (arpWait.containsKey(h)) return true;
@@ -242,7 +255,10 @@ final class NetStack {
         link.send(f, 42);
     }
 
-    private int nextHop(int dst) { return Ipv6.is(dst) ? v6 == null ? 0 : v6.nextHop(dst) : ((dst ^ ip) & mask) == 0 ? dst : gw; }
+    /** False: IPv4 is only between this machine and the container around it ({@code jvmos.ip4=off}); it leads nowhere else. */
+    boolean v4 = true;
+
+    private int nextHop(int dst) { return Ipv6.is(dst) ? v6 == null ? 0 : v6.nextHop(dst) : ((dst ^ ip) & mask) == 0 ? dst : v4 ? gw : 0; }
 
     /** Fill in the peer's MAC from the ARP cache, or ask for it. */
     private boolean resolve(Conn c) {

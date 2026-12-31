@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -19,14 +20,19 @@ import (
 // interface (its alias), and taken from there the next time.
 type tap struct {
 	eth    *net.Interface
-	ip, gw net.IP
-	prefix int
+	ip, gw net.IP // IPv4; without one, an address that only the container and the machine know
+	inner  bool   // ... which this is
+	prefix int    // the neighbours reached without a router
+	six    ip6
 	vhost  bool
 	peer   net.IP
 	name   string
 }
 
-const tapName, tapPeer = "jvmos0", "169.254.75.1"
+const tapName, tapPeer, tapInner = "jvmos0", "169.254.75.1", "169.254.75.2"
+
+// Where the container's own connections to the machine's IPv6 address come from.
+const tapPeer6 = "fd6a:766d:6f73::1"
 
 // The interface the default route leaves by, and its gateway.
 func defaultRoute() (string, net.IP) {
@@ -48,6 +54,59 @@ func defaultRoute() (string, net.IP) {
 	return first, net.IPv4zero.To4()
 }
 
+// How far an interface's own subnet is on the link; 32: not at all, everything goes through the gateway (kindnet, Calico).
+func onLink4(table, dev string, ip net.IP, prefix int) int {
+	word := func(b []byte) string { return fmt.Sprintf("%02X%02X%02X%02X", b[3], b[2], b[1], b[0]) }
+	mask := net.CIDRMask(prefix, 32)
+	for _, l := range strings.Split(table, "\n") { // interface, destination, gateway, flags, ..., mask
+		if w := strings.Fields(l); len(w) >= 8 && w[0] == dev && w[1] == word(ip.Mask(mask)) && w[2] == "00000000" && w[7] == word(mask) {
+			return prefix
+		}
+	}
+	return 32
+}
+
+// The line written at the interface: address/prefix and router of IPv4, then of IPv6; "-" for what there is not.
+func (t *tap) note() string {
+	four, six := "- -", "- -"
+	if !t.inner {
+		four = fmt.Sprintf("%s/%d %s", t.ip, t.prefix, t.gw)
+	}
+	if t.six.ip != nil {
+		gw := "-"
+		if t.six.gw != nil {
+			gw = t.six.gw.String()
+		}
+		six = fmt.Sprintf("%s/%d/%d %s", t.six.ip, t.six.length, t.six.onLink, gw)
+	}
+	return "jvmos " + four + " " + six
+}
+func (t *tap) recall(note string) bool {
+	w := strings.Fields(note)
+	if len(w) != 5 && len(w) != 3 || w[0] != "jvmos" { // three: written by an earlier version
+		return false
+	}
+	if w[1] != "-" {
+		ip, n, err := net.ParseCIDR(w[1])
+		if err != nil || ip.To4() == nil {
+			return false
+		}
+		t.ip, t.gw = ip.To4(), net.ParseIP(w[2]).To4()
+		t.prefix, _ = n.Mask.Size()
+	}
+	if len(w) == 5 && w[3] != "-" {
+		p := strings.Split(w[3], "/")
+		if len(p) != 3 {
+			return false
+		}
+		t.six.ip = net.ParseIP(p[0]).To16()
+		t.six.length, _ = strconv.Atoi(p[1])
+		t.six.onLink, _ = strconv.Atoi(p[2])
+		t.six.gw = net.ParseIP(w[4]) // nil for "-"
+	}
+	return t.ip != nil || t.six.ip != nil
+}
+
 func tapNetwork() (*network, error) {
 	t := &tap{name: tapName, peer: net.ParseIP(tapPeer).To4()}
 	all, err := net.Interfaces()
@@ -55,19 +114,16 @@ func tapNetwork() (*network, error) {
 		return nil, err
 	}
 	for _, i := range all { // an earlier container of the pod was here
-		var gw string
-		if s, ok := strings.CutPrefix(readLine("/sys/class/net/"+i.Name+"/ifalias"), "jvmos "); ok {
-			var cidr string
-			if k, _ := fmt.Sscan(s, &cidr, &gw); k == 2 {
-				if ip, n, err := net.ParseCIDR(cidr); err == nil {
-					t.eth, t.ip, t.gw = &i, ip.To4(), net.ParseIP(gw).To4()
-					t.prefix, _ = n.Mask.Size()
-				}
-			}
+		if t.recall(readLine("/sys/class/net/" + i.Name + "/ifalias")) {
+			t.eth = &i
+			break
 		}
 	}
 	if t.eth == nil {
 		dev, gw := defaultRoute()
+		if t.six = containerIP6(dev); dev == "" {
+			dev = t.six.dev
+		}
 		if t.eth, err = net.InterfaceByName(dev); err != nil {
 			return nil, errors.New("the container has no network interface with a route")
 		}
@@ -76,13 +132,17 @@ func tapNetwork() (*network, error) {
 		for _, a := range as {
 			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
 				t.ip = n.IP.To4()
-				t.prefix, _ = n.Mask.Size()
+				length, _ := n.Mask.Size()
+				t.prefix = onLink4(readLine("/proc/net/route"), dev, t.ip, length)
 				break
 			}
 		}
-		if t.ip == nil {
-			return nil, fmt.Errorf("%s has no IPv4 address", dev)
+		if t.ip == nil && t.six.ip == nil {
+			return nil, fmt.Errorf("%s has no address", dev)
 		}
+	}
+	if t.ip == nil {
+		t.ip, t.gw, t.prefix, t.inner = net.ParseIP(tapInner).To4(), net.IPv4zero.To4(), 32, true
 	}
 	f, err := os.OpenFile("/dev/net/tun", os.O_RDWR|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -98,23 +158,31 @@ func tapNetwork() (*network, error) {
 	if err != nil {
 		return nil, err
 	}
-	cidr := fmt.Sprintf("%s/%d", t.ip, t.prefix)
 	steps := []func() error{
 		func() error { return link(dev.Index, true, attr(4, u32(uint32(t.eth.MTU)))) },
 		func() error { return address(syscall.RTM_NEWADDR, createExcl, dev.Index, t.peer, 32) },
-		func() error { return link(t.eth.Index, true, attr(20, name("jvmos "+cidr+" "+t.gw.String()))) },
+		func() error { return link(t.eth.Index, true, attr(20, name(t.note()))) },
 		func() error {
-			if err := address(syscall.RTM_DELADDR, 0, t.eth.Index, t.ip, t.prefix); !errors.Is(err, syscall.EADDRNOTAVAIL) {
-				return err
+			as, err := t.eth.Addrs()
+			for _, a := range as { // none of them if an earlier container was here
+				if n, ok := a.(*net.IPNet); ok && err == nil && (n.IP.Equal(t.ip) || n.IP.Equal(t.six.ip)) {
+					ip, length := n.IP, 0
+					if v4 := ip.To4(); v4 != nil {
+						ip = v4
+					}
+					length, _ = n.Mask.Size()
+					err = address(syscall.RTM_DELADDR, 0, t.eth.Index, ip, length)
+				}
 			}
-			return nil
+			return err
 		},
 		func() error { return routeTo(t.ip, dev.Index, t.peer) },
 		func() error { return neighbour(t.ip, t.eth.HardwareAddr, dev.Index) },
 		func() error { return ingressQueue(t.eth.Index) },
 		func() error { return ingressQueue(dev.Index) },
 		func() error { return keep(dev.Index, t.peer, 1) },
-		func() error { return redirect(dev.Index, t.eth.Index, 2) },
+		func() error { return keep(dev.Index, net.ParseIP(tapPeer6), 2) },
+		func() error { return redirect(dev.Index, t.eth.Index, 3) },
 		func() error { return redirect(t.eth.Index, dev.Index, 1) },
 	}
 	for _, s := range steps {
@@ -122,20 +190,37 @@ func tapNetwork() (*network, error) {
 			return nil, err
 		}
 	}
+	if t.six.ip != nil {
+		if err := t.reach6(dev.Index); err != nil { // the machine itself has IPv6 all the same
+			say("processes of this container other than the application cannot reach its IPv6 address: %v", err)
+		}
+	}
 	dropNetAdmin()
-	n := &network{reach: t.ip.String(), shown: t.ip.String(), tap: t, files: []*os.File{f}}
-	n.proxies = &proxies{to: n.reach, open: map[int]net.Listener{}}
+	n := &network{reach: t.ip.String(), shown: t.ip.String(), six: t.six, tap: t, files: []*os.File{f}}
+	n.proxies = &proxies{to: n.reach, open: map[int][]net.Listener{}}
 	n.resolvConf()
 	if v, err := os.OpenFile("/dev/vhost-net", os.O_RDWR, 0); err == nil {
 		t.vhost = true
 		n.files = append(n.files, v)
 	}
 	for _, d := range n.dns {
-		if strings.HasPrefix(d, "127.") {
+		if ip := net.ParseIP(strings.Trim(d, "[]")); strings.HasPrefix(d, "127.") || ip != nil && ip.IsLoopback() {
 			return nil, fmt.Errorf("the container's name server %s is on its loopback interface, which the machine cannot reach: set JVMOS_DNS (Docker: use --dns or the default bridge)", d)
 		}
 	}
 	return n, nil
+}
+
+// The way from the container to the machine's IPv6 address, as the steps above make it for IPv4.
+func (t *tap) reach6(index int) error {
+	peer := net.ParseIP(tapPeer6)
+	if err := address(syscall.RTM_NEWADDR, createExcl, index, peer, 128); err != nil {
+		return err
+	}
+	if err := routeTo(t.six.ip, index, peer); err != nil {
+		return err
+	}
+	return neighbour(t.six.ip, t.eth.HardwareAddr, index)
 }
 
 // The network is set up: nothing after this, QEMU least of all, needs the capability. (Also, the jvmos command of another
@@ -158,8 +243,19 @@ func ioctl(f *os.File, req uintptr, arg *[40]byte) syscall.Errno {
 }
 
 func (t *tap) properties() []string {
-	return []string{"-Djvmos.ip=" + t.ip.String(), "-Djvmos.gw=" + t.gw.String(), "-Djvmos.mask=" + net.IP(net.CIDRMask(t.prefix, 32)).String(),
-		fmt.Sprintf("-Djvmos.mtu=%d", t.eth.MTU), "-Djvmos.ip6=off"}
+	p := []string{"-Djvmos.ip=" + t.ip.String(), "-Djvmos.gw=" + t.gw.String(), "-Djvmos.mask=" + net.IP(net.CIDRMask(t.prefix, 32)).String(),
+		fmt.Sprintf("-Djvmos.mtu=%d", t.eth.MTU)}
+	if t.six.ip == nil {
+		return append(p, "-Djvmos.ip6=off")
+	}
+	p = append(p, fmt.Sprintf("-Djvmos.ip6=%s/%d", t.six.ip, t.six.onLink))
+	if t.six.gw != nil {
+		p = append(p, "-Djvmos.gw6="+t.six.gw.String())
+	}
+	if t.inner {
+		p = append(p, "-Djvmos.ip4=off")
+	}
+	return p
 }
 
 func (t *tap) qemu(fd, files int) []string {

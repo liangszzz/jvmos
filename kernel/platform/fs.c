@@ -1000,7 +1000,7 @@ static long do_statfs(struct vnode *v, u8 *buf)
 	return 0;
 }
 /* The one network interface, as the Java stack configured it (syscall 1014): what NetworkInterface asks for by ioctl. */
-static u32 if_ip, if_mask;
+static u32 if_ip, if_mask; /* 0: no IPv4 */
 static u64 if_mac;
 void fs_set_netif(u32 ip, u32 mask, u64 mac) { if_ip = ip; if_mask = mask; if_mac = mac; }
 
@@ -1014,12 +1014,16 @@ static void sockaddr_ip(u8 *sa, u32 ip)
 #ifndef ENODEV
 #define ENODEV 19
 #endif
+#ifndef EADDRNOTAVAIL
+#define EADDRNOTAVAIL 99
+#endif
 static long if_ioctl(u64 req, u8 *arg)
 {
-	int n = if_ip ? 2 : 1; /* lo, and eth0 once the stack is up */
+	int n = if_ip || if_ip6[0] ? 2 : 1; /* lo, and eth0 once the stack is up */
 	if (req == 0x8912) { /* SIOCGIFCONF: { int len; struct ifreq *req } */
 		int len = *(int *)arg;
 		u8 *out = *(u8 **)(arg + 8);
+		if (!if_ip) n = 1; /* this list is of IPv4 addresses */
 		if (!out) { *(int *)arg = n * 40; return 0; }
 		int i = 0;
 		for (; i < n && (i + 1) * 40 <= len; i++) {
@@ -1040,6 +1044,7 @@ static long if_ioctl(u64 req, u8 *arg)
 	bool eth = !strcmp((char *)arg, "eth0") && n == 2;
 	if (!eth && strcmp((char *)arg, "lo")) return E(ENODEV);
 	u32 ip = eth ? if_ip : 0x7f000001, mask = eth ? if_mask : 0xff000000;
+	if (!ip && (req == 0x8915 || req == 0x891b || req == 0x8919 || req == 0x8917)) return E(EADDRNOTAVAIL);
 	switch (req) {
 	case 0x8913: *(short *)(arg + 16) = eth ? 0x1043 : 0x49; return 0;            /* flags: UP BROADCAST|LOOPBACK RUNNING */
 	case 0x8915: sockaddr_ip(arg + 16, ip); return 0;                            /* address */
@@ -1059,7 +1064,7 @@ static long if_ioctl(u64 req, u8 *arg)
 
 static long sock_stub(long domain, long type)
 {
-	if (domain != 2 && domain != 1) return E(EAFNOSUPPORT); /* IPv4 and AF_UNIX stubs: the JDK probes for them; real traffic goes through the Java stack */
+	if (domain != 2 && domain != 1 && !(domain == 10 && if_ip6[0])) return E(EAFNOSUPPORT); /* IPv4, IPv6 where there is an address, and AF_UNIX stubs: the JDK probes for them; real traffic goes through the Java stack */
 	struct vnode *v = kzalloc(sizeof *v);
 	v->fs = FS_DEV; v->dev = DV_SOCK; v->mode = S_IFSOCK | 0777; v->ino = next_tino++; v->nlink = 1; v->flags = domain;
 	return fd_install(file_new(v, 2 | ((type & 0x800) ? 0x800 : 0), NULL), 0, (type & 0x80000) != 0);

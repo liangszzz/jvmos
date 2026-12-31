@@ -24,6 +24,7 @@ import (
 )
 
 const guestAddress, guestGateway, guestDNS = "10.0.2.15", "10.0.2.2", "10.0.2.3" // QEMU's user network
+const guestAddress6, guestGateway6, guestDNS6 = "fec0::15", "fec0::2", "fec0::3"
 
 func launch(argv []string) int {
 	cmd, err := parseJava(argv, os.Getenv)
@@ -223,6 +224,7 @@ func (m *machine) run(accel string, memMiB int64, cpus int, boot *os.File) int {
 	if isMount("/tmp") {
 		opts += " jv.tmp=host"
 	}
+	opts += m.net.six.kernelArgument()
 	if x := os.Getenv("JVMOS_KERNEL_ARGS"); x != "" {
 		opts += " " + x
 	}
