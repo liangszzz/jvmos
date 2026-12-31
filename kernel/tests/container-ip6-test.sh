@@ -70,6 +70,10 @@ server() { # server <name> <address> <network>: what every server is asked at it
   else like "an IPv6 client has an IPv4 stand-in" "$(http $u/peer)" '^198\.1[89]\.'; like "... and by UDP" "$(udp6 $ip 8081)" '^198\.1[89]\..* ping$'; fi
   is "from the container's own ::1" "$(docker run --rm --network container:$N-$n busybox:1.37 wget -T 5 -qO- 'http://[::1]:8080/hello' 2>&1)" hello
   is "... and from inside at its address" "$(docker run --rm --network container:$N-$n busybox:1.37 wget -T 5 -qO- $u/hello 2>&1)" hello
+  if [ $net = user ]; then
+    docker run -d --name $N-side --network container:$N-$n -v $W/www:/www:ro busybox:1.37 httpd -f -p '[::1]:9001' -h /www >/dev/null; sleep 0.5
+    is "the application reaches another container of the pod at ::1" "$(http "$u/get?http://[::1]:9001/i")" peer; docker rm -f $N-side >/dev/null
+  fi
   is "the application at its own address" "$(http "$u/get?$u/hello")" hello
   grep -q heap_used_mib <<< "$(docker exec $N-$n jvmos info 2>&1)" && ok "docker exec ... jvmos info" || bad "jvmos info"
 }
